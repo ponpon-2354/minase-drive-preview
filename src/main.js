@@ -653,7 +653,7 @@ function tick(dt) {
     if (d > S.camD * 1.25) { cam.p[0] = player.x + dx / d * S.camD * 1.25; cam.p[2] = player.z + dz / d * S.camD * 1.25; }
     cam.look = [player.x + fwd[0] * 3, player.y + 0.9, player.z + fwd[2] * 3];
   } else {
-    const eye = camMode === 1 ? car.def.eye : [0, 1.06, 0.72];
+    const eye = camMode === 1 ? car.def.eye : [0, 1.10, 1.04]; // v0.9.4：フロントガラス下端が z≈0.97 へ前進したので、ボンネット視点はその前に置く
     cam.p = M4.apply(pM, ...eye); const f2 = M4.apply(pM, eye[0], eye[1] - (camMode === 1 ? 0.005 : 0.04), eye[2] + 1); // 修正114：運転者視点はほぼ水平に前を見る（ダッシュボードが画面下部に収まり、信号・標識まで見通せる）
     cam.look = f2; cam.mode = camMode; near = camMode === 1 ? 0.05 : 0.15; fov = camMode === 1 ? 66 : 62;
   }
