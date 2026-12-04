@@ -1,8 +1,8 @@
 // 首都高 都心環状線（C1）区間の固有地物：江戸橋・日本橋 → 銀座の掘割 → 汐留 → 浜崎橋 → 芝公園 → 一ノ橋
 // 座標はすべて「路線に沿ったローカル系」：x=u（正が西行きの左）, y=路面からの高さ, z=進行方向。
 // 車道（|x|<10.75）の路面〜高さ5mには何も置かない。頭上物は y>=5.6。
-import { L } from './textures.js?v=0.9.13';
-import { kit, K } from './shuto_kit.js?v=0.9.13';
+import { L } from './textures.js?v=0.9.14';
+import { kit, K } from './shuto_kit.js?v=0.9.14';
 
 
 // 汎用の街並み（shutokoFabric）を置かない範囲。ここは固有地物で埋める。side: 1=左, -1=右
@@ -18,18 +18,43 @@ export function buildC1(w) {
   // 本線の右を直角に流れる川と、その上の石造二連アーチ橋（橋は本線と同じ向き）
   for (let z = -18; z <= 18; z += 12) place(K(10.78) + z, gb => gb.quadN([-120, -7.6, -6], [-14, -7.6, -6], [-14, -7.6, 6], [-120, -7.6, 6], [0, 1, 0], { c: [.7, .85, .95], lay: L.WATER, mat: 21 }));
   place(K(10.78), gb => {
-    const stone = { c: [.84, .81, .73], lay: L.ROCK }, bronze = { c: [.2, .34, .29] }, x = -42;
+    const stone = { c: [.84, .81, .73], lay: L.ROCK }, ring = { c: [.93, .9, .82] }, bronze = { c: [.2, .34, .29] }, x = -42;
     gb.box(x - 9, -2.6, -30, x + 9, -1.8, 30, { c: [.4, .4, .4], lay: L.ASPHALT, bottom: true });
+    // 石造2連アーチ：アーチの上は石積みの壁（スパンドレル）で埋める
+    const arc = t => -7.4 + 4.4 * Math.sin(Math.PI * t);
+    for (const [a, b] of [[-21, 0], [0, 21]]) for (let i = 0; i < 14; i++) {
+      const t0 = i / 14, t1 = (i + 1) / 14, z0 = a + (b - a) * t0, z1 = a + (b - a) * t1;
+      for (const sd of [-1, 1]) {
+        const X = x + sd * 9.2, n = [sd, 0, 0];
+        gb.quadN([X, arc(t0), z0], [X, arc(t1), z1], [X, -1.8, z1], [X, -1.8, z0], n, stone);
+        gb.beam([X + sd * .15, arc(t0), z0], [X + sd * .15, arc(t1), z1], .65, ring);
+      }
+      gb.quadN([x - 9.2, arc(t0), z0], [x + 9.2, arc(t0), z0], [x + 9.2, arc(t1), z1], [x - 9.2, arc(t1), z1], [0, -1, 0], { c: [.6, .58, .52], lay: L.ROCK });
+    }
+    for (const z of [-24, 0, 24]) bx(gb, x, -8.2, z, 20, z ? 6.4 : 3.4, z ? 6 : 2.6, [.76, .73, .66]); // 橋台と中央の橋脚
+    // 麒麟像：胴・首・頭と、立てた翼
+    const kirin = (X, z, y) => {
+      for (const d of [-1, 1]) {
+        gb.box(X - .35, y, z + d * .5, X + .35, y + .9, z + d * 1.7, bronze);
+        gb.beam([X, y + .8, z + d * 1.5], [X, y + 2, z + d * 1.8], .5, bronze); bx(gb, X, y + 1.8, z + d * 2, .6, .6, .8, bronze.c);
+        gb.tri([X, y + .8, z + d * .6], [X, y + .8, z + d * 1.4], [X, y + 2.5, z + d * .4], bronze);
+        gb.tri([X, y + .8, z + d * 1.4], [X, y + .8, z + d * .6], [X, y + 2.5, z + d * .4], bronze);
+      }
+    };
     for (const dx of [-9, 9]) {
-      for (let z = -30; z <= 30; z += 2.2) bx(gb, x + dx, -1.8, z, .7, 1.1, .7, [.88, .86, .79]);
-      gb.box(x + dx - .45, -.7, -30, x + dx + .45, -.35, 30, stone);
-      for (const [a, b] of [[-20, 0], [0, 20]]) for (let i = 0; i < 8; i++) { const z0 = a + (b - a) * i / 8, z1 = a + (b - a) * (i + 1) / 8, arc = t => -7.2 + 3.8 * Math.sin(Math.PI * t); gb.beam([x + dx, arc(i / 8), z0], [x + dx, arc((i + 1) / 8), z1], .7, stone); }
-      for (const z of [-21, 0, 21]) bx(gb, x + dx, -8, z, 2, 5.4, 2.4, [.74, .71, .64]);
-      for (const [z, top] of [[-21, 5], [0, 8], [21, 5]]) {
-        bx(gb, x + dx, -1.8, z, 1.7, 3, 1.7, [.86, .83, .75]);
-        gb.box(x + dx - .22, 1.2, z - .22, x + dx + .22, top, z + .22, bronze);
-        for (const d of [-1, 1]) { gb.beam([x + dx, 2.4, z], [x + dx, 3.6, z + d * 1.8], .2, bronze); bx(gb, x + dx, top - 1, z + d * 1, .6, .7, .6, [1, .92, .7]); }
-        bx(gb, x + dx, top, z, .8, .9, .8, [1, .92, .7]);
+      for (let z = -28; z <= 28; z += 1.6) bx(gb, x + dx, -1.8, z, .5, 1.1, .5, [.88, .86, .79]);
+      gb.box(x + dx - .45, -.7, -29, x + dx + .45, -.3, 29, stone);
+      // 中央：高い照明柱と麒麟像
+      bx(gb, x + dx, -1.8, 0, 1.9, 2.4, 4.6, [.86, .83, .75]); kirin(x + dx, 0, .6);
+      gb.box(x + dx - .25, .6, -.25, x + dx + .25, 7.4, .25, bronze);
+      for (const d of [-1, 1]) { gb.beam([x + dx, 4.6, 0], [x + dx, 5.6, d * 1.6], .22, bronze); bx(gb, x + dx, 5.5, d * 1.6, .7, .8, .7, [1, .92, .7]); }
+      bx(gb, x + dx, 7.4, 0, .9, 1, .9, [1, .92, .7]);
+      // 両端：獅子像と照明柱
+      for (const z of [-25, 25]) {
+        bx(gb, x + dx, -1.8, z, 1.8, 2.6, 2.4, [.86, .83, .75]);
+        bx(gb, x + dx, .8, z, .8, 1, 1.4, bronze.c); bx(gb, x + dx, 1.6, z + Math.sign(z) * .6, .8, .9, .7, bronze.c);
+        gb.box(x + dx - .18, .8, z - Math.sign(z) * 1.1 - .18, x + dx + .18, 4.4, z - Math.sign(z) * 1.1 + .18, bronze);
+        bx(gb, x + dx, 4.4, z - Math.sign(z) * 1.1, .7, .8, .7, [1, .92, .7]);
       }
     }
   }, true);
@@ -73,6 +98,14 @@ export function buildC1(w) {
       for (const x of [-7, -2.3, 2.3, 7]) gb.box(x - .35, y - .08, -.8, x + .35, y, .8, { c: [1, .86, .58], mat: 8 });
     });
   }
+  // 三吉橋は三又（Y字）の橋：本線を渡る床版の中央から、右の岸へ斜めにもう1本の腕が出る（向きは未確認）
+  place(K(12.4), gb => {
+    const y = 5.7, A = [0, 0], B = [-13.5, 20], n = [.83, .56], w2 = 4.5;
+    const q = (p, d, yy) => [p[0] + n[0] * d, yy, p[1] + n[1] * d];
+    gb.quadN(q(A, -w2, y), q(A, w2, y), q(B, w2, y), q(B, -w2, y), [0, -1, 0], { c: [.56, .55, .51] });
+    gb.quadN(q(A, -w2, STREET + .06), q(A, w2, STREET + .06), q(B, w2, STREET + .06), q(B, -w2, STREET + .06), [0, 1, 0], { c: [.5, .5, .49], lay: L.ASPHALT });
+    for (const d of [-w2, w2]) { gb.beam(q(A, d, 6.35), q(B, d, 6.35), 1.3, { c: [.84, .82, .75] }); gb.beam(q(A, d, STREET + 1.2), q(B, d, STREET + 1.2), .25, { c: [.84, .82, .75] }); }
+  });
   // 汐留手前の長い蓋掛け（実形のトンネル扱い区間）
   along(13.5, 13.8, 20, (g, s, e) => { g.s.quadN(P(s, -11.2, 5.8), P(s, 11.2, 5.8), P(e, 11.2, 5.8), P(e, -11.2, 5.8), [0, -1, 0], { c: [.5, .5, .48] }); for (const u of [-5, 5]) g.det.beam(P(s + 4, u, 5.7), P(s + 10, u, 5.7), .14, { c: [1, .86, .56], mat: 8 }); });
   // 掘割の上に迫る銀座（右）と築地（左）の街並み

@@ -1,7 +1,7 @@
 // 首都高 3号渋谷線：谷町JCT → 六本木ヒルズ → 青山 → 渋谷の谷 → 大橋JCT。西向きなので左（u>0）が南。
-import { L } from './textures.js?v=0.9.13';
-import { rng } from './math.js?v=0.9.13';
-import { kit, K } from './shuto_kit.js?v=0.9.13';
+import { L } from './textures.js?v=0.9.14';
+import { rng } from './math.js?v=0.9.14';
+import { kit, K } from './shuto_kit.js?v=0.9.14';
 
 const RESERVED = [[19.15, 20.35, 0], [20.65, 21.25, 0], [21.45, 22.65, 0], [22.95, 23.55, 1]];
 export const reservedShibuya = (s, side) => RESERVED.some(([a, b, sd]) => (!sd || sd === side) && s >= K(a) - 25 && s < K(b) + 25);
@@ -65,16 +65,17 @@ export function buildShibuya(w) {
 
   // ───────── 大橋JCT：本線が中で周回する巨大なコンクリートの円筒（目黒天空庭園が屋上） ─────────
   const ohashi = w.greenSign(['大橋JCT', '目黒天空庭園'], { bg: '#3d4a42', scale: 1.5 });
-  { const L0 = w.loop, N = 56, R0 = L0.r + 17, TOP = 26, H = i => TOP + 7 * Math.sin(i / N * Math.PI * 2), base = -42;
+  // 外壁は角の丸い方形（超楕円）で閉じ、本線が抜ける高さだけを開ける
+  { const L0 = w.loop, N = 72, R0 = L0.r + 17, TOP = 26, H = i => TOP + 7 * Math.sin(i / N * Math.PI * 2), base = -42, rot = w.at(K(23.45)).h;
+    const A = (t, rr, y) => { const k = rr / Math.pow(Math.cos(t + rot) ** 4 + Math.sin(t + rot) ** 4, .25); return [L0.x + Math.cos(t) * k, y, L0.z + Math.sin(t) * k]; };
     for (let i = 0; i < N; i++) {
-      const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2, A = (t, rr, y) => [L0.x + Math.cos(t) * rr, y, L0.z + Math.sin(t) * rr], m = A((a + b) / 2, R0, 0);
-      // 通路（本線）が壁を抜ける所は開ける
-      const gap = [a, (a + b) / 2, b].some(t => { const p = A(t, R0, 0); return w.roadNear(p[0], p[2], base, TOP + 8, 12); });
+      const a = i / N * Math.PI * 2, b = (i + 1) / N * Math.PI * 2, m = A((a + b) / 2, R0, 0);
+      const crosses = (y0, y1) => [a, (a + b) / 2, b].some(t => { const p = A(t, R0, 0); return w.roadNear(p[0], p[2], y0, y1, 12); });
       w.W.add(m[0], m[2], g => {
-        const c = { c: i % 2 ? [.72, .72, .69] : [.67, .67, .64] };
-        if (!gap) { g.s.quadN(A(a, R0, base), A(b, R0, base), A(b, R0, H(i + 1)), A(a, R0, H(i)), [Math.cos(a), 0, Math.sin(a)], c);
-          g.s.beam(A(a, R0 + .3, -9), A(a, R0 + .3, H(i) + 1), .45, { c: [.5, .5, .48] });
-          for (const y of [-4, 4, 12]) g.s.beam(A(a, R0 + .35, y), A(b, R0 + .35, y), .6, { c: [.24, .27, .28] }); }
+        const c = { c: i % 2 ? [.72, .72, .69] : [.67, .67, .64] }, n = [Math.cos(a), 0, Math.sin(a)];
+        for (let y = base; y < TOP - 7; y += 4) { const top = y + 4 >= TOP - 7; if (!crosses(y, y + 4)) g.s.quadN(A(a, R0, y), A(b, R0, y), A(b, R0, top ? H(i + 1) : y + 4), A(a, R0, top ? H(i) : y + 4), n, c); }
+        if (!crosses(-9, TOP + 8)) g.s.beam(A(a, R0 + .3, -9), A(a, R0 + .3, H(i) + 1), .45, { c: [.5, .5, .48] });
+        for (const y of [-4, 4, 12]) if (!crosses(y - 1, y + 1)) g.s.beam(A(a, R0 + .35, y), A(b, R0 + .35, y), .6, { c: [.24, .27, .28] });
         g.s.quadN(A(a, R0, H(i)), A(b, R0, H(i + 1)), A(b, R0 - 14, H(i + 1)), A(a, R0 - 14, H(i)), [0, 1, 0], { c: [.38, .58, .3], lay: L.GRASS });
         g.s.beam(A(a, R0, H(i) + .8), A(b, R0, H(i + 1) + .8), .7, { c: [.84, .84, .8] });
         if (i % 3 === 0) { const p = A(a, R0 - 7, H(i)); if (!w.roadNear(p[0], p[2], p[1], p[1] + 7, 13)) w.tree(g.s, 'green', p[0], p[1], p[2], 1.1, w.R); }

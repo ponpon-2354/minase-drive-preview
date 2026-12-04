@@ -1,26 +1,47 @@
 // 首都高 山手トンネル → 4号新宿線 → 中央道（調布ICまで）。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.13';
-import { rng } from './math.js?v=0.9.13';
-import { kit, K } from './shuto_kit.js?v=0.9.13';
+import { L } from './textures.js?v=0.9.14';
+import { rng } from './math.js?v=0.9.14';
+import { kit, K } from './shuto_kit.js?v=0.9.14';
+import { plazaEdge } from './shuto_toll.js?v=0.9.14';
 
 // 左右とも汎用の街並みは使わず、ここで置く
 export const reservedWest = s => s > K(27.5) - 25;
 // 中央道は地表〜低い高架：地面を路面の少し下まで上げて、家の屋根と木立が見えるようにする
 export const chuoGround = s => s > K(34.45) ? -1.6 * Math.min(1, (s - K(34.45)) / 200) - 9 * Math.max(0, 1 - (s - K(34.45)) / 200) : null;
 
+// 分岐・合流口（実形ですべて右）。壁が開くのは a〜b（10刻み＝トンネル壁の分割に合わせる）
+const FORKS = [[25.47, '富ヶ谷 合流', true], [26.5, '初台南 出口', false], [26.98, 'C2 5号方面', false]].map(([km, name, merge]) => {
+  const a = Math.round((K(km) + (merge ? 90 : 0)) / 10) * 10; return { km, name, merge, a, b: a + 90 };
+});
+export const forkOpen = (s, side) => side < 0 && FORKS.some(f => s > f.a && s < f.b);
+
 export function buildWest(w) {
   const { place, along, P, flat, face, bx, board, sideBoard, tree, ramp, overpass } = kit(w);
 
-  // ───────── 山手トンネル：右側の分岐・合流口（黒い開口と導流帯、緑の出口標識） ─────────
-  for (const [km, name] of [[25.47, '富ヶ谷 合流'], [26.5, '初台南 出口'], [26.98, 'C2 5号方面']]) { // 左右・位置は実形（すべて右）
-    along(km, km + .13, 12, (g, s, e) => {
-      face(g, s, e, -10.33, 0, 4.7, { c: [.05, .05, .06] });
-      g.s.beam(P(s, -10.25, 4.9), P(e, -10.25, 4.9), .28, { c: [.9, .66, .1] });
-      for (let t = s; t < e; t += 4) g.d2.quadN(P(t, -9.2, .02), P(t, -7.9, .02), P(t + 2, -7.9, .02), P(t + 2, -9.2, .02), [0, 1, 0], { c: [.93, .93, .9] });
-      for (let t = s + 3; t < e; t += 12) g.det.beam(P(t, -10.28, .3), P(t, -10.28, 4.6), .22, { c: [.6, .6, .56] });
+  // ───────── 山手トンネル：右側の分岐・合流口。壁が開いて側道の坑が斜めに広がり、分岐端で二つの坑に分かれる ─────────
+  for (const f of FORKS) {
+    const merge = f.merge, len = f.b - f.a, dir = merge ? -1 : 1, nose = merge ? f.a : f.b;
+    const far = s => -10.4 - 9 * Math.max(0, Math.min(1, (merge ? f.b - s : s - f.a) / len)); // 側道側の壁の u
+    for (let s = f.a; s < f.b; s += 10) w.add(s, g => {
+      const e = s + 10, o = far(s), q = far(e), wall = { c: [.85, .84, .8], lay: L.TUNNELWALL };
+      g.s.quadN(P(s, -10.4, 0), P(s, o, 0), P(e, q, 0), P(e, -10.4, 0), [0, 1, 0], { c: [.62, .62, .62], lay: L.ASPHALT });
+      g.s.quadN(P(s, -10.4, 6.2), P(s, o, 6.2), P(e, q, 6.2), P(e, -10.4, 6.2), [0, -1, 0], { c: [.46, .46, .46] });
+      const n = P(s, 0, 0), m = P(s, -1, 0); g.s.quadN(P(s, o, 0), P(e, q, 0), P(e, q, 6.2), P(s, o, 6.2), [n[0] - m[0], 0, n[2] - m[2]], wall);
+      g.det.beam(P(s + 2, o + .15, 5), P(s + 7, q + .15, 5), .14, { c: [1, .84, .5], mat: 8 });
+      g.d2.quadN(P(s, -10.2, .03), P(s, -9.95, .03), P(s + 5, -9.95, .03), P(s + 5, -10.2, .03), [0, 1, 0], { c: [.93, .93, .9] });
     });
-    const lay = w.greenSign([name, '↗'], { bg: '#006b3c', scale: 1.3 });
-    place(K(km) - 20, gb => board(gb, -3.2, -9.8, 4.85, 6.15, 0, lay));
+    // 分岐端（合流端）：奥へ続く暗い側道の坑、黄黒の縁取り、衝突緩衝材と中柱
+    w.add(nose, g => {
+      const o = far(merge ? nose + .1 : nose - .1), z = nose + dir * .6;
+      g.s.quadN(P(z, -11.1, 0), P(z, o, 0), P(z, o, 5), P(z, -11.1, 5), [-dir * Math.sin(w.at(z).h), 0, -dir * Math.cos(w.at(z).h)], { c: [.04, .04, .05] });
+      g.s.beam(P(nose, -10.7, 5.2), P(nose, o, 5.2), .45, { c: [.9, .66, .1] });
+      for (let k = 0; k < 8; k++) g.s.beam(P(nose, -10.55, .25 + k * .62), P(nose, -10.55, .25 + (k + 1) * .62), .55, { c: k % 2 ? [.1, .1, .1] : [.95, .76, .12] });
+      for (let k = 0; k < 3; k++) g.s.beam(P(nose - dir * (1 + k), -10.5, .25), P(nose - dir * (1 + k), -10.5, 1.1 - k * .2), .5, { c: [.9, .45, .08] });
+    });
+    // 手前の導流帯と出口標識
+    along(f.km, f.km + .13, 12, (g, s, e) => { for (let t = s; t < e; t += 4) g.d2.quadN(P(t, -9.2, .02), P(t, -7.9, .02), P(t + 2, -7.9, .02), P(t + 2, -9.2, .02), [0, 1, 0], { c: [.93, .93, .9] }); });
+    const lay = w.greenSign([f.name, '↗'], { bg: '#006b3c', scale: 1.3 });
+    place(K(f.km) - 20, gb => board(gb, -3.2, -9.8, 4.85, 6.15, 0, lay));
   }
 
   // ───────── 初台〜西新宿：右手の副都心 ─────────
@@ -44,8 +65,9 @@ export function buildWest(w) {
     if (km > 37.3 && km < 37.7) continue; // 三鷹料金所の広場
     const high = km > 30.8 && km < 34.45, ground = km >= 34.6; // 遮音壁の回廊／地表区間
     for (const sd of [1, -1]) {
+      if (sd > 0 && km > 41.03) continue; // 調布の出口ランプ
       if (sd < 0 && ((km < 28.3) || (km > 30.7 && km < 31.0))) continue; // 副都心と永福PA
-      if (green(s, sd)) continue;
+      if (green(s, sd) || (km < 31.2 && plazaEdge(s, sd) > 11)) continue;
       for (const [u0, up] of [[14.5, 0], [27, -.6], [41, -1]]) {
         const x = sd * (u0 + 4 + R() * 3), wd = 7 + R() * 3.5, dp = 7 + R() * 3, h = 5 + R() * 2.5, c = walls[(R() * 5) | 0], rc = roofs[(R() * 5) | 0], pick = R();
         const top = (high ? 6.6 : ground ? 3.6 : 2.2) + up + (h - 6);
@@ -68,10 +90,23 @@ export function buildWest(w) {
   overpass(33.55, 6.4, 24);
   const kanpachi = w.greenSign(['環八通り'], { bg: '#006b3c', scale: 2.4 });
   place(K(33.55) - 12.3, gb => board(gb, 9, 2, 6.6, 8.6, 0, kanpachi));
+  // 烏山の覆蓋は閉じた箱型。側壁に四角い開口（明かり窓）が並び、天井の両隅に橙の灯具（車載コマ f024）
   along(34.66, 34.95, 14, (g, s, e) => {
-    for (const sd of [1, -1]) { face(g, s, e, sd * 11.1, 0, 6.4, { c: [.62, .62, .58] }); }
-    for (let t = s; t < e; t += 14) { g.s.beam(P(t, -11.2, 6.6), P(t, 11.2, 6.6), .5, { c: [.72, .72, .68] }); for (const sd of [1, -1]) g.s.beam(P(t, sd * 10.95, 0), P(t, sd * 10.95, 6.6), .22, { c: [.74, .74, .7] }); g.s.quadN(P(t, -11, 6.9), P(t, 11, 6.9), P(t + 7, 11, 6.9), P(t + 7, -11, 6.9), [0, -1, 0], { c: [.55, .56, .54] }); }
-    for (const u of [-6, 6]) g.det.beam(P(s + 2, u, 6.35), P(s + 7, u, 6.35), .14, { c: [1, .84, .5], mat: 8 });
+    for (const sd of [1, -1]) {
+      face(g, s, e, sd * 10.6, 0, 6.4, { c: [.7, .64, .52] });
+      face(g, s + 4, s + 10, sd * 10.56, 2.3, 4.6, { c: [.93, .9, .78], mat: 8 }); // 開口
+      for (const y of [2.2, 4.7]) g.s.beam(P(s + 3.8, sd * 10.5, y), P(s + 10.2, sd * 10.5, y), .2, { c: [.48, .45, .38] });
+      for (const t of [s + 4, s + 7, s + 10]) g.det.beam(P(t, sd * 10.5, 2.3), P(t, sd * 10.5, 4.6), .12, { c: [.48, .45, .38] });
+      g.s.beam(P(s, sd * 10.5, 1.5), P(e, sd * 10.5, 1.5), .16, { c: [.5, .48, .42] });
+      g.det.box(...(() => { const p = P(s + 2, sd * 10.3, 6.05); return [p[0] - .3, p[1] - .18, p[2] - .3, p[0] + .3, p[1] + .18, p[2] + .3]; })(), { c: [1, .66, .24], mat: 8 });
+    }
+    g.s.quadN(P(s, -10.6, 6.4), P(s, 10.6, 6.4), P(e, 10.6, 6.4), P(e, -10.6, 6.4), [0, -1, 0], { c: [.2, .19, .17] });
+    g.s.quadN(P(s, -11, 7.2), P(s, 11, 7.2), P(e, 11, 7.2), P(e, -11, 7.2), [0, 1, 0], { c: [.55, .56, .52] });
+    g.s.beam(P(s, -10.4, 6.2), P(s, 10.4, 6.2), .35, { c: [.4, .37, .3] });
+  });
+  for (const km of [34.66, 34.95]) place(K(km), gb => { // 両端の坑口
+    for (const sd of [1, -1]) bx(gb, sd * 11.5, -1.6, 0, 1.8, 10, 1.4, [.7, .68, .62]);
+    gb.box(-12.4, 6.4, -.7, 12.4, 8.4, .7, { c: [.7, .68, .62], bottom: true });
   });
 
   // ───────── 中央道：区間的な防音壁、送電鉄塔と電線 ─────────
@@ -84,18 +119,6 @@ export function buildWest(w) {
     for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) gb.beam([u + dx * 6, -2, dz * 6], [u + dx * 1.2, h, dz * 1.2], .38, c);
     for (let y = 8; y < h; y += 9) { const a = 6 - 4.8 * (y + 2) / (h + 2); for (const dz of [-a, a]) { gb.beam([u - a, y, dz], [u + a, y + 8, dz], .14, c); gb.beam([u + a, y, dz], [u - a, y + 8, dz], .14, c); } }
     for (const y of [46, 54, 62]) { gb.beam([u - 11, y, 0], [u + 11, y, 0], .3, c); for (const x of [-10.5, 10.5]) gb.beam([u + x, y - 1, -90], [u + x, y - 1, 90], .09, { c: [.2, .2, .22] }); }
-  }, true);
-
-  // ───────── 三鷹本線料金所：本線の両外側まで広がるブース列と大屋根 ─────────
-  const etc = w.greenSign(['ETC'], { bg: '#6a2a9a', scale: 3 }), gen = w.greenSign(['一般'], { bg: '#006b3c', scale: 3 });
-  along(37.3, 37.7, 16, (g, s, e) => { for (const sd of [1, -1]) flat(g, s, e, sd * 10.7, sd * 40, -.08, { c: [.4, .41, .42], lay: L.ASPHALT }); });
-  place(K(37.5), gb => {
-    for (const sd of [1, -1]) {
-      gb.box(sd > 0 ? 12 : -38, 5.3, -6, sd > 0 ? 38 : -12, 6.1, 6, { c: [.84, .85, .85], bottom: true });
-      for (const x of [17.5, 24, 30.5, 37]) { bx(gb, sd * x, 0, 0, .5, 5.3, .5, [.65, .67, .69]); bx(gb, sd * x, 0, 0, 1.6, .35, 9, [.9, .74, .2]); bx(gb, sd * x, .35, 0, 1.3, 2.4, 3.2, [.82, .83, .82]); bx(gb, sd * x, 1.4, -1.65, 1, .9, .1, [.18, .26, .34]); }
-    }
-    for (const [x, lay] of [[6.1, etc], [2.6, gen], [-2.6, etc], [-6.1, etc]]) board(gb, x + 1.4, x - 1.4, 6.2, 8, -5.3, lay);
-    bx(gb, 46, -1.6, 10, 12, 12, 26, [.86, .86, .83], 'OFFICE2');
   }, true);
 
   // ───────── 調布：左手の細長いタワー、出口の予告 ─────────

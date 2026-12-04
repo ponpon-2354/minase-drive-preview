@@ -9,8 +9,8 @@
 //   修正118：セリフは性別×年齢帯の8区分（ld_lines.js）
 // 状態は LongDrive.st.ev に plain なJSONで持つ（セーブ・再開をまたいで続く。古いセーブには無いので既定値で補う）。天気の変化はセーブしない。
 // このモジュールは DOM・WebGL に触れない（字幕の表示は main.js が poll() の結果を出す）。
-import { ambienceSeason } from './ld_world.js?v=0.9.13';
-import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.13';
+import { ambienceSeason } from './ld_world.js?v=0.9.14';
+import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.14';
 export { voiceKey, band, mealFor };
 
 const kmToS = (km, world) => km * 1000 / world.DIST_SCALE;   // 表示km → 実距離m

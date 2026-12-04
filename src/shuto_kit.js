@@ -1,7 +1,7 @@
 // 首都高の固有地物を置くための共通ヘルパー。
 // 座標は「路線に沿ったローカル系」：x=u（正が西行きの左）, y=路面からの高さ, z=進行方向。
 // 車道（|x|<10.75）の路面〜高さ5mには何も置かない（work-shots/tests/intrude.mjs で検査）。
-import { L } from './textures.js?v=0.9.13';
+import { L } from './textures.js?v=0.9.14';
 
 export const K = km => km * 60000 / 41.3; // 実キロ程(cum km) → ゲーム内 s
 

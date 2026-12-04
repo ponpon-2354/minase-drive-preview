@@ -1,8 +1,8 @@
 // 首都高のJCT・出入口の形。分岐道路は実形データ(shuto_branches.js)、出入口の左右と位置も実形から（西行き基準）。
 // 本線は1本の床版なので、右側の出口・合流は対向車線の外側に分かれる形で見え、手前の中央寄りに予告の門型を置く。
-import { L } from './textures.js?v=0.9.13';
-import { BRANCHES } from './shuto_branches.js?v=0.9.13';
-import { K } from './shuto_kit.js?v=0.9.13';
+import { L } from './textures.js?v=0.9.14';
+import { BRANCHES } from './shuto_branches.js?v=0.9.14';
+import { K } from './shuto_kit.js?v=0.9.14';
 
 // [cum km, 種類(x=出口・分岐, e=入口・合流), 側(1=左, -1=右), 案内の文字]
 export const RAMPS = [
@@ -40,16 +40,29 @@ export function buildJct(w) {
       const nx = -(v - u) / len, nz = (e - s) / len; // (u,s)平面の横向き
       const Q = (ss, uu, d, y) => P(ss + nx * d, uu + nz * d, y);
       const c = [Q(s, u, -half, dy), Q(s, u, half, dy), Q(e, v, half, ey), Q(e, v, -half, ey)], m = P((s + e) / 2, (u + v) / 2, (dy + ey) / 2);
-      // 自分が通る車道（重なる段も含む）に掛かる板は置かない
-      if ([...c, m].some(([x, y, z]) => w.roadNear(x, z, y - 1.4, y + 1.1)) || w.hitsLoop(m[0], m[2], m[0], m[2], 14)) continue;
-      const pier = run > 38;
+      // 自分が通る車道（重なる段も含む）に掛かる板は置かない。山手トンネル内は外が見えないので作らない
+      if ([...c, m].some(([x, y, z]) => w.roadNear(x, z, y - 1.4, y + 1.1)) || w.hitsLoop(m[0], m[2], m[0], m[2], 14) || w.inTunnelS((s + e) / 2)) continue;
+      const pier = run > 30;
       if (pier) run = 0;
       w.add(clamp((s + e) / 2, -140, w.ROUTE_LEN + 90), g => {
         const at = (p, d) => [p[0], p[1] + d, p[2]];
         g.s.quadN(c[0], c[1], c[2], c[3], [0, 1, 0], { c: [.36, .37, .38], lay: L.ASPHALT });
-        g.s.quadN(at(c[0], -1.1), at(c[1], -1.1), at(c[2], -1.1), at(c[3], -1.1), [0, -1, 0], { c: [.52, .54, .53] });
-        for (const [a, b] of [[c[0], c[3]], [c[1], c[2]]]) { g.s.beam(at(a, .45), at(b, .45), .42, { c: [.76, .76, .72] }); g.s.beam(at(a, -.65), at(b, -.65), .38, { c: [.33, .5, .42] }); }
-        if (pier) { const gy = w.roadY((s + e) / 2) - 9, top = m[1] - 1.1; if (top > gy + 2 && !w.roadNear(m[0], m[2], gy, top, 12.5)) g.s.box(m[0] - .75, gy, m[2] - .75, m[0] + .75, top, m[2] + .75, { c: [.66, .66, .65] }); }
+        g.s.quadN(at(c[0], -1.15), at(c[1], -1.15), at(c[2], -1.15), at(c[3], -1.15), [0, -1, 0], { c: [.44, .46, .45] });
+        // 桁の側面（緑灰の鋼桁）とコンクリートの高欄：どの高さからもデッキの重なりが読めるようにする
+        for (const [a, b, o] of [[c[0], c[3], c[1]], [c[1], c[2], c[0]]]) {
+          const n = [a[0] - o[0], 0, a[2] - o[2]];
+          g.s.quadN(at(a, -1.15), at(b, -1.15), at(b, -.2), at(a, -.2), n, { c: [.34, .48, .42] });
+          g.s.quadN(at(a, -.2), at(b, -.2), at(b, 1.05), at(a, 1.05), n, { c: [.76, .76, .72] });
+          g.s.quadN(at(a, .02), at(b, .02), at(b, 1.05), at(a, 1.05), [-n[0], 0, -n[2]], { c: [.66, .66, .63] });
+        }
+        if (pier) { // T形の橋脚
+          const gy = w.roadY((s + e) / 2) - 9, top = m[1] - 1.15;
+          if (top > gy + 2 && !w.roadNear(m[0], m[2], gy, top, 12.5)) {
+            g.s.box(m[0] - .8, gy, m[2] - .8, m[0] + .8, top - .9, m[2] + .8, { c: [.66, .66, .65] });
+            const k = (half - .3) / half, mid = (p, q) => [(p[0] + q[0]) / 2, top - .45, (p[2] + q[2]) / 2], A = mid(c[0], c[3]), B = mid(c[1], c[2]), M = mid(A, B), to = p => [M[0] + (p[0] - M[0]) * k, p[1], M[2] + (p[2] - M[2]) * k];
+            g.s.beam(to(A), to(B), .9, { c: [.62, .62, .6] });
+          }
+        }
       });
     }
   }
@@ -63,9 +76,9 @@ export function buildJct(w) {
     });
     if (kind !== 'x') { // 合流は黄色の注意板
       const m = w.greenSign(['合流注意'], { bg: '#a87e05', scale: 1.7 });
-      w.add(s - 60, g => { const x = side > 0 ? 10.9 : .12, p = P(s - 60, x, 0), a = side > 0 ? 12.4 : 1.1, b = side > 0 ? 10.4 : -.9, h = w.at(s - 60).h, y = side > 0 ? 2.2 : 5.8;
+      w.add(s - 60, g => { const x = side > 0 ? 10.9 : .12, p = P(s - 60, x, 0), a = side > 0 ? 12.4 : 1.1, b = side > 0 ? 10.4 : -.9, h = w.at(s - 60).h, y = side > 0 ? 2.2 : tun ? 4.85 : 5.8; // トンネル内は天井(6.2)の下に収める
         g.s.box(p[0] - .09, p[1], p[2] - .09, p[0] + .09, p[1] + y, p[2] + .09, { c: [.62, .64, .64] }); const q = P(s - 60, a), r = P(s - 60, b);
-        g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + 1.3, .08, [-Math.sin(h), 0, -Math.cos(h)], { c: [1, 1, 1], mat: 16, lay: m }); g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + 1.3, 0, [Math.sin(h), 0, Math.cos(h)], back); });
+        g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + (tun ? 1.2 : 1.3), .08, [-Math.sin(h), 0, -Math.cos(h)], { c: [1, 1, 1], mat: 16, lay: m }); g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + (tun ? 1.2 : 1.3), 0, [Math.sin(h), 0, Math.cos(h)], back); });
       continue;
     }
     if (side > 0) w.add(s - 45, g => { const h = w.at(s - 45).h, y = tun ? 4.85 : 5.7, top = tun ? 6.1 : 8.1, p = P(s - 45, 10.55), a = P(s - 45, 9.9), b = P(s - 45, 5.4);

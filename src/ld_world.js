@@ -4,18 +4,20 @@
 // 距離と時間の約束（第5章）：ゲーム内の時間は現実の32倍（現実45分＝ゲーム内24時間）。
 // 道路の実距離も 1/32 に縮めて作り、表示する距離は「実距離×32」。時速80kmで走ると表示上も時速80kmで、
 // 本線12,500m（表示400km）を5時間（現実9分22秒）で走り切り、09:00出発なら14:00に着く。
-import { GB } from './geo.js?v=0.9.13';
-import { L, FONT } from './textures.js?v=0.9.13';
-import { City, CH } from './city.js?v=0.9.13';
-import { rng, clamp, lerp } from './math.js?v=0.9.13';
-import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.13';
-import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.13';
-import { buildShibuya, reservedShibuya, aoyamaGround } from './shuto_shibuya.js?v=0.9.13';
-import { buildWest, reservedWest, chuoGround } from './shuto_west.js?v=0.9.13';
-import { buildRyogoku, reservedRyogoku, riverBed } from './shuto_ryogoku.js?v=0.9.13';
-import { headingAt } from './shuto_line.js?v=0.9.13';
-import { buildJct, curveChevrons } from './shuto_jct.js?v=0.9.13';
-import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.13';
+import { GB } from './geo.js?v=0.9.14';
+import { L, FONT } from './textures.js?v=0.9.14';
+import { City, CH } from './city.js?v=0.9.14';
+import { rng, clamp, lerp } from './math.js?v=0.9.14';
+import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.14';
+import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.14';
+import { buildShibuya, reservedShibuya, aoyamaGround } from './shuto_shibuya.js?v=0.9.14';
+import { buildWest, reservedWest, chuoGround, forkOpen } from './shuto_west.js?v=0.9.14';
+import { buildRyogoku, reservedRyogoku, riverBed, openRail } from './shuto_ryogoku.js?v=0.9.14';
+import { headingAt } from './shuto_line.js?v=0.9.14';
+import { buildJct, curveChevrons } from './shuto_jct.js?v=0.9.14';
+import { buildToll, plazaEdge } from './shuto_toll.js?v=0.9.14';
+import { buildS6, rampGap } from './shuto_s6.js?v=0.9.14';
+import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.14';
 
 export const DIST_SCALE = 32, TIME_SCALE = 32; // 通常コース。首都高のみ SEASONS.shutoko.distScale を使用
 export const ROUTE_LEN = 12500;   // 出発点 s=0 から目的地の駐車場入口まで（表示400km）
@@ -247,7 +249,7 @@ export class LongWorld {
   }
   groundKind(s, u) {
     const a = Math.abs(u), w = this.zoneW(s, u >= 0 ? 1 : -1), season = this.season; let best = 'hills', bw = 0; for (const t in w) if (w[t] > bw) { bw = w[t]; best = t; }
-    if (season === 'shutoko' && best !== 'river' && best !== 'tunnel') return 'cityground';
+    if (season === 'shutoko' && best !== 'tunnel' && (best !== 'river' || s > 13750)) return 'cityground'; // 9.46km より先の箱崎は市街地（芝にしない）
     if (season === 'winter') return best === 'lake' && a > 25 ? 'ice' : 'snow';
     if ((best === 'sea' && a > 16) || best === 'bay') return 'sand';
     if (best === 'gorge' && a > 22) return 'rock';
@@ -321,27 +323,16 @@ export class LongWorld {
     for (const f of this.fac) this.facility(f);
     this.startArea(); this.destination(); this.destFar(); this.signs(); this.farView();
     this.feats = this.buildFeats();
-    if (this.season === 'shutoko') { this.shutokoLandmarks(); this.shutokoJcts(); this.shutokoRoadside(); buildJct(this); buildC1(this); buildRyogoku(this); buildArakawa(this); buildShibuya(this); buildWest(this); }
+    if (this.season === 'shutoko') { this.shutokoLandmarks(); this.shutokoJcts(); this.shutokoRoadside(); buildJct(this); buildC1(this); buildRyogoku(this); buildArakawa(this); buildShibuya(this); buildWest(this); buildToll(this); buildS6(this); }
   }
   shutokoRoadside() {
     const K = km => km * 1000 / this.DIST_SCALE;
     // 実在する公園・緑地だけを道路脇の樹木の塊として配置する。
     const groves=[];
     for(const [km,side,len,width] of groves){const center=K(km),half=len/(2*this.DIST_SCALE);for(let ss=center-half;ss<center+half;ss+=34)this.add(ss,g=>{for(let i=0;i<3;i++){const s=ss+this.R()*28,u=side*(15+this.R()*width),p=this.pos(s,u),y=this.terrainH(s,u);this.tree(g.s,'green',p[0],y,p[2],1.6+this.R()*.8,this.R);}});}
-    // 本線通過型のETC料金所。側道へ進入しない門型設備。
-    for (const [km, label] of [[6.4, '錦糸町本線料金所'], [14.05, '汐留料金所'], [37.5, '三鷹本線料金所']]) {
-      const s = K(km), sign = this.greenSign([label, 'ETC'], { scale: .8 });
-      this.add(s, g => { const L0=this.pos(s,10.4), R0=this.pos(s,-10.4), at=this.at(s);
-        g.s.setXf(...this.pos(s,0), at.h);
-        for (const u of [-11.4, 0, 11.4]) { const hw = u ? .35 : .3; g.s.box(u-hw,0,-.35,u+hw,6.4,.35,{c:[.65,.67,.69]}); g.s.box(u-(u?.9:.42),.8,-2.4,u+(u?.9:.42),3,2.4,{c:u?[.78,.78,.75]:[.9,.74,.2]}); }
-        g.s.box(-12,5.3,-5,12,6.1,5,{c:[.8,.82,.82],bottom:true}); g.s.box(-12,5.75,-5.15,12,6.1,-5,{c:[.12,.45,.32]});
-        for (const u of [-6.1,-2.6,2.6,6.1]) g.s.box(u-.9,5.05,-5.2,u+.9,5.3,-5,{c:[.55,.25,.75],mat:8});
-        g.s.clearXf();
-        const a=this.pos(s,8),b=this.pos(s,2),n=[-Math.sin(at.h),0,-Math.cos(at.h)]; g.s.panel(a[0],a[2],b[0],b[2],a[1]+6.5,a[1]+9,.05,n,{c:[1,1,1],mat:16,lay:sign});
-      });
-    }
+    // 本線料金所は shuto_toll.js
     // 箱崎はビル3階のPA。対向側に見える永福PAは休憩施設データに含めない。
-    const s=K(9.7), p=this.pos(s,-30); this.add(s,g=>{ const q=this.pos(s,-30); g.s.box(q[0]-11,q[1]-6,q[2]-20,q[0]+11,q[1]+9,q[2]+20,{c:[.62,.65,.67],side:{lay:L.OFFICE,tw:5,th:12}}); g.s.box(q[0]-12,q[1]+9,q[2]-21,q[0]+12,q[1]+10,q[2]+21,{c:[.38,.4,.42]}); g.s.box(q[0]-4,q[1]+10,q[2]-14,q[0]+4,q[1]+11,q[2]+14,{c:[.12,.42,.3]}); });
+    const s=K(9.7), p=this.pos(s,-30); this.add(s,g=>{ const q=this.pos(s,-30); g.s.box(q[0]-11,q[1]-12,q[2]-20,q[0]+11,q[1]+9,q[2]+20,{c:[.62,.65,.67],side:{lay:L.OFFICE,tw:5,th:12}}); g.s.box(q[0]-12,q[1]+9,q[2]-21,q[0]+12,q[1]+10,q[2]+21,{c:[.38,.4,.42]}); g.s.box(q[0]-4,q[1]+10,q[2]-14,q[0]+4,q[1]+11,q[2]+14,{c:[.12,.42,.3]}); });
     // 7号左手の縦スリット入りコンクリート施設と、両国JCTの低い右側擁壁。
     const seven=K(1.55),sp=this.pos(seven,36),sf=[[sp[0]-8,sp[2]-24],[sp[0]+8,sp[2]-24],[sp[0]-8,sp[2]+24],[sp[0]+8,sp[2]+24]];if(this.footprintClear(sf,seven,13))this.add(seven,g=>{const p=this.pos(seven,36);g.s.box(p[0]-8,this.terrainH(seven,36),p[2]-24,p[0]+8,this.terrainH(seven,36)+18,p[2]+24,{c:[.65,.67,.67]});for(let z=-20;z<=20;z+=5)g.s.box(p[0]-8,this.terrainH(seven,36)+2,p[2]+z,p[0]-7.7,this.terrainH(seven,36)+16,p[2]+z+1.4,{c:[.38,.4,.41]});});
     // 永福PAは上り線専用。下り本線の反対側に遠景の建物と案内板だけ置く。
@@ -394,7 +385,7 @@ export class LongWorld {
       kind='residential';lo=5;hi=8;density=.98;
     }
     else return;
-    if(this.inTunnelS(s)||this.inBridgeS(s)||reservedC1(s,side)||reservedRyogoku(s,side)||reservedArakawa(s)||reservedShibuya(s,side)||reservedWest(s))return;
+    if(plazaEdge(s,side)>11||(side>0&&s>K(41.03))||s<K(.19)||this.inTunnelS(s)||this.inBridgeS(s)||reservedC1(s,side)||reservedRyogoku(s,side)||reservedArakawa(s)||reservedShibuya(s,side)||reservedWest(s))return;
     // 川・水路・公園の側は完全に空ける。
     const zw=this.zoneW(s,side), blocked=zw.river>.18||zw.park>.18||zw.tunnel>.18;
     if(blocked&&kind!=='farbank')return;
@@ -490,7 +481,8 @@ export class LongWorld {
       for (const side of [1, -1]) {
         if (this.fac.some(f => side === f.side && e > f.s - 170 && s < f.s + 420)) continue;
         const u = side * 9.95;
-        if (season === 'shutoko' && riverBed(s, side * 20)) continue;
+        if (season === 'shutoko' && (plazaEdge(s, side) || rampGap(s + 5, side))) continue; // 料金所広場は外周の高欄（shuto_toll.js）
+        if (season === 'shutoko' && (riverBed(s, side * 20) || openRail(s, side))) continue;
         if (br) { const p = this.pos(s, u), r = this.pos(e, u), c = { c: [0.82, 0.82, 0.8] }; g.s.quadN([p[0], p[1], p[2]], [r[0], r[1], r[2]], [r[0], r[1] + 1.1, r[2]], [p[0], p[1] + 1.1, p[2]], [side, 0, 0], c); g.s.quadN([p[0], p[1] + 1.1, p[2]], [r[0], r[1] + 1.1, r[2]], [r[0] + 0, r[1] + 1.1, r[2]], [p[0], p[1] + 1.1, p[2]], [0, 1, 0], c); }
         else if (!tun) { if (season === 'shutoko') { if(riverBed(s,side*20))continue; const p=this.pos(s,side*9.6,.15),r=this.pos(e,side*9.6,.15),p2=this.pos(s,side*9.6,1.15),r2=this.pos(e,side*9.6,1.15); g.s.quadN(p,r,r2,p2,[side,0,0],{c:[.66,.68,.69]}); } else { const p = this.pos(s, u, 0.55), r = this.pos(e, u, 0.55); g.det.beam(p, r, 0.06, { c: [0.85, 0.86, 0.85] }); for (let t = s; t < e; t += 4) { const pp = this.pos(t, u); g.det.box(pp[0] - 0.05, pp[1], pp[2] - 0.05, pp[0] + 0.05, pp[1] + 0.75, pp[2] + 0.05, { c: [0.7, 0.7, 0.7] }); }
           if (W) { const a0 = this.pos(s, u, 0.62), b0 = this.pos(e, u, 0.62); g.det.beam(a0, b0, 0.05, { c: [1, 1, 1] }); } } }
@@ -498,6 +490,8 @@ export class LongWorld {
       if (season === 'shutoko' && !tun && s0 >= 48671 && s0 < 50073) for(const side of [-1,1]) { // 高い壁は高井戸の掘割(33.5〜34.45km)だけ
         const u=side*10.25,p=this.pos(s,u,1.1),q=this.pos(e,u,1.1),p2=this.pos(s,u,5.6),q2=this.pos(e,u,5.6);
         g.s.quadN(p,q,q2,p2,[side,0,0],{c:[.75,.79,.81]});
+        for(let t=s;t<e;t+=2.5)g.det.beam(this.pos(t,side*10.2,1.1),this.pos(t,side*10.2,5.6),.05,{c:[.55,.59,.61]});
+        g.det.beam(this.pos(s,side*10.15,3.4),this.pos(e,side*10.15,3.4),.07,{c:[.5,.54,.56]});
         for(let t=s;t<e;t+=10){const c=this.pos(t,u,0);g.det.box(c[0]-.07,c[1],c[2]-.07,c[0]+.07,c[1]+5.9,c[2]+.07,{c:[.57,.61,.63]});}
       }
     }
@@ -516,7 +510,7 @@ export class LongWorld {
     }
     // トンネル：側壁・天井・照明。坑口の上は山肌でふさぐ
     if (tun) for (let s = s0; s < s1; s += 10) { const e = s + 10, wallC = { c: [0.85, 0.84, 0.8], lay: L.TUNNELWALL };
-      for (const side of [1, -1]) { const p = this.pos(s, side * 10.4), q = this.pos(e, side * 10.4); g.s.quadN([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], q[1] + 6.2, q[2]], [p[0], p[1] + 6.2, p[2]], [-side, 0, 0], wallC);
+      for (const side of [1, -1]) { if (season === 'shutoko' && forkOpen(s + 5, side)) continue; const p = this.pos(s, side * 10.4), q = this.pos(e, side * 10.4); g.s.quadN([p[0], p[1], p[2]], [q[0], q[1], q[2]], [q[0], q[1] + 6.2, q[2]], [p[0], p[1] + 6.2, p[2]], [-side, 0, 0], wallC);
         const l0 = this.pos(s + 2, side * 10.3, 5), l1 = this.pos(s + 6, side * 10.3, 5); g.det.beam(l0, l1, 0.12, { c: [1, 0.85, 0.6], mat: 8 }); }
       const c0 = this.pos(s, -10.4, 6.2), c1 = this.pos(s, 10.4, 6.2), d0 = this.pos(e, -10.4, 6.2), d1 = this.pos(e, 10.4, 6.2); g.s.quadN(c1, c0, d0, d1, [0, -1, 0], { c: [0.5, 0.5, 0.5] });
       // 天井の上を山でふさぐ
@@ -541,18 +535,18 @@ export class LongWorld {
     if(season==='shutoko'&&!tun){
       const housing=(s0>=44821&&s0<48671)||(s0>=48671&&s0<49250);
       for(const side of [-1,1]){const u=side*(housing?10.25:10.05),height=housing?7.5:1.0;
-        for(let a0=s0;a0<s1-.01;a0+=5){const a1=Math.min(s1,a0+5); if(this.fac.some(f=>side===f.side&&this.dir*(a0-f.s)>-230&&this.dir*(a0-f.s)<110)) continue; // PAの出入口は開ける
+        for(let a0=s0;a0<s1-.01;a0+=5){const a1=Math.min(s1,a0+5); if(plazaEdge((a0+a1)/2,side)||rampGap((a0+a1)/2,side))continue; if(this.fac.some(f=>side===f.side&&this.dir*(a0-f.s)>-230&&this.dir*(a0-f.s)<110)) continue; // PAの出入口は開ける
           const p=this.pos(a0,u,.15),q=this.pos(a1,u,.15),p2=this.pos(a0,u,height),q2=this.pos(a1,u,height);
-          if(!riverBed((a0+a1)/2,side*20)) g.s.quadN(p,q,q2,p2,[side,0,0],{c:housing?[.68,.7,.7]:[.65,.67,.68]}); // 隅田川側は透ける高欄だけにして川面を見せる
-          if(housing){for(let v=0;v<5;v++)g.det.beam(this.pos(a0,u,1.25+v*1.05),this.pos(a1,u,1.25+v*1.05),.045,{c:[.48,.51,.52]});}
+          if(!riverBed((a0+a1)/2,side*20) && !openRail((a0+a1)/2,side)) g.s.quadN(p,q,q2,p2,[side,0,0],{c:housing?[.68,.7,.7]:[.65,.67,.68]}); // 隅田川側は透ける高欄だけにして川面を見せる
+          if(housing){for(let t=a0;t<a1-.1;t+=2.5)g.det.beam(this.pos(t,side*10.2,1.05),this.pos(t,side*10.2,height),.05,{c:[.5,.53,.54]});for(let v=0;v<5;v++)g.det.beam(this.pos(a0,u,1.25+v*1.05),this.pos(a1,u,1.25+v*1.05),.045,{c:[.48,.51,.52]});}
           else g.det.beam(this.pos(a0,u,1.35),this.pos(a1,u,1.35),.07,{c:[.7,.72,.71]});
         }
-        const gate=t=>this.fac.some(f=>side===f.side&&this.dir*(t-f.s)>-230&&this.dir*(t-f.s)<110);
+        const gate=t=>plazaEdge(t,side)||rampGap(t,side)||this.fac.some(f=>side===f.side&&this.dir*(t-f.s)>-230&&this.dir*(t-f.s)<110);
         if(housing){for(let t=s0;t<s1;t+=10){if(gate(t))continue;const c=this.pos(t,u,0);g.det.box(c[0]-.06,c[1],c[2]-.06,c[0]+.06,c[1]+height,c[2]+.06,{c:[.55,.57,.58]});}}
         else {for(let t=s0;t<s1;t+=4){if(gate(t))continue;const c=this.pos(t,u,0);g.det.box(c[0]-.045,c[1],c[2]-.045,c[0]+.045,c[1]+1.45,c[2]+.045,{c:[.52,.54,.54]});}}
       }
       // 高架区間のツインアーム照明を両側に密配置。
-      if(s0%60<50)for(const side of [-1,1])for(let ss=Math.ceil(s0/60)*60;ss<s1;ss+=60){const base=this.pos(ss,side*10.5),top=[base[0],base[1]+8.2,base[2]],tip=this.pos(ss,side*5.2,8.2);g.det.beam(base,top,.12,{c:[.45,.47,.48]});g.det.beam(top,tip,.1,{c:[.48,.5,.5]});g.det.box(tip[0]-.28,tip[1]-.08,tip[2]-.28,tip[0]+.28,tip[1]+.08,tip[2]+.28,{c:[1,.93,.78],mat:8});}
+      if(s0%60<50)for(const side of [-1,1])for(let ss=Math.ceil(s0/60)*60;ss<s1;ss+=60){if(plazaEdge(ss,side))continue;const base=this.pos(ss,side*10.5),top=[base[0],base[1]+8.2,base[2]],tip=this.pos(ss,side*5.2,8.2);g.det.beam(base,top,.12,{c:[.45,.47,.48]});g.det.beam(top,tip,.1,{c:[.48,.5,.5]});g.det.box(tip[0]-.28,tip[1]-.08,tip[2]-.28,tip[0]+.28,tip[1]+.08,tip[2]+.28,{c:ss>=44821?[1,.66,.24]:[1,.93,.78],mat:8});}
     }
     this.terrainSeg(g, s0, s1);
     this.scenery(g, s0, s1, R);
@@ -706,8 +700,8 @@ export class LongWorld {
     }
     // 照明（中央分離帯）。トンネルの前後・施設の前後
     if (season === 'shutoko' && !this.inTunnelS((s0 + s1) / 2)) {
-      for(let ls=Math.ceil(s0/35)*35;ls<s1;ls+=35) for(const side of [-1,1]) { const p=this.pos(ls,side*10.6),q=this.pos(ls,side*10.6,12.5),arm=this.pos(ls,side*8.2,12.5); g.det.box(p[0]-.11,p[1],p[2]-.11,p[0]+.11,p[1]+12.5,p[2]+.11,{c:[.56,.58,.6]});g.det.beam(q,arm,.08,{c:[.56,.58,.6]});g.det.box(arm[0]-.34,arm[1]-.2,arm[2]-.28,arm[0]+.34,arm[1]+.08,arm[2]+.28,{c:[1,.95,.8],mat:8}); }
-    } else if (Math.round(s0) % 150 === 0 || this.fac.some(f => s0 > f.s - 300 && s0 < f.s + 500)) { const p = this.pos(s0, 0); g.det.box(p[0] - 0.12, p[1] + 0.8, p[2] - 0.12, p[0] + 0.12, p[1] + 10, p[2] + 0.12, { c: [0.6, 0.6, 0.62] }); for (const side of [1, -1]) { const q = this.pos(s0, side * 2.2, 10); g.det.beam([p[0], p[1] + 10, p[2]], q, 0.08, { c: [0.6, 0.6, 0.62] }); g.det.box(q[0] - 0.3, q[1] - 0.25, q[2] - 0.3, q[0] + 0.3, q[1], q[2] + 0.3, { c: [1, 0.95, 0.8], mat: 8 }); } }
+      for(let ls=Math.ceil(s0/35)*35;ls<s1;ls+=35) for(const side of [-1,1]) { if(plazaEdge(ls,side))continue; const p=this.pos(ls,side*10.6),q=this.pos(ls,side*10.6,12.5),arm=this.pos(ls,side*8.2,12.5); g.det.box(p[0]-.11,p[1],p[2]-.11,p[0]+.11,p[1]+12.5,p[2]+.11,{c:[.56,.58,.6]});g.det.beam(q,arm,.08,{c:[.56,.58,.6]});g.det.box(arm[0]-.34,arm[1]-.2,arm[2]-.28,arm[0]+.34,arm[1]+.08,arm[2]+.28,{c:ls>=44821?[1,.66,.24]:[1,.95,.8],mat:8}); } // 4号・中央道は橙の灯具（車載コマ）
+    } else if (season !== 'shutoko' && (Math.round(s0) % 150 === 0 || this.fac.some(f => s0 > f.s - 300 && s0 < f.s + 500))) { const p = this.pos(s0, 0); g.det.box(p[0] - 0.12, p[1] + 0.8, p[2] - 0.12, p[0] + 0.12, p[1] + 10, p[2] + 0.12, { c: [0.6, 0.6, 0.62] }); for (const side of [1, -1]) { const q = this.pos(s0, side * 2.2, 10); g.det.beam([p[0], p[1] + 10, p[2]], q, 0.08, { c: [0.6, 0.6, 0.62] }); g.det.box(q[0] - 0.3, q[1] - 0.25, q[2] - 0.3, q[0] + 0.3, q[1], q[2] + 0.3, { c: [1, 0.95, 0.8], mat: 8 }); } }
     // キロポスト（表示km：10kmごと＝実距離312.5mごと）
     for (let km = Math.ceil(Math.max(0, s0) * this.DIST_SCALE / 10000) * 10; km * 1000 / this.DIST_SCALE < s1 && km <= Math.ceil(this.ROUTE_LEN * this.DIST_SCALE / 1000); km += 10) {
       const sk = km * 1000 / this.DIST_SCALE, p = this.pos(sk, 10.7), at = this.at(sk), lay = this.kpLay || (this.kpLay = {}), l = lay[km] || (lay[km] = this.greenSign([String(km)], { bg: '#1d4f9c' }));
@@ -791,7 +785,7 @@ export class LongWorld {
       f.entrance = toW(10.5, -8); f.exit = toW(10.5, 65); f.entranceYaw = h; f.exitYaw = h; f.B = [7, -4, 19, 38];
       const wall = (a,b) => { const A=toW(...a),B=toW(...b); W.addWall(A[0],A[1],B[0],B[1],deckY-2,deckY+5); };
       wall([7,-4],[19,-4]); wall([19,-4],[19,38]); wall([19,38],[7,38]); wall([7,38],[7,-4]);
-      this.add(f.s+12,g=>{g.s.setXf(ox,deckY,oz,h); g.s.box(7,0,-4,19,1.1,38,{c:[.38,.4,.42],lay:L.ASPHALT});g.s.box(7,-1,-4,19,0,38,{c:[.55,.57,.59]});g.s.box(7,1,-4,19,7,38,LM({c:[.62,.66,.68],side:{lay:L.OFFICE,tw:4,th:6}}));g.s.box(6.5,7,-4.5,19.5,7.8,38.5,{c:[.32,.37,.34]});g.s.box(6.5,2,3,6.7,6,30,{c:[.25,.52,.7]});g.s.box(19.1,2,3,19.3,6,30,{c:[.25,.52,.7]});g.s.box(8,8,0,18,8.4,34,{c:[.28,.46,.3]});g.s.panel(6.8,3,6.8,24,4.5,6.2,.04,[-1,0,0],{c:[1,1,1],mat:16,lay:sign});g.s.clearXf(); void base;void q;});
+      this.add(f.s+12,g=>{g.s.setXf(ox,deckY,oz,h); g.s.box(12.6,-18,-4,19,-1,38,{c:[.6,.63,.65],side:{lay:L.OFFICE,tw:4,th:6}}); /* PAを載せるビル本体（車道の外） */ g.s.box(7,0,-4,19,1.1,38,{c:[.38,.4,.42],lay:L.ASPHALT});g.s.box(7,-1,-4,19,0,38,{c:[.55,.57,.59]});g.s.box(7,1,-4,19,7,38,LM({c:[.62,.66,.68],side:{lay:L.OFFICE,tw:4,th:6}}));g.s.box(6.5,7,-4.5,19.5,7.8,38.5,{c:[.32,.37,.34]});g.s.box(6.5,2,3,6.7,6,30,{c:[.25,.52,.7]});g.s.box(19.1,2,3,19.3,6,30,{c:[.25,.52,.7]});g.s.box(8,8,0,18,8.4,34,{c:[.28,.46,.3]});g.s.panel(6.8,3,6.8,24,4.5,6.2,.04,[-1,0,0],{c:[1,1,1],mat:16,lay:sign});g.s.clearXf(); void base;void q;});
       this.facFar(f, f.B, sign); return;
     }
     // 当たり判定：敷地の外周の柵（減速車線・加速車線の外側を含む）と建物
@@ -970,10 +964,10 @@ export class LongWorld {
     }
   }
   gantry(s, lay) {
-    this.add(s, g => { const L0 = this.pos(s, 10.8), R0 = this.pos(s, this.season === 'shutoko' ? 0.15 : 1.0), at = this.at(s), n = [-Math.sin(at.h), 0, -Math.cos(at.h)];
-      for (const p of [L0, R0]) g.s.box(p[0] - 0.18, p[1], p[2] - 0.18, p[0] + 0.18, p[1] + 7.5, p[2] + 0.18, { c: [0.68, 0.7, 0.72] });
-      g.s.beam([L0[0], L0[1] + 7.3, L0[2]], [R0[0], R0[1] + 7.3, R0[2]], 0.2, { c: [0.68, 0.7, 0.72] });
-      const a = this.pos(s, 9.5), b = this.pos(s, 3.5); g.s.panel(a[0], a[2], b[0], b[2], a[1] + 6, a[1] + 9.5, 0.3, n, { c: [1, 1, 1], mat: 16, lay }); });
+    this.add(s, g => { const L0 = this.pos(s, 10.8), R0 = this.pos(s, this.season === 'shutoko' ? 0.15 : 1.0), at = this.at(s), n = [-Math.sin(at.h), 0, -Math.cos(at.h)], tun = this.season === 'shutoko' && this.inTunnelS(s); // トンネル内は天井(6.2)の下に収める
+      for (const p of [L0, R0]) g.s.box(p[0] - 0.18, p[1], p[2] - 0.18, p[0] + 0.18, p[1] + (tun ? 6.1 : 7.5), p[2] + 0.18, { c: [0.68, 0.7, 0.72] });
+      const by = tun ? 6.05 : 7.3; g.s.beam([L0[0], L0[1] + by, L0[2]], [R0[0], R0[1] + by, R0[2]], 0.2, { c: [0.68, 0.7, 0.72] });
+      const a = this.pos(s, 9.5), b = this.pos(s, 3.5); g.s.panel(a[0], a[2], b[0], b[2], a[1] + (tun ? 4.85 : 6), a[1] + (tun ? 6.1 : 9.5), 0.3, n, { c: [1, 1, 1], mat: 16, lay }); });
   }
   // 遠景：周囲の山並み（季節の色）と、読み込み前のチャンク用の粗い地形
   farView() {
