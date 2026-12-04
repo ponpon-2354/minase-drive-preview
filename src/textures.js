@@ -1,5 +1,5 @@
 // テクスチャ配列（256x256 レイヤー）をCanvasで手続き生成。アルファ = 夜間発光マスク
-import { rng } from './math.js?v=0.9.3';
+import { rng } from './math.js?v=0.9.13';
 export const TS = 256;
 export const L = {};
 const layers = []; // {name, draw(ctx, img)}
@@ -96,7 +96,7 @@ export const PLATES = { k580: 4, k480: 1, w500: 4, w300: 2, w400: 1, w100: 1, g5
 const EXTRA = [];
 for (const [cls, n] of Object.entries(PLATES)) for (let k = 0; k < n; k++) EXTRA.push(['PL', cls, k]);
 EXTRA.push(['PLME']);
-export const DYN_N = 96;
+export const DYN_N = 150; // 0〜143 コースの看板、144〜149 ムービー
 for (let k = 0; k < DYN_N; k++) EXTRA.push(['DYN', k]);
 const EX0 = names.length + SIGNS.length;
 EXTRA.forEach((e, i) => { if (e[0] === 'PL') L['PL_' + e[1] + '_' + e[2]] = EX0 + i; else if (e[0] === 'PLME') L.PLATE_ME = EX0 + i; else L['DYN' + e[1]] = EX0 + i; });

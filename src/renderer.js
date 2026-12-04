@@ -1,6 +1,6 @@
 // 軽量WebGL2レンダラー（PS2風：頂点カラー＋ランバート＋フォグ＋単一スポットライト）
-import { STRIDE } from './geo.js?v=0.9.3';
-import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.3';
+import { STRIDE } from './geo.js?v=0.9.13';
+import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.13';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
@@ -78,7 +78,7 @@ export class Renderer {
     for (const n of ['uVP', 'uM', 'uTex', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime']) this.u[n] = gl.getUniformLocation(p, n);
     // テクスチャ配列
     const tex = this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
-    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, LAYER_COUNT, 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLayers());
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, Math.min(LAYER_COUNT, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLayers());
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D_ARRAY);

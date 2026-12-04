@@ -1,12 +1,12 @@
 // 長距離ドライブモードの進行管理：時刻（現実45分＝ゲーム内24時間）・走行距離・疲労度と連続運転時間・休憩・到着・HUD・ナビ・交通・セーブ
 // 第6章の疲労度：連続運転4時間で90%（休憩が必要）に達するよう、運転中は 90%/240分 の割合で上がり、それ以降も上がり続ける（操作は奪わない）
-import { LongWorld, SEASONS, LANE_U, FAC_KM } from './ld_world.js?v=0.9.3';
-import { MODELS, pickColor, plateClass, isCommercial } from './carmodels.js?v=0.9.3';
-import { rng, clamp, lerp } from './math.js?v=0.9.3';
-import { GB } from './geo.js?v=0.9.3';
-import { saveLD, clearLD, addClear } from './save.js?v=0.9.3';
-import { SEASON_NAMES, AGE_OPTS, OUTFIT_OPTS, SEAT_OPTS, driverChar } from './passengers.js?v=0.9.3';
-import { LDEvents } from './ld_events.js?v=0.9.3';
+import { LongWorld, SEASONS, LANE_U, FAC_KM } from './ld_world.js?v=0.9.13';
+import { MODELS, pickColor, plateClass, isCommercial } from './carmodels.js?v=0.9.13';
+import { rng, clamp, lerp } from './math.js?v=0.9.13';
+import { GB } from './geo.js?v=0.9.13';
+import { saveLD, clearLD, addClear } from './save.js?v=0.9.13';
+import { SEASON_NAMES, AGE_OPTS, OUTFIT_OPTS, SEAT_OPTS, driverChar } from './passengers.js?v=0.9.13';
+import { LDEvents } from './ld_events.js?v=0.9.13';
 
 export const FLOW = 32 / 60; // ゲーム内の分 / 現実の秒（32分/60秒）
 export const REST_MIN = 45, START_MIN = 9 * 60;
@@ -38,7 +38,7 @@ class LDTraffic {
   // 修正105：開発用の実測。車線の中心を走っていて（車線変更中でない）、前が詰まっていない車の速度（km/h）を車線ごとに集計
   sample() { const out = { slow: [], fast: [] }; for (const c of this.cars) { if (Math.abs(Math.abs(c.u) - LANE_U[c.lane]) > 0.2 || c.follow || c.laneT > 0) continue; /* 車線変更の直後（4〜6秒、その車線の速度帯へ加減速中）は除く */ (c.lane ? out.fast : out.slow).push(c.v * 3.6); } return out; }
   update(dt, T, hour, player, opt) {
-    const w = this.w, pp = w.project(player.x, player.z), ps = pp.s;
+    const w = this.w, pp = w.project(player.x, player.z, player.y), ps = pp.s;
     this.cars = this.cars.filter(c => Math.abs(c.s - ps) < 800 && c.s > 5 && c.s < this.w.ROUTE_LEN - 40);
     const N = Math.round(this.target * (this.base || 1));
     let tries = 0; while (this.cars.length < N && tries++ < 4) this.spawn(ps, this.R() < 0.6);
@@ -90,7 +90,7 @@ export class LongDrive {
   progressAtS(s) { return this.dir > 0 ? s : this.world.ROUTE_LEN - s; }
   startPose() { const km = Number(this.cfg.startKm) || 0, starts = [[0,0],[1.8,2034],[8.4,12204],[9.7,14093],[12.3,18524],[15.9,23173],[19.3,26587],[22.2,32253],[23.5,34142],[27.5,40244],[31.3,44821],[33.5,48671],[37.9,54482],[41.3,60000]], s = starts.find(q => q[0] === km)?.[1] ?? km * 1000 / this.world.DIST_SCALE, p = this.world.pos(s, this.dir * LANE_U[0]), at = this.world.at(s); return { x: p[0], z: p[2], yaw: at.h + (this.dir < 0 ? Math.PI : 0), y: p[1] }; }
   poseAtS(s, u = LANE_U[0]) { const p = this.world.pos(s, this.dir * u), at = this.world.at(s); return { x: p[0], z: p[2], yaw: at.h + (this.dir < 0 ? Math.PI : 0), y: p[1] }; }
-  progressS(player) { const p = this.world.project(player.x, player.z); return p.s; }
+  progressS(player) { const p = this.world.project(player.x, player.z, player.y); return p.s; }
   // 毎フレーム（運転中）
   update(dt, player, gSpd) {
     const st = this.st, w = this.world, min = dt * this.flow;
@@ -99,7 +99,7 @@ export class LongDrive {
     this.lastPos = [player.x, player.z];
     st.driveMin += min; st.contMin += min;
     st.fatigue = clamp(st.fatigue + min * (st.fatigue < 90 ? 90 / 240 : 10 / 60), 0, 100);
-    const p = w.project(player.x, player.z); const progress = this.progressAtS(p.s); st.maxS = Math.max(st.maxS, progress); this.s = p.s; this.progress = progress; this.u = p.u;
+    const p = w.project(player.x, player.z, player.y); const progress = this.progressAtS(p.s); st.maxS = Math.max(st.maxS, progress); this.s = p.s; this.progress = progress; this.u = p.u;
     this.avgV += (clamp(gSpd * 3.6, 30, 130) - this.avgV) * (1 - Math.exp(-dt / 25));
     // 4時間の前後で休憩を強く勧める（案内だけ。操作は奪わない）
     // 修正109〜112：同乗者のセリフ・ラジオ案内・天気の変化・エコ運転の採点（施設に入る判定より先に。字幕は main が poll() で出す）
@@ -165,9 +165,9 @@ export class LongDrive {
     addClear(rec); clearLD(); this.clearRec = rec;
     this.ctx.onClear(rec);
   }
-  rescue(player) { const p = this.world.project(player.x, player.z), s = clamp(p.s, 10, this.world.ROUTE_LEN - 10), q = this.poseAtS(s); player.reset(q.x, q.z, q.yaw, q.y + 1); }
+  rescue(player) { const p = this.world.project(player.x, player.z, player.y), s = clamp(p.s, 10, this.world.ROUTE_LEN - 10), q = this.poseAtS(s); player.reset(q.x, q.z, q.yaw, q.y + 1); }
   // ---- セーブ（市街地のセーブとは別のキー） ----
-  saveData(player) { return { v: 1, mode: 'longdrive', cfg: this.cfg, st: this.st, pos: player ? { x: player.x, z: player.z, yaw: player.yaw, y: player.y } : null, min: this.ctx.getMin(), at: Date.now() }; }
+  saveData(player) { return { v: 1, geo: 2, mode: 'longdrive', cfg: this.cfg, st: this.st, pos: player ? { x: player.x, z: player.z, yaw: player.yaw, y: player.y } : null, min: this.ctx.getMin(), at: Date.now() }; }
   save(player) { return saveLD(this.saveData(player || this.ctx.player)); }
   saveNow() { return this.save(this.ctx.player); }
   // ---- ナビ（地図ボタン：路線全体と施設、目的地まで案内） ----

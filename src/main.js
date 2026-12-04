@@ -1,25 +1,25 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.3';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.3';
-import { GB } from './geo.js?v=0.9.3';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.3';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.3';
-import { Player, SmartAssist } from './player.js?v=0.9.3';
-import { Traffic } from './traffic.js?v=0.9.3';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.3';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.3';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.3';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.3';
-import { districtCoverage } from './districts.js?v=0.9.3';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.3';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.3';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.3';
-import { Cutscene } from './cutscene.js?v=0.9.3';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.3';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.3';
-import { loadLD, getClears, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.3';
-import { LDMusic } from './ld_music.js?v=0.9.3';
-import { ambienceSeason } from './ld_world.js?v=0.9.3';
+import { Renderer } from './renderer.js?v=0.9.13';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.13';
+import { GB } from './geo.js?v=0.9.13';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.13';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.13';
+import { Player, SmartAssist } from './player.js?v=0.9.13';
+import { Traffic } from './traffic.js?v=0.9.13';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.13';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.13';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.13';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.13';
+import { districtCoverage } from './districts.js?v=0.9.13';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.13';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.13';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.13';
+import { Cutscene } from './cutscene.js?v=0.9.13';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.13';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.13';
+import { loadLD, getClears, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.13';
+import { LDMusic } from './ld_music.js?v=0.9.13';
+import { ambienceSeason } from './ld_world.js?v=0.9.13';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let LD = null, cut = null, ldSetup = null, ldPrev = null, ldSv = null, mmLabels = null;
 // v0.8.0：長距離専用BGM（修正102・103）と、その設定（BGM・同乗者のセリフ・ラジオ案内のON/OFF。端末に保存）
@@ -581,7 +581,7 @@ function tick(dt) {
       const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw), halfL = MIRA_HL;
       let lead = null;
       if (LD && LD.world && LD.world.project) {
-        const pp = LD.world.project(player.x, player.z);
+        const pp = LD.world.project(player.x, player.z, player.y);
         for (const c of traffic.cars || []) {
           const ahead = (c.s - pp.s) * (c.dir || 1), lateral = Math.abs(pp.u - c.u);
           if (c.dir !== (LD?.dir || 1) || ahead <= 0 || ahead > 130 || lateral > 2.2) continue;
@@ -736,7 +736,7 @@ function saWorld() {
   // 車線：横偏差 offset は +が進行方向の左（＝外側）。rdw[±1] はその側の線の外が路側（道路端・中央分離帯側の路肩）かどうか
   const lane = () => {
     if (LD && world?.project) { // 長距離：自車線側は u>0（走行車線 u=6.1＝左、追越車線 u=2.6）。外側線 7.85、車線境界 4.35、中央分離帯側の線 0.85
-      const q = world.project(p.x, p.z); if (q.u < 0 || q.u > 9.5) return null; const c = q.u > 4.35 ? 6.1 : 2.6;
+      const q = world.project(p.x, p.z, p.y); if (q.u < 0 || q.u > 9.5) return null; const c = q.u > 4.35 ? 6.1 : 2.6;
       return { offset: q.u - c, half: 1.75, rdw: c === 6.1 ? { 1: true, '-1': false } : { 1: false, '-1': true }, intersection: false };
     }
     // 市街地：自車と同じ向きの edge の点列へ射影し、いちばん近い車線中心を基準にする（k=0 が中央寄り、k=lanes-1 が道路端側）
@@ -1028,7 +1028,8 @@ async function startLD(cfg, sv) {
   MM = LD.mm.canvas; MMX0 = LD.mm.x0; MMZ0 = LD.mm.z0; MMS = LD.mm.s; mmLabels = LD.mm.labels;
   weather = LD.D.weather || 'clear'; gameMin = sv && typeof sv.min === 'number' ? sv.min : START_MIN;
   player.city = city;
-  const pose = sv && sv.pos && sv.st.phase === 'drive' ? sv.pos : sv && sv.st.maxS ? LD.poseAtS(Math.max(20, LD.routeS(sv.st.maxS))) : LD.startPose();
+  // 首都高は線形を作り直したので、旧版の座標は使わず走行距離の位置から再開する
+  const pose = sv && sv.pos && sv.st.phase === 'drive' && !(cfg.season === 'shutoko' && sv.geo !== 2) ? sv.pos : sv && sv.st.maxS ? LD.poseAtS(Math.max(20, LD.routeS(sv.st.maxS))) : LD.startPose();
   player.reset(pose.x, pose.z, pose.yaw, (pose.y || 0) + 1); player.cruiseV = null; lastPos = null; gSpd = 0; cam.mode = -1;
   { const g = new GB(); buildPassengersInCar(g, cfg.passengers, cfg.season); if (car.pass) R.free(car.pass); car.pass = g.count ? R.mesh(g.build()) : null; }
   document.body.classList.add('ld'); $('pWarp').closest('.row').hidden = true; $('pRespawn').textContent = '道路に戻る（動けないとき）';
@@ -1056,12 +1057,12 @@ function startMovie(kind, info, done) {
 }
 function showClear(rec) { state = 'ldclear'; setHud(false); renderClear($, rec, getClears()); show('ldclear'); }
 
-function apInput(ap) { // 開発用：車線の中心をたどり、指定速度を保つ。休憩施設に寄るときは減速車線へ
-  const w = LD.world, p = w.project(player.x, player.z), f = w.fac.find(q => !LD.st.restedIds.includes(q.id) && ap.rest && ap.rest.includes(q.id) && p.s > q.s - 420 && p.s < q.s + 60);
-  let u = ap.u ?? 6.1; if (f) u = p.s > f.s - 260 ? 12.2 : 6.1;
-  const la = Math.max(10, gSpd * 0.9), q = w.pos(p.s + la, u), des = Math.atan2(q[0] - player.x, q[2] - player.z);
+function apInput(ap) { // 開発用：車線の中心をたどり、指定速度を保つ。休憩施設に寄るときは減速車線へ（東行きは d=-1 で左右と前後を反転）
+  const w = LD.world, d = w.dir || 1, p = w.project(player.x, player.z, player.y), f = w.fac.find(q => !LD.st.restedIds.includes(q.id) && ap.rest && ap.rest.includes(q.id) && d * (p.s - q.s) > -420 && d * (p.s - q.s) < 60);
+  let u = ap.u ?? 6.1; if (f) u = d * (p.s - f.s) > -260 ? 12.2 : 6.1;
+  const la = Math.max(10, gSpd * 0.9), q = w.pos(p.s + d * la, d * u), des = Math.atan2(q[0] - player.x, q[2] - player.z);
   let e = des - player.yaw; while (e > Math.PI) e -= 2 * Math.PI; while (e < -Math.PI) e += 2 * Math.PI;
-  const v = f && p.s > f.s - 200 ? Math.min(ap.v, 40) : ap.v, kmh = gSpd * 3.6;
+  const v = f && d * (p.s - f.s) > -200 ? Math.min(ap.v, 40) : ap.v, kmh = gSpd * 3.6;
   return { thr: kmh < v - 2 ? 1 : kmh < v ? 0.4 : 0, brk: kmh > v + 6 ? 0.6 : 0, steer: clamp(e * (ap.k ?? 3), -1, 1) };
 }
 boot();

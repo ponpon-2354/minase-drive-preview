@@ -9,8 +9,8 @@
 //   修正118：セリフは性別×年齢帯の8区分（ld_lines.js）
 // 状態は LongDrive.st.ev に plain なJSONで持つ（セーブ・再開をまたいで続く。古いセーブには無いので既定値で補う）。天気の変化はセーブしない。
 // このモジュールは DOM・WebGL に触れない（字幕の表示は main.js が poll() の結果を出す）。
-import { ambienceSeason } from './ld_world.js?v=0.9.3';
-import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.3';
+import { ambienceSeason } from './ld_world.js?v=0.9.13';
+import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.13';
 export { voiceKey, band, mealFor };
 
 const kmToS = (km, world) => km * 1000 / world.DIST_SCALE;   // 表示km → 実距離m
@@ -28,7 +28,8 @@ export function spotsFor(world) {
   const sideT = sd => sd > 0 ? '左手に' : sd < 0 ? '右手に' : '';
   for (const f of feats) {
     if (f.s0 > world.ROUTE_LEN + 20) continue;
-    const t = f.kind === 'dest' ? NAV.dest[se] : NAV[f.kind], trig = f.kind === 'dest' ? (se === 'spring' ? 'castle' : 'destView') : KIND_TRIG[f.kind] || null;
+    const t = f.kind === 'dest' ? NAV.dest[se] : f.kind === 'bridge' && D.distScale ? 'まもなく{name}です' : NAV[f.kind], // 首都高の橋はアーチ橋ではない
+      trig = f.kind === 'dest' ? (se === 'spring' ? 'castle' : 'destView') : KIND_TRIG[f.kind] || null;
     const at = Math.max(f.s0, 40); // 出発地点から始まる地物は出発直後に
     out.push({ id: f.id, feat: f.id, kind: f.kind, s: at, s1: f.s1, nav: t ? t.replace('{name}', f.name).replace('{side}', sideT(f.side)) : null, trig, pri: f.kind === 'dest' ? 2 : ['sakuraT', 'lake', 'bridge', 'sea', 'onsen', 'mapleT'].includes(f.kind) ? 1 : 0 });
   }
@@ -36,6 +37,7 @@ export function spotsFor(world) {
   for (const o of out) if (o.kind === 'fac' && o.nav) o.nav = o.nav.replace('{name}', o.fac.name);
   for (const f of world.fac) out.push({ id: 'facNear:' + f.id, kind: 'facNear', fac: f, s: f.s - kmToS(10, world), s1: f.s, nav: null, trig: 'facNear', pri: 0 });
   out.push({ id: 'destNear', kind: 'destNear', s: world.ROUTE_LEN - kmToS(30, world), s1: world.ROUTE_LEN, nav: null, trig: 'destNear', pri: 2 });
+  if (world.dir < 0) for (const o of out) { const a = world.ROUTE_LEN - o.s, b = world.ROUTE_LEN - o.s1; o.s = Math.min(a, b); o.s1 = Math.max(a, b); }
   return out.filter(o => isFinite(o.s)).sort((a, b) => a.s - b.s);
 }
 // ---- 天気の変化の予定（季節ごと。s は実距離。開始直後・施設の直前・目的地の直前は避ける） ----
@@ -65,7 +67,7 @@ export class LDEvents {
     this.clock = 0; this.lastTalk = -TALK_GAP + 25; this.subUntil = -SUB_GAP; this.queue = []; this.navQ = []; this.radioQ = []; this.log = [];
     // 天気（セーブしない）：通り過ぎた区間の予定は済みにする
     this.base = world.D.weather || 'clear'; this.wx = { cur: this.base, fx: { rainbow: 0, cumulus: 0, sunbeam: 0 }, ev: null, log: [] };
-    const s0 = st.maxS || 0; this.plan = weatherPlan(world, seeded(ev.seed + 7)).filter(p => p.s > s0 + 50);
+    const s0 = st.maxS || 0; this.plan = weatherPlan(world, seeded(ev.seed + 7)).map(p => world.dir < 0 ? { ...p, s: world.ROUTE_LEN - p.s } : p).filter(p => p.s > s0 + 50);
     this.f = { acc: 0, v: null, accRun: 0, brkRun: 0, flips: [], sgn: 0, weaveCd: 0 };
     this.s = s0;
   }
@@ -147,14 +149,14 @@ export class LDEvents {
   askStep(dt, s) {
     const ev = this.ev, req = ev.req;
     if ((!req || req.state !== 'asked') && ev.reqN < 2 && this.pass.length && this.clock > 50 && this.opts.talk) {
-      const nf = this.world.fac.find(q => q.s > s + 650 && q.s < s + 2600 && !(this.st.restedIds || []).includes(q.id));
+      const nf = this.world.fac.find(q => (this.world.dir < 0 ? this.world.ROUTE_LEN - q.s : q.s) > s + 650 && (this.world.dir < 0 ? this.world.ROUTE_LEN - q.s : q.s) < s + 2600 && !(this.st.restedIds || []).includes(q.id));
       if (nf && this.R() < dt * 0.05 && !this.queue.length && this.clock - this.lastTalk > TALK_GAP_HI) {
         const kid = this.pass.find(q => q.ch.age === 'child'), p = kid && this.R() < 0.6 ? kid : this.pass[Math.floor(this.R() * this.pass.length)], it = this.pickFood(p);
         const l = it ? this.line('ask', { fac: nf.name, item: it }, p) : this.line('askNF', { fac: nf.name }, p);
         if (l) { l.hi = true; this.queue.push(l); this.lastTalk = this.clock; ev.req = { fac: nf.id, item: it, who: this.pass.indexOf(p), state: 'asked' }; ev.reqN++; if (it) ev.ctx.asked.push(it); }
       }
     }
-    if (req && req.state === 'asked') { const fc = this.world.fac.find(q => q.id === req.fac); if (fc && s > fc.s + 470) { req.state = 'missed'; this.say('askMiss', { fac: fc.name, item: req.item }, true, this.pass[req.who]); } }
+    if (req && req.state === 'asked') { const fc = this.world.fac.find(q => q.id === req.fac); if (fc && s > (this.world.dir < 0 ? this.world.ROUTE_LEN - fc.s : fc.s) + 470) { req.state = 'missed'; this.say('askMiss', { fac: fc.name, item: req.item }, true, this.pass[req.who]); } }
   }
   // 休憩の開始（longdrive.startRest）。お願いの施設なら、その品をムービーの食事に加える。戻り値＝ムービーで食べるもの（cutscene と共用）
   restStart(fac) {
