@@ -1,6 +1,6 @@
 // 軽量WebGL2レンダラー（PS2風：頂点カラー＋ランバート＋フォグ＋単一スポットライト）
-import { STRIDE } from './geo.js?v=0.9.14';
-import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.14';
+import { STRIDE } from './geo.js?v=0.9.15';
+import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.15';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
@@ -14,7 +14,7 @@ precision highp float; precision mediump sampler2DArray;
 in vec3 vW, vN, vC; in vec2 vUV; flat in float vMat; flat in float vLay;
 uniform sampler2DArray uTex;
 uniform vec3 uSun, uSunC, uAmb, uFog, uCam, uTint, uHP, uHD, uSig;
-uniform float uFogN, uFogF, uNight, uWet, uHOn, uAlpha;
+uniform float uFogN, uFogF, uNight, uWet, uHOn, uAlpha, uLandFog;
 uniform vec4 uCarL, uPlate; uniform vec2 uLit; uniform float uRev, uUrban, uTime;
 out vec4 o;
 void main(){
@@ -36,7 +36,9 @@ void main(){
     vec3 L=vW-uHP; float ds=length(L); vec3 Ld=L/max(ds,.001);
     // 修正97-2：ヘッドライトの照射範囲を実車に近い幅（左右約35度）にし、高い所（屋根・樹冠・ハウスの上）は照らさない
     float sp=smoothstep(.80,.93,dot(Ld,uHD))*clamp(1.-ds/90.,0.,1.)*(.5+.5*smoothstep(.9,.97,dot(Ld,uHD)))*clamp(1.-(vW.y-uHP.y-.8)/3.5,0.,1.);
-    lit+=base*sp*(max(dot(n,-Ld),0.)*.75+.25)*2.0*uHOn;
+    // 首都高の雨（uLandFog>0）：防護壁などの立った面は前照灯を弱める（白い光の塊になるため）
+    float hk=1.-clamp(uLandFog,0.,1.)*.7*step(abs(n.y),.5);
+    lit+=base*sp*(max(dot(n,-Ld),0.)*.75+.25)*2.0*uHOn*hk;
   }
   if(m==7||m==22){
     vec3 V=normalize(uCam-vW); vec3 R=reflect(-uSun,n);
@@ -60,7 +62,7 @@ void main(){
   float f=clamp((dist-uFogN)/(uFogF-uFogN),0.,1.);
   if(m==9) f=.45+uWet*.3;
   if(m==23){ f=.3+.55*clamp((dist-uFogF*.7)/2500.,0.,1.); c+=vec3(1.,.85,.6)*uNight*uUrban*.18*step(.5,fract(vW.y*.33)); }
-  if(land) f=min(f,.22+.6*clamp((dist-300.)/3200.,0.,1.)); // 近くでは周りと同じ霧、遠くでは遠景の山並みのように霞んで見える（詳細モデルと遠景モデルで同じ式なので切り替わりが目立たない）
+  if(land) f=min(f,mix(.22+.6*clamp((dist-300.)/3200.,0.,1.),1.,uLandFog*.92)); // uLandFog：首都高の雨天は目印も霧に沈める（根元だけ消えて宙に浮くのを防ぐ） // 近くでは周りと同じ霧、遠くでは遠景の山並みのように霞んで見える（詳細モデルと遠景モデルで同じ式なので切り替わりが目立たない）
   o=vec4(mix(c,uFog,f),uAlpha);
 }`;
 
@@ -75,7 +77,7 @@ export class Renderer {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     this.p = p; gl.useProgram(p);
     this.u = {};
-    for (const n of ['uVP', 'uM', 'uTex', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uVP', 'uM', 'uTex', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime', 'uLandFog']) this.u[n] = gl.getUniformLocation(p, n);
     // テクスチャ配列
     const tex = this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, Math.min(LAYER_COUNT, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLayers());
@@ -121,7 +123,7 @@ export class Renderer {
     gl.uniform1f(u.uNight, F.night); gl.uniform1f(u.uWet, F.wet);
     gl.uniform1f(u.uHOn, F.hOn); gl.uniform3fv(u.uHP, F.hP); gl.uniform3fv(u.uHD, F.hD);
     gl.uniform1f(u.uAlpha, 1); gl.uniform3fv(u.uSig, [0, 0, 0]);
-    gl.uniform2fv(u.uLit, F.lit || [0.5, 0.5]); gl.uniform1f(u.uUrban, F.urban || 0); gl.uniform1f(u.uTime, F.time || 0); gl.uniform1f(u.uRev, 0); gl.uniform4fv(u.uPlate, [0, 0, -1, 0]);
+    gl.uniform2fv(u.uLit, F.lit || [0.5, 0.5]); gl.uniform1f(u.uUrban, F.urban || 0); gl.uniform1f(u.uTime, F.time || 0); gl.uniform1f(u.uLandFog, F.landFog || 0); gl.uniform1f(u.uRev, 0); gl.uniform4fv(u.uPlate, [0, 0, -1, 0]);
     this.stats.draws = 0; this.stats.tris = 0;
   }
   setLayer(i, data) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, data); this.dirty = true; }

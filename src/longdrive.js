@@ -1,12 +1,12 @@
 // 長距離ドライブモードの進行管理：時刻（現実45分＝ゲーム内24時間）・走行距離・疲労度と連続運転時間・休憩・到着・HUD・ナビ・交通・セーブ
 // 第6章の疲労度：連続運転4時間で90%（休憩が必要）に達するよう、運転中は 90%/240分 の割合で上がり、それ以降も上がり続ける（操作は奪わない）
-import { LongWorld, SEASONS, LANE_U, FAC_KM } from './ld_world.js?v=0.9.14';
-import { MODELS, pickColor, plateClass, isCommercial } from './carmodels.js?v=0.9.14';
-import { rng, clamp, lerp } from './math.js?v=0.9.14';
-import { GB } from './geo.js?v=0.9.14';
-import { saveLD, clearLD, addClear } from './save.js?v=0.9.14';
-import { SEASON_NAMES, AGE_OPTS, OUTFIT_OPTS, SEAT_OPTS, driverChar } from './passengers.js?v=0.9.14';
-import { LDEvents } from './ld_events.js?v=0.9.14';
+import { LongWorld, SEASONS, LANE_U, FAC_KM } from './ld_world.js?v=0.9.15';
+import { MODELS, pickColor, plateClass, isCommercial } from './carmodels.js?v=0.9.15';
+import { rng, clamp, lerp } from './math.js?v=0.9.15';
+import { GB } from './geo.js?v=0.9.15';
+import { saveLD, clearLD, addClear } from './save.js?v=0.9.15';
+import { SEASON_NAMES, AGE_OPTS, OUTFIT_OPTS, SEAT_OPTS, driverChar } from './passengers.js?v=0.9.15';
+import { LDEvents } from './ld_events.js?v=0.9.15';
 
 export const FLOW = 32 / 60; // ゲーム内の分 / 現実の秒（32分/60秒）
 export const REST_MIN = 45, START_MIN = 9 * 60;
@@ -157,6 +157,7 @@ export class LongDrive {
   // ---- 到着 ----
   startEnding() {
     const st = this.st; st.phase = 'ending'; st.arriveMin = this.ctx.getMin(); this.saveNow();
+    if (this.season === 'shutoko') { this.finishEnding(); return; } // 実在ルートでは架空の城のお花見ムービーを流さず、そのまま結果へ
     this.ctx.onMovie('ending', { party: this.party, season: this.world.ambienceSeason, dest: this.D.dest, tod: LDEvents.tod(st.arriveMin) }, () => this.finishEnding()); // 修正111：到着時刻で昼／夕方／夜の版
   }
   finishEnding() {
@@ -180,7 +181,7 @@ export class LongDrive {
         c.fillStyle = '#1a2418'; c.fillRect(0, 0, cv.width, cv.height); c.strokeStyle = '#e8d8a8'; c.lineWidth = 4 * dpr; c.beginPath(); for (let s = 0; s <= self.world.ROUTE_LEN; s += 50) { const p = self.world.pos(s, 0); s ? c.lineTo(X(p[0]), Z(p[2])) : c.moveTo(X(p[0]), Z(p[2])); } c.stroke();
         c.font = `800 ${15 * dpr}px sans-serif`; c.textAlign = 'left'; c.textBaseline = 'middle';
         const lab = (x, z, t, col) => { c.fillStyle = col; c.beginPath(); c.arc(X(x), Z(z), 6 * dpr, 0, 7); c.fill(); c.lineWidth = 4 * dpr; c.strokeStyle = 'rgba(0,0,0,.7)'; c.strokeText(t, X(x) + 10 * dpr, Z(z)); c.fillStyle = '#fff'; c.fillText(t, X(x) + 10 * dpr, Z(z)); };
-        const s0 = self.world.pos(0, 0); lab(s0[0], s0[2], '水瀬東IC（出発）', '#ffb63a');
+        const s0 = self.world.pos(self.dir > 0 ? 0 : self.world.ROUTE_LEN, 0); lab(s0[0], s0[2], self.world.startName() + '（出発）', '#ffb63a');
         for (const f of self.world.fac) { const p = self.world.pos(f.s, 0); lab(p[0], p[2], `${f.name}（${f.km}km）`, f.type === 'MICHI' ? '#5fd35f' : '#4aa3ff'); }
         const d = self.world.dest; lab(d.x, d.z, `${self.D.dest}（${Math.round(self.world.ROUTE_LEN * self.world.DIST_SCALE / 1000)}km）`, '#ff4b3a');
         const pl = self.ctx.player; c.fillStyle = '#ffb63a'; c.beginPath(); c.arc(X(pl.x), Z(pl.z), 9 * dpr, 0, 7); c.fill();
@@ -195,7 +196,7 @@ export class LongDrive {
     if (this.season === 'summer') { c.fillStyle = '#2d5a86'; for (let s = 1200; s < 7000; s += 60) { const z = this.world.zoneW(s, -1); if ((z.sea || 0) + (z.bay || 0) + (z.harbor || 0) < 0.3) continue; const p = this.world.pos(s, -300); c.beginPath(); c.arc(X(p[0]), Z(p[2]), 300 * S, 0, 7); c.fill(); } }
     c.strokeStyle = '#c9c4b5'; c.lineWidth = 21 * S + 2; c.lineCap = 'round'; c.beginPath(); for (let s = -150; s <= this.world.ROUTE_LEN + 60; s += 20) { const p = this.world.pos(s, 0); s > -150 ? c.lineTo(X(p[0]), Z(p[2])) : c.moveTo(X(p[0]), Z(p[2])); } c.stroke();
     c.fillStyle = '#9a9690'; for (const f of this.world.fac) { for (let lz = 0; lz < 220; lz += 10) { const p = this.world.pos(f.s + lz, 60); c.fillRect(X(p[0]) - 50 * S, Z(p[2]) - 50 * S, 100 * S, 100 * S); } }
-    this.mm = { canvas: cv, x0: b.x0, z0: b.z0, s: S, labels: [...this.world.fac.map(f => { const p = this.world.pos(f.s + 100, 70); return [f.name, p[0], p[2]]; }), [this.D.dest, this.world.dest.x, this.world.dest.z], ['水瀬東IC', this.world.pos(0, 0)[0], this.world.pos(0, 0)[2]]] };
+    this.mm = { canvas: cv, x0: b.x0, z0: b.z0, s: S, labels: [...this.world.fac.map(f => { const p = this.world.pos(f.s + 100, 70); return [f.name, p[0], p[2]]; }), [this.D.dest, this.world.dest.x, this.world.dest.z], [this.world.startName(), this.world.pos(this.dir > 0 ? 0 : this.world.ROUTE_LEN, 0)[0], this.world.pos(this.dir > 0 ? 0 : this.world.ROUTE_LEN, 0)[2]]] };
   }
   // ---- 季節の演出（雪・花びら・湯けむり）：main の描画の最後に呼ぶ ----
   extraDraw(r, cam, T, M4, meshes) {

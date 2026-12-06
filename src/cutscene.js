@@ -1,11 +1,11 @@
 // 長距離ドライブモードのムービー（休憩：4季節×1〜3人、到着：4季節×1〜3人 ＝ 24通り）
 // 3Dの人物と3Dの場面を、カメラの移動・人物の動作（食べる・飲む・話す・眺める・寝そべる・歩く）・表情の切り替えで見せる。
 // 画面の文字（字幕・時刻）はHTMLで重ねる。スキップしても休憩・時刻・クリアの処理は呼び出し側で必ず行う。
-import { GB } from './geo.js?v=0.9.14';
-import { L, FONT, renderLayer } from './textures.js?v=0.9.14';
-import { rng, clamp, lerp } from './math.js?v=0.9.14';
-import { buildChar, buildFace, headPos, charHeight } from './passengers.js?v=0.9.14';
-import { MENU, MOVIE, mealFor, voiceKey } from './ld_lines.js?v=0.9.14';
+import { GB } from './geo.js?v=0.9.15';
+import { L, FONT, renderLayer } from './textures.js?v=0.9.15';
+import { rng, clamp, lerp } from './math.js?v=0.9.15';
+import { buildChar, buildFace, headPos, charHeight } from './passengers.js?v=0.9.15';
+import { MENU, MOVIE, mealFor, voiceKey } from './ld_lines.js?v=0.9.15';
 
 const ease = t => t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
 const V = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -29,9 +29,9 @@ function dishMesh(g, x, y, z, season, kind, R) { // 料理の見た目（器と�
   void R;
 }
 // ---- 文字のテクスチャ（ムービー用：DYN90〜95 を使う） ----
-let dynK = 144; // 144〜149（0〜143 はコースの看板が使う）
-function textLay(R, txt, bg = '#3a2a1a', fg = '#fff') { const k = dynK++; if (dynK > 149) dynK = 144; const lay = L['DYN' + k]; R.setLayer(lay, renderLayer(ctx => { ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.scale(1, 4); let sz = 40; ctx.font = `800 ${sz}px ${FONT}`; const w = ctx.measureText(txt).width; if (w > 236) { sz *= 236 / w; ctx.font = `800 ${sz}px ${FONT}`; } ctx.fillText(txt, 128, 32); ctx.restore(); })); return lay; }
-function patternLay(R, kind) { const k = dynK++; if (dynK > 149) dynK = 144; const lay = L['DYN' + k]; R.setLayer(lay, renderLayer(ctx => {
+let dynK = 208; // 208〜213（0〜207 はコースの看板が使う）
+function textLay(R, txt, bg = '#3a2a1a', fg = '#fff') { const k = dynK++; if (dynK > 213) dynK = 208; const lay = L['DYN' + k]; R.setLayer(lay, renderLayer(ctx => { ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256); ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.save(); ctx.scale(1, 4); let sz = 40; ctx.font = `800 ${sz}px ${FONT}`; const w = ctx.measureText(txt).width; if (w > 236) { sz *= 236 / w; ctx.font = `800 ${sz}px ${FONT}`; } ctx.fillText(txt, 128, 32); ctx.restore(); })); return lay; }
+function patternLay(R, kind) { const k = dynK++; if (dynK > 213) dynK = 208; const lay = L['DYN' + k]; R.setLayer(lay, renderLayer(ctx => {
   if (kind === 'tatami') { ctx.fillStyle = '#c9c48a'; ctx.fillRect(0, 0, 256, 256); ctx.strokeStyle = 'rgba(120,115,60,.35)'; ctx.lineWidth = 2; for (let y = 0; y < 256; y += 6) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); } ctx.fillStyle = '#3a4a2a'; ctx.fillRect(0, 0, 256, 10); ctx.fillRect(0, 246, 256, 10); }
   else if (kind === 'shoji') { ctx.fillStyle = '#f4efe2'; ctx.fillRect(0, 0, 256, 256); ctx.strokeStyle = '#8a6a44'; ctx.lineWidth = 6; for (let x = 0; x <= 256; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); } for (let y = 0; y <= 256; y += 42) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); } }
   else if (kind === 'sheet') { for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { ctx.fillStyle = (x + y) % 2 ? '#2f6fd0' : '#f2f4f8'; ctx.fillRect(x * 32, y * 32, 32, 32); } }
@@ -278,7 +278,7 @@ export class Cutscene {
   // ctx：{ R, M4, meshes, $ }。kind：'rest' | 'ending'。info：{ season, party, fac? }
   constructor(ctx, kind, info, onDone) {
     this.ctx = ctx; this.kind = kind; this.info = info; this.onDone = onDone; this.t = 0; this.done = false;
-    const R = ctx.R, rnd = rng(kind === 'rest' ? 17 : 29), season = info.season; dynK = 144;
+    const R = ctx.R, rnd = rng(kind === 'rest' ? 17 : 29), season = info.season; dynK = 208;
     this.sc = kind === 'rest' ? sceneRest(R, season, info.party, info.fac, rnd) : sceneEnding(R, season, info.party, rnd);
     R.mips();
     this.envMesh = R.mesh(this.sc.env.build());

@@ -9,8 +9,8 @@
 //   修正118：セリフは性別×年齢帯の8区分（ld_lines.js）
 // 状態は LongDrive.st.ev に plain なJSONで持つ（セーブ・再開をまたいで続く。古いセーブには無いので既定値で補う）。天気の変化はセーブしない。
 // このモジュールは DOM・WebGL に触れない（字幕の表示は main.js が poll() の結果を出す）。
-import { ambienceSeason } from './ld_world.js?v=0.9.14';
-import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.14';
+import { ambienceSeason } from './ld_world.js?v=0.9.15';
+import { LINES, ECO_COMMENT, NAV, KIND_TRIG, RADIO, FOOD, CAT, mealFor, voiceKey, band } from './ld_lines.js?v=0.9.15';
 export { voiceKey, band, mealFor };
 
 const kmToS = (km, world) => km * 1000 / world.DIST_SCALE;   // 表示km → 実距離m
@@ -23,13 +23,13 @@ export const ageGroup = voiceKey;
 
 // ---- 見どころ（ナビの観光案内と同乗者の反応）：world.feats（実際に置いた地物）から作る ----
 export function spotsFor(world) {
-  const D = world.D, se = ambienceSeason(world.season), out = [];
+  const D = world.D, se = ambienceSeason(world.season), out = [], real = world.season === 'shutoko';
   const feats = world.feats || [...D.bridges.map(([a, b, nm]) => ({ id: 'brg:' + nm, kind: 'bridge', name: nm, s0: a, s1: b, side: 0 })), ...D.tunnels.map(([a, b, nm]) => ({ id: 'tun:' + nm, kind: 'tunnel', name: nm, s0: a, s1: b, side: 0 }))];
   const sideT = sd => sd > 0 ? '左手に' : sd < 0 ? '右手に' : '';
   for (const f of feats) {
     if (f.s0 > world.ROUTE_LEN + 20) continue;
-    const t = f.kind === 'dest' ? NAV.dest[se] : f.kind === 'bridge' && D.distScale ? 'まもなく{name}です' : NAV[f.kind], // 首都高の橋はアーチ橋ではない
-      trig = f.kind === 'dest' ? (se === 'spring' ? 'castle' : 'destView') : KIND_TRIG[f.kind] || null;
+    const t = f.kind === 'dest' ? (real ? 'まもなく{name}です' : NAV.dest[se]) : f.kind === 'bridge' && D.distScale ? 'まもなく{name}です' : NAV[f.kind], // 首都高の橋はアーチ橋ではない
+      trig = f.kind === 'dest' ? (se === 'spring' && !real ? 'castle' : 'destView') : KIND_TRIG[f.kind] || null;
     const at = Math.max(f.s0, 40); // 出発地点から始まる地物は出発直後に
     out.push({ id: f.id, feat: f.id, kind: f.kind, s: at, s1: f.s1, nav: t ? t.replace('{name}', f.name).replace('{side}', sideT(f.side)) : null, trig, pri: f.kind === 'dest' ? 2 : ['sakuraT', 'lake', 'bridge', 'sea', 'onsen', 'mapleT'].includes(f.kind) ? 1 : 0 });
   }

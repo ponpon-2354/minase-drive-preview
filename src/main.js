@@ -1,25 +1,26 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.14';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.14';
-import { GB } from './geo.js?v=0.9.14';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.14';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.14';
-import { Player, SmartAssist } from './player.js?v=0.9.14';
-import { Traffic } from './traffic.js?v=0.9.14';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.14';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.14';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.14';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.14';
-import { districtCoverage } from './districts.js?v=0.9.14';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.14';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.14';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.14';
-import { Cutscene } from './cutscene.js?v=0.9.14';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.14';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.14';
-import { loadLD, getClears, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.14';
-import { LDMusic } from './ld_music.js?v=0.9.14';
-import { ambienceSeason } from './ld_world.js?v=0.9.14';
+import { Renderer } from './renderer.js?v=0.9.15';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.15';
+import { GB } from './geo.js?v=0.9.15';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.15';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.15';
+import { Player, SmartAssist } from './player.js?v=0.9.15';
+import { Traffic } from './traffic.js?v=0.9.15';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.15';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.15';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.15';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.15';
+import { districtCoverage } from './districts.js?v=0.9.15';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.15';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.15';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.15';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.15';
+import { Cutscene } from './cutscene.js?v=0.9.15';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.15';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.15';
+import { loadLD, getClears, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.15';
+import { LDMusic } from './ld_music.js?v=0.9.15';
+import { ambienceSeason } from './ld_world.js?v=0.9.15';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let LD = null, cut = null, ldSetup = null, ldPrev = null, ldSv = null, mmLabels = null;
 // v0.8.0：長距離専用BGM（修正102・103）と、その設定（BGM・同乗者のセリフ・ラジオ案内のON/OFF。端末に保存）
@@ -569,7 +570,7 @@ function tick(dt) {
   else if (driving || state === 'title') { gameMin = (gameMin + dt * S.flow) % 1440; autoWeather(dt * S.flow); }
   const env = envUniforms(driving || state === 'title' ? dt : 0);
   // トンネル：入口・出口で明るさを1.5秒かけて変える
-  const inTunP = city.inTunnelXZ(player.x, player.z) && !!city.mtnRoadAt(player.x, player.z);
+  const inTunP = city.inTunnelXZ(player.x, player.z, player.y) && !!city.mtnRoadAt(player.x, player.z);
   tunK += clamp((inTunP ? 1 : 0) - tunK, -dt / 1.5, dt / 1.5);
   // 入力→物理
   if (driving) {
@@ -675,7 +676,7 @@ function tick(dt) {
   const lightsOn = lightMode === 1 || (lightMode === 0 && (env.night > 0.35 || (rainK > 0.5 && env.night > 0.15) || tunK > 0.2)); // オートライト：暗いときだけ（昼の雨では点けない）
   const hP = M4.apply(pM, 0, 0.75, car.def.p.L / 2), hD = norm([pM[8], pM[9] - 0.07, pM[10]]); // 車体の上下の傾きに追従
   if (tunK > 0) { const L2 = (a, b) => a + (b - a) * tunK; env.sunC = env.sunC.map(x => x * L2(1, 0.1)); env.amb = env.amb.map(x => x * L2(1, 0.45)); env.fog = env.fog.map(x => x * L2(1, 0.35)); }
-  env.rainVis = rainK * (1 - tunK);
+  env.rainVis = city.coveredXZ && city.coveredXZ(player.x, player.z, player.y) ? 0 : rainK * (1 - tunK);
   if (music) {
     const z = LD ? (zcMtn() ? -2000 : 0) : player.z, zc = city.zoneClass(player.x, player.z), rural = zc === 'farm';
     // 修正97-7：雨は「降り具合（徐々に変わる）」ではなく現在の天気で判定し、時刻・天候の変更に即座に追随させる
@@ -688,7 +689,7 @@ function tick(dt) {
   const litOff = hr >= 8 && hr < 19 ? 0.25 : hr < 22 && hr >= 19 ? 0.7 : 0.93;
   const urban = { center: 1, res: 0.7, sub: 0.45, farm: 0.1, mtn: 0 }[zc] * (1 - tunK);
   R.mips();
-  R.frame({ vp, fog: env.fog, sun: env.sun, sunC: env.sunC, amb: env.amb, cam: cam.p, fogN: env.fogN, fogF: env.fogF, night: env.night, wet: env.wet * (1 - tunK), hOn: lightsOn ? 1 : 0, hP, hD, lit: [litRes, litOff], urban, time: T });
+  R.frame({ vp, fog: env.fog, sun: env.sun, sunC: env.sunC, amb: env.amb, cam: cam.p, fogN: env.fogN, fogF: env.fogF, night: env.night, wet: env.wet * (1 - tunK), hOn: lightsOn ? (city.ld && city.ld.season === 'shutoko' ? .12 + .88 * env.night : 1) : 0, hP, hD, /* 首都高は昼の点灯をほぼ見せない（防護壁が白く光るため） */ lit: [litRes, litOff], urban, time: T, landFog: city.ld && city.ld.season === 'shutoko' ? env.wet : 0 });
   drawWorld(env, planes, pM, lightsOn);
   // サウンド・HUD
   if (driving) {
@@ -824,6 +825,7 @@ function drawWorld(env, planes, pM, lightsOn) {
   if (env.night > 0.3 && cloudK < 0.8) { r.blend('add'); r.alpha((env.night - 0.3) / 0.7 * (1 - cloudK)); gl.depthMask(false); r.draw(meshes.stars, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, cam.p[0], cam.p[1], cam.p[2], 1])); gl.depthMask(true); r.blend(null); r.alpha(1); }
   { const ox = (T * 6) % 9000; r.blend('alpha'); r.alpha(Math.min(1, 0.5 + cloudK * 0.5) * (1 - tunK)); gl.depthMask(false); for (const sx of [ox, ox - 9000]) r.draw(meshes.clouds, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, sx, 0, 0, 1])); gl.depthMask(true); r.blend(null); r.alpha(1); void camT; }
   r.draw(meshes.mtn); r.draw(meshes.global);
+  if (meshes.skytree) r.draw(meshes.skytree, skytreeMatrix(cam.p));
   r.decal(1); r.draw(meshes.gdecal); r.decal(0);
   const vis = [];
   for (const c of city.chunks) {
@@ -1023,6 +1025,7 @@ async function startLD(cfg, sv) {
   $('lbar').style.width = '35%'; $('lmsg').textContent = '道路と景色を組み立て中…'; await frame();
   for (const d of city.dyn) R.setLayer(d.lay, renderLayer(d.draw)); R.mips();
   meshes.global = R.mesh(city.global.build()); meshes.gdecal = R.mesh(city.globalDecal.build()); meshes.mtn = R.mesh(city.mountains.build());
+  if (cfg.season === 'shutoko') meshes.skytree = R.mesh(skytreeGeometry().build()); // 遠くの目印（チャンクと無関係に常に描く）
   for (const [ch, gb] of LD.world.farT) if (gb.count) ch.farT = R.mesh(gb.build());
   if (LD.world.farL) for (const [ch, gb] of LD.world.farL) if (gb.count) ch.far = R.mesh(gb.build()); // 修正104：休憩施設・目的地の遠景用の簡易モデル（チャンクが未読み込み・描画範囲外のとき 2.6km まで描く）
   MM = LD.mm.canvas; MMX0 = LD.mm.x0; MMZ0 = LD.mm.z0; MMS = LD.mm.s; mmLabels = LD.mm.labels;

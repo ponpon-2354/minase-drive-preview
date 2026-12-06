@@ -1,7 +1,7 @@
 // 首都高の本線料金所：車線の間にブース島とブースを置き、大屋根を架ける。外側は料金所広場へ広がる。
-// ブース島は見た目の再現が目的で当たり判定は持たない（食い込み検査では TOLL_KM の前後を除外して別枠で数える）。
-import { L } from './textures.js?v=0.9.14';
-import { kit, K } from './shuto_kit.js?v=0.9.14';
+// ブース島には当たり判定の壁を置く（先端は尖らせて横へ滑る）。食い込み検査では料金所の前後を除外して別枠で数える。
+import { L } from './textures.js?v=0.9.15';
+import { kit, K } from './shuto_kit.js?v=0.9.15';
 
 // side: 1=西行き側(u>0), -1=東行き側(u<0)。isl=島の中心の|u|, edge=広場の端の|u|
 export const TOLLS = [
@@ -18,6 +18,10 @@ export function plazaEdge(s, side) {
   }
   return 0;
 }
+
+// 料金所の前後で通常の車線境界線を消し、島を避ける導流線に差し替える範囲
+const markLen = t => t.flat + t.taper * .6;
+export const tollMarked = (s, side) => TOLLS.some(t => t.sides.includes(side) && Math.abs(s - K(t.km)) < markLen(t));
 
 export function buildToll(w) {
   const { place, along, P, flat, bx } = kit(w);
@@ -37,6 +41,13 @@ export function buildToll(w) {
         g.s.beam(up(q, 1.4), up(r, 1.4), .1, { c: [.55, .57, .58] });
       }
     });
+    // 島の当たり判定：先端（±16.2）→側面（±13）の六角形の輪郭を線分の壁にする
+    { const a = w.at(s0), c = Math.cos(a.h), n = Math.sin(a.h), W = (x, z) => [a.x + c * x + n * z, a.z - n * x + c * z];
+      for (const sd of t.sides) for (const u of t.isl) {
+        const x = sd * u, ring = [[x, -16.2], [x + .55, -13], [x + .55, 13], [x, 16.2], [x - .55, 13], [x - .55, -13]].map(p => W(...p));
+        ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; w.W.addWall(p[0], p[1], q[0], q[1], a.y - 4, a.y + 5); });
+        const m0 = W(x, -15), m1 = W(x, 15); w.W.addWall(m0[0], m0[1], m1[0], m1[1], a.y - 4, a.y + 5); // 中心線にも置く（車の角が島の幅の中に残らないように）
+      } }
     const name = w.greenSign([t.name, 'TOLL GATE'], { bg: '#006b3c', scale: 1.1 });
     place(s0, gb => {
       const both = t.sides.length === 2;
@@ -65,13 +76,32 @@ export function buildToll(w) {
         const a = X(7.6), b = X(1.4);
         gb.panel(a, front * .6, b, front * .6, 7.9, 10.3, .05, [0, 0, -sd], { c: [1, 1, 1], mat: 16, lay: name });
         gb.panel(b, front * .6, a, front * .6, 7.9, 10.3, 0, [0, 0, sd], { c: [.45, .47, .48] });
+        { // R7：遠くから料金所と分かる高い名称板（低い大屋根だけでは約300m手前まで見えなかった）
+          const A = X(t.edge - 2.5), B = X(2.2), fz = front * .6;
+          gb.panel(A, fz, B, fz, 12.5, 17, .05, [0, 0, -sd], { c: [1, 1, 1], mat: 16, lay: name });
+          gb.panel(B, fz, A, fz, 12.5, 17, 0, [0, 0, sd], { c: [.45, .47, .48] });
+          gb.box(Math.min(A, B), 12.2, fz - .15, Math.max(A, B), 12.5, fz + .15, { c: [.65, .67, .69] });
+          for (const u of [2.2, t.edge - 2.5]) box(u - .25, u + .25, 0, 12.5, fz - .25, fz + .25, [.65, .67, .69]);
+          box(0, E, 6.15, 6.6, front - .2, front + .2, [.95, .55, .1]); // 大屋根の縁の橙帯
+        }
         for (const x of [1.6, 7.4]) box(x - .1, x + .1, 6.15, 7.9, front * .6 - .1, front * .6 + .1, [.65, .67, .69]);
       }
       // 中央の柱（分離帯の中）
       for (const z of [-3.6, 3.6]) gb.box(-.34, 0, z - .34, .34, 5.4, z + .34, { c: [.65, .67, .69] });
       if (!both) gb.box(-.34, 5.4, -7, .34, 6.15, 7, { c: [.84, .85, .85], bottom: true });
-      if (t.km === 37.5) bx(gb, 46, -1.6, 10, 12, 12, 26, [.86, .86, .83], 'OFFICE2'); // 管理事務所
+      if (t.km === 37.5) bx(gb, 46, -9, 10, 12, 19.4, 26, [.86, .86, .83], 'OFFICE2'); // 管理事務所
     }, true);
+    // 車線の線はブースの車線へ誘導する：島の列へ向かって広がり、島の手前で左右に分かれる（進入側・退出側とも）
+    for (const sd of t.sides) for (const d of [1, -1]) for (const u of t.isl) {
+      const L0 = markLen(t), path = [[L0, Math.min(u, u > 5 ? 7.85 : u)], [38, u]];
+      const seg = (z0, u0, z1, u1, dashed) => { const n = Math.ceil((z0 - z1) / 5);
+        for (let i = 0; i < n; i++) { if (dashed && i % 2) continue;
+          const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n, ua = u0 + (u1 - u0) * i / n, ub = u0 + (u1 - u0) * (i + 1) / n, A = s0 - d * a, B = s0 - d * b;
+          w.add(A, g => g.d2.quadN(P(A, sd * (ua - .09), .02), P(A, sd * (ua + .09), .02), P(B, sd * (ub + .09), .02), P(B, sd * (ub - .09), .02), [0, 1, 0], { c: [1, 1, 1] }));
+        } };
+      seg(path[0][0], path[0][1], path[1][0], path[1][1], true);
+      for (const v of [u - .75, u + .75]) { seg(38, u, 18, v, false); seg(18, v, 2, v, false); }
+    }
     // 進入側の島の手前のゼブラ
     for (const sd of t.sides) w.add(s0 - sd * 28, g => {
       for (const u of t.isl) for (let k = 0; k < 6; k++) {
