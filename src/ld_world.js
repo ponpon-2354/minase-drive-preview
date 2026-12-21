@@ -4,28 +4,75 @@
 // 距離と時間の約束（第5章）：ゲーム内の時間は現実の32倍（現実45分＝ゲーム内24時間）。
 // 道路の実距離も 1/32 に縮めて作り、表示する距離は「実距離×32」。時速80kmで走ると表示上も時速80kmで、
 // 本線12,500m（表示400km）を5時間（現実9分22秒）で走り切り、09:00出発なら14:00に着く。
-import { GB } from './geo.js?v=0.9.15';
-import { L, FONT } from './textures.js?v=0.9.15';
-import { City, CH } from './city.js?v=0.9.15';
-import { rng, clamp, lerp } from './math.js?v=0.9.15';
-import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.15';
-import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.15';
-import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.15';
-import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.15';
-import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.15';
-import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.15';
-import { headingAt } from './shuto_line.js?v=0.9.15';
-import { buildJct, curveChevrons } from './shuto_jct.js?v=0.9.15';
-import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.15';
-import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.15';
-import { buildTakaido } from './shuto_takaido.js?v=0.9.15';
-import { buildS6, rampGap } from './shuto_s6.js?v=0.9.15';
-import { buildTown } from './shuto_town.js?v=0.9.15';
-import { buildDeco, takaidoOpen, wallH as wallH0 } from './shuto_deco.js?v=0.9.15';
-import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.15';
-import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.15';
-import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.15';
-import { buildInfill } from './shuto_infill.js?v=0.9.15';
+import { GB } from './geo.js?v=0.9.16';
+import { L, FONT, DYN_COURSE } from './textures.js?v=0.9.16';
+import { City, CH } from './city.js?v=0.9.16';
+import { rng, clamp, lerp } from './math.js?v=0.9.16';
+import { Route, projectMulti, makeRouteState } from './route.js?v=0.9.16';
+import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.16';
+import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.16';
+import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.16';
+import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.16';
+import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.16';
+import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.16';
+import { headingAt } from './shuto_line.js?v=0.9.16';
+import { buildJct, curveChevrons, jctMidS, closedBranches } from './shuto_jct.js?v=0.9.16';
+import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.16';
+import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.16';
+import { buildTakaido } from './shuto_takaido.js?v=0.9.16';
+import { buildS6, rampGap } from './shuto_s6.js?v=0.9.16';
+import { buildTown } from './shuto_town.js?v=0.9.16';
+import { buildDeco, takaidoOpen, wallH as wallH0 } from './shuto_deco.js?v=0.9.16';
+import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.16';
+import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.16';
+import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.16';
+import { buildInfill } from './shuto_infill.js?v=0.9.16';
+import { buildMukojimaRoute, drawMukojima, mukojimaGround, MUKOJIMA_EDGE_ID, MUKOJIMA_SPEED, MUKOJIMA_NAME, MUKOJIMA_JOIN_S, MUKOJIMA_LEN } from './mukojima_edge.js?v=0.9.16';
+import { buildHanedaRoute, drawHaneda, hanedaGround, HANEDA_EDGE_ID, HANEDA_SPEED, HANEDA_NAME, HANEDA_JOIN_S, HANEDA_LEN } from './haneda_edge.js?v=0.9.16';
+import { buildDaibaRoute, drawDaiba, daibaGround, DAIBA_EDGE_ID, DAIBA_SPEED, DAIBA_NAME, DAIBA_JOIN_S, DAIBA_LEN } from './daiba_edge.js?v=0.9.16';
+import { buildC1NorthRoute, drawC1North, c1northGround, C1N_EDGE_ID, C1N_SPEED, C1N_NAME, C1N_LEN, C1N_JOIN_T, C1N_JOIN_E } from './c1north_edge.js?v=0.9.16';
+import { buildYogaRoute, drawYoga, yogaGround, YOGA_EDGE_ID, YOGA_SPEED, YOGA_NAME, YOGA_LEN, YOGA_JOIN_S } from './yoga_edge.js?v=0.9.16';
+import { buildMeguroRoute, drawMeguro, meguroGround, MEG_EDGE_ID, MEG_SPEED, MEG_NAME, MEG_LEN, MEG_JOIN_S } from './meguro_edge.js?v=0.9.16';
+import { buildIkebukuroRoute, drawIkebukuro, drawIkebukuroSigns, ikebukuroGround, IKE_EDGE_ID, IKE_SPEED, IKE_NAME, IKE_LEN } from './ikebukuro_edge.js?v=0.9.16';
+import { buildC2NWRoute, drawC2NW, c2nwGround, C2NW_EDGE_ID, C2NW_SPEED, C2NW_NAME, C2NW_LEN, C2NW_JOIN_S } from './c2nw_edge.js?v=0.9.16';
+import { buildC2EastRoute, drawC2East, c2eGround, C2E_EDGE_ID, C2E_SPEED, C2E_NAME, C2E_LEN } from './c2e_edge.js?v=0.9.16';
+import { buildC2SRoute, drawC2S, c2sGround, C2S_EDGE_ID, C2S_SPEED, C2S_NAME, C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.16';
+import { buildMisatoRoute, drawMisato, drawMisatoSigns, misatoGround, MISATO_EDGE_ID, MISATO_NAME, MISATO_LEN, MISATO_KAHEI_S } from './misato_edge.js?v=0.9.16';
+import { buildKawaguchiRoute, drawKawaguchi, drawKawaguchiSigns, kawaguchiGround, KAWAGUCHI_EDGE_ID, KAWAGUCHI_NAME, KAWAGUCHI_LEN, KAWAGUCHI_KAGA_S } from './kawaguchi_edge.js?v=0.9.16';
+import { buildIkebukuroNorthRoute, drawIkebukuroNorth, drawIkebukuroNorthSigns, ikebukuroNorthGround, IKE_NORTH_EDGE_ID, IKE_NORTH_NAME, IKE_NORTH_SPEED, IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.16';
+import { buildOmiyaRoute, drawOmiya, omiyaGround, OMIYA_EDGE_ID, OMIYA_NAME, OMIYA_SPEED, OMIYA_LEN } from './omiya_edge.js?v=0.9.16';
+import { buildS2Route, drawS2, drawS2Signs, s2Ground, S2_EDGE_ID, S2_NAME, S2_SPEED, S2_LEN } from './s2_edge.js?v=0.9.16';
+import { buildAquaRoute, drawAqua, drawAquaSigns, aquaGround, AQUA_EDGE_ID, AQUA_NAME, AQUA_SPEED, AQUA_LEN, AQUA_JOIN_S } from './aqua_edge.js?v=0.9.16';
+import { buildK1Route, drawK1, drawK1Signs, k1Ground, K1_EDGE_ID, K1_NAME, K1_LEN, K1_SLOW_S } from './k1_edge.js?v=0.9.16';
+import { buildK3Route, drawK3, drawK3Signs, k3Ground, K3_EDGE_ID, K3_NAME, K3_LEN, K3_SLOW_E } from './k3_edge.js?v=0.9.16';
+import { buildRampERoute, drawRampE, ishikawachoRampGround, RAMPE_LEN, K3_RAMP_SPEED, ISHIKAWACHO_RAMP_NAME } from './ishikawacho_ramp_edge.js?v=0.9.16';
+import { RAMPE_GORE_S } from './ishikawacho_ramp_center.js?v=0.9.16';
+import { buildRampCRoute, buildRampDRoute, drawRampC, drawRampD, daishiRampGround, RAMPC_LEN, RAMPD_LEN, DAISHI_RAMP_SPEED, DAISHI_RAMP_NAME } from './daishi_ramp_edge.js?v=0.9.16';
+import { buildK5Route, drawK5, drawK5Signs, k5Ground, K5_EDGE_ID, K5_NAME, K5_SPEED, K5_GORE_S, K5_LEN } from './k5_edge.js?v=0.9.16';
+import { buildK5RampERoute, buildK5RampFRoute, buildK5RampGRoute, buildK5RampHRoute, buildK5RampIRoute, buildK5RampJRoute, buildK5RampKRoute, drawK5RampE, drawK5RampF, drawK5RampG, drawK5RampH, drawK5RampI, drawK5RampJ, drawK5RampK, k5RampGround, K5RE_LEN, K5RF_LEN, K5RG_LEN, K5RH_LEN, K5RI_LEN, K5RJ_LEN, K5RK_LEN, K5_RAMP_SPEED, K5_RAMP_NAME, K5_DAIKOKU_RAMP_NAME } from './k5_ramp_edge.js?v=0.9.16';
+import { buildK7Route, drawK7, drawK7Signs, k7Ground, K7_EDGE_ID, K7_NAME, K7_SPEED, K7_GORE_L_S, K7_GORE_M_S, K7_LEN } from './k7_edge.js?v=0.9.16';
+import { buildK2Route, drawK2, drawK2Signs, k2Ground, K2_EDGE_ID, K2_NAME, K2_SPEED } from './k2_edge.js?v=0.9.16';
+import { buildK2RampPRoute, buildK2RampQRoute, buildK2RampRRoute, drawK2RampP, drawK2RampQ, drawK2RampR, k2RampGround, K2_RAMP_NAME, K2_RAMP_SPEED, K2RP_LEN, K2RQ_LEN, K2RR_LEN } from './k2_ramp_edge.js?v=0.9.16';
+import { K2_GORE_P_S, K2_GORE_QR_S } from './k2_ramp_center.js?v=0.9.16';
+import { buildK7RampLRoute, buildK7RampM1Route, buildK7RampM2Route, buildK7RampNRoute, buildK7RampORoute, drawK7RampL, drawK7RampM1, drawK7RampM2, drawK7RampN, drawK7RampO, k7RampGround, K7RL_LEN, K7RM1_LEN, K7RM2_LEN, K7RN_LEN, K7RO_LEN, K7_RAMP_SPEED, K7_RAMP_NAME } from './k7_ramp_edge.js?v=0.9.16';
+import { buildK6Route, drawK6, drawK6Signs, k6Ground, K6_EDGE_ID, K6_NAME, K6_SPEED, K6_LEN, K6_JOIN_S } from './k6_edge.js?v=0.9.16';
+import { buildShinjuku4Route, drawShinjuku4, drawShinjuku4Signs, shinjuku4Ground, SHINJUKU4_EDGE_ID, SHINJUKU4_SPEED, SHINJUKU4_NAME, SHINJUKU4_LEN, SHINJUKU4_JOIN_W} from './shinjuku4_edge.js?v=0.9.16';
+import { buildKeiyodouroRoute, drawKeiyodouro, keiyodouroGround, drawKeiyodouroSigns, KEIYODOURO_EDGE_ID, KEIYODOURO_NAME, KEIYODOURO_SPEED, KEIYODOURO_FAST_S, KEIYODOURO_FAST_E } from './keiyodouro_edge.js?v=0.9.16';
+import { buildToukantoRoute, drawToukanto, drawToukantoSigns, toukantoGround, TOUKANTO_EDGE_ID, TOUKANTO_NAME, TOUKANTO_SPEED, TOUKANTO_LEN } from './toukanto_edge.js?v=0.9.16';
+import { WANGAN_EAST_LEN, WANGAN_EAST_EDGE_ID, WANGAN_EAST_NAME, WANGAN_EAST_SLOW_S, WANGAN_EAST_SPEED1, WANGAN_EAST_SPEED2, wanganEastGround, buildWanganEastRoute, drawWanganEast } from './wangan_east_edge.js?v=0.9.16';
+import { buildRampARoute, buildRampBRoute, drawRampA, drawRampB, drawKomatsugawaSigns, rampGround, RAMPA_LEN, RAMPB_LEN, RAMP_SPEED, RAMP_NAME } from './komatsugawa_ramp_edge.js?v=0.9.16';
+import { buildYaesuRoute, drawYaesu, drawYaesuSigns, yaesuGround, YAESU_EDGE_ID, YAESU_SPEED, YAESU_NAME, YAESU_LEN } from './yaesu_edge.js?v=0.9.16';
+import { buildKKRoute, drawKK, drawKKSigns, kkGround, KK_EDGE_ID, KK_SPEED, KK_NAME, KK_LEN, KK_JOIN_S } from './kk_edge.js?v=0.9.16';
+import { buildHanedaSouthRoute, drawHanedaSouth, hanedaSouthGround, HANEDA_SOUTH_EDGE_ID, HANEDA_SOUTH_SPEED, HANEDA_SOUTH_NAME, HANEDA_SOUTH_LEN } from './haneda_south_edge.js?v=0.9.16';
+import { buildWanganBunkiRoute, drawWanganBunki, drawWanganBunkiSigns, bunkiGround, BUNKI_EDGE_ID, BUNKI_SPEED, BUNKI_LEN, BUNKI_TOKAI_S } from './wangan_bunki_edge.js?v=0.9.16';
+import { buildYashioRampRoute, drawYashioRamp, yashioRampGround, YASHIO_SPEED, YASHIO_NAME, YASHIO_LEN } from './yashio_ramp_edge.js?v=0.9.16';
+import { buildHarumiInEastRoute, buildHarumiInWestRoute, buildHarumiOutEastRoute, buildHarumiOutWestRoute, drawHarumiInEast, drawHarumiInWest, drawHarumiOutEast, drawHarumiOutWest, drawHarumiJctSigns, harumiRampGround, HIN_E_LEN, HIN_W_LEN, HOUT_E_LEN, HOUT_W_LEN, HARUMI_RAMP_SPEED, HARUMI_RAMP_NAME } from './harumi_ramp_edge.js?v=0.9.16';
+import { buildHarumiRoute, drawHarumi, harumiGround, HARUMI_EDGE_ID, HARUMI_SPEED, HARUMI_NAME } from './harumi_edge.js?v=0.9.16';
+import { buildKeiyoRoute, drawKeiyo, drawKeiyoSigns, keiyoGround, KEIYO_EDGE_ID, KEIYO_SPEED, KEIYO_NAME, KEIYO_LEN } from './keiyo_edge.js?v=0.9.16';
+import { buildC2KasaiRoute, drawC2Kasai, drawC2KasaiSigns, c2kGround, C2K_EDGE_ID, C2K_LEN, C2K_SPEED, C2K_NAME } from './c2kasai_edge.js?v=0.9.16';
+import { buildWanganRoute, drawWangan, wanganGround, WANGAN_EDGE_ID, WANGAN_SPEED, WANGAN_NAME, WANGAN_LEN, WANGAN_OI_S, WANGAN_WEST_SPEED } from './wangan_edge.js?v=0.9.16';
+import { buildFukagawaRoute, drawFukagawa, fukagawaGround, FUKAGAWA_EDGE_ID, FUKAGAWA_SPEED, FUKAGAWA_NAME, FUKAGAWA_JOIN_S, FUKAGAWA_LEN } from './fukagawa_edge.js?v=0.9.16';
+import { buildUenoRoute, drawUeno, uenoGround, UENO_EDGE_ID, UENO_SPEED, UENO_NAME, UENO_JOIN_S } from './ueno_edge.js?v=0.9.16';
 
 export const DIST_SCALE = 32, TIME_SCALE = 32; // 通常コース。首都高のみ SEASONS.shutoko.distScale を使用
 export const ROUTE_LEN = 12500;   // 出発点 s=0 から目的地の駐車場入口まで（表示400km）
@@ -94,24 +141,27 @@ const smooth = t => t * t * (3 - 2 * t);
 const LM = o => ({ ...o, mat: (o.mat || 0) + 100 });
 const markLM = (gb, n0) => { const a = gb.a; for (let i = n0 + 11; i < a.length; i += 13) if (a[i] < 100) a[i] += 100; }; // GB の頂点（13要素。12番目が mat）
 export class LongWorld {
-  constructor(season, direction = 'west') {
+  constructor(season, direction = 'west', opts = {}) {
     const W = Object.create(City.prototype); // City の当たり判定・チャンク・壁の処理を流用（市街地の生成は行わない）
     Object.assign(W, { nodes: [], edges: [], lots: [], aabbs: [], hash: new Map(), walls: [], whash: new Map(), chunks: [], sigHeads: [], pedHeads: [], surfaces: [], tunnels: [], driveways: [], dhash: new Map(), stats: {}, mm: { blds: [], lots: [], lanes: [], polys: [], water: [], green: [] }, global: new GB(), globalDecal: new GB(), mountains: new GB(), dyn: [], bridges: [] });
     this.W = W; this.season = season; this.direction = direction; this.dir = direction === 'east' ? -1 : 1; this.ambienceSeason = ambienceSeason(season); this.D = this.direction === 'east' ? { ...SEASONS[season], name: '首都高・東行き（調布→一之江）', dest: '一之江入口', destLot: '一之江入口', fac: ['箱崎PA', '永福PA'] } : SEASONS[season]; this.ROUTE_LEN = this.D.routeLen || ROUTE_LEN; this.DIST_SCALE = this.D.distScale || DIST_SCALE; this.TIME_SCALE = this.D.timeScale || TIME_SCALE; this.FAC_KM = this.direction === 'east' ? [['eifuku','pa',31]] : (this.D.facKm || FAC_KM); this.R = rng({ spring: 11, summer: 22, autumn: 33, winter: 44, shutoko: 55 }[season]);
+    this.lazyReg = !!(opts && opts.lazyReg);
+    this.spineOnly = true; // 景観の生成中は project を背骨だけで行う（背骨側の生成結果を N1-b 前と同一に保つ）。完了後に解除
     this.buildRoute(); this.buildChunks(); this.facilities(); this.populate();
+    this.spineOnly = false;
     // City と同じ名前で呼ばれるメソッド（main.js・player.js から使われる）を W に生やす
     const self = this;
     Object.assign(W, {
       ld: this, chunkAt: (x, z) => self.chunkAt(x, z), groundY: (x, z, cy) => self.groundY(x, z, cy), terrainY: (x, z) => self.groundY(x, z, 0),
       surfaceAt: (x, z, y) => self.surfaceAt(x, z, y), limitAt: (x, z) => self.limitAt(x, z), shopCarsOn: () => false, allowed: () => true,
-      zoneClass: () => (season === 'winter' || season === 'autumn' ? 'mtn' : 'farm'), district: (x, z) => self.sectionName(self.project(x, z).s),
-      inTunnelXZ: (x, z, y = null) => { const p = self.project(x, z, y); return Math.abs(p.u) < ROAD_HW && self.inTunnelS(p.s); },
-      coveredXZ: (x, z, y = null) => { const p = self.project(x, z, y); return Math.abs(p.u) < 12 && self.coveredS(p.s); }, mtnRoadAt: (x, z) => Math.abs(self.project(x, z).u) < ROAD_HW ? {} : null,
+      zoneClass: () => (season === 'winter' || season === 'autumn' ? 'mtn' : 'farm'), district: (x, z) => { const q = self.project(x, z); return self.sectionName(q.s, q.route); },
+      inTunnelXZ: (x, z, y = null) => { const p = self.project(x, z, y); return !p.route && Math.abs(p.u) < ROAD_HW && self.inTunnelS(p.s); },
+      coveredXZ: (x, z, y = null) => { const p = self.project(x, z, y); return !p.route && Math.abs(p.u) < 12 && self.coveredS(p.s); }, mtnRoadAt: (x, z) => Math.abs(self.project(x, z).u) < ROAD_HW ? {} : null,
       sig: () => 'g', lanePos: () => [0, 0], headAt: () => 0, yAt: () => 0, shopCarsOn2: null
     });
   }
   startName() { return this.season !== 'shutoko' ? '水瀬東IC' : this.direction === 'east' ? '調布IC' : '一之江入口'; }
-  limitAt(x, z) { const p = x == null ? { s: 0 } : this.project(x, z); const row = (this.D.limits || [[0, this.ROUTE_LEN, 80]]).find(([a,b]) => p.s >= a && p.s < b); return { lim: row ? row[2] : 80, kind: 'byp' }; }
+  limitAt(x, z) { const p = x == null ? { s: 0 } : this.project(x, z); if (p.route) return { lim: p.route === 59 ? HANEDA_SOUTH_SPEED : p.route === 61 ? BUNKI_SPEED : p.route === 60 ? YASHIO_SPEED : p.route === 58 ? KK_SPEED : p.route === 54 ? K2_SPEED : (p.route >= 55 && p.route <= 57) ? K2_RAMP_SPEED : p.route === 48 ? K7_SPEED : (p.route >= 49 && p.route <= 53) ? K7_RAMP_SPEED : p.route === 40 ? K5_SPEED : (p.route >= 41 && p.route <= 47) ? K5_RAMP_SPEED : p.route === 38 ? (p.s < K3_SLOW_E ? 50 : 60) : p.route === 39 ? K3_RAMP_SPEED : p.route === 35 ? (p.s < K1_SLOW_S ? 60 : 50) : (p.route === 36 || p.route === 37) ? DAISHI_RAMP_SPEED : p.route === 34 ? (p.s < KEIYODOURO_FAST_S || p.s >= KEIYODOURO_FAST_E ? KEIYODOURO_SPEED : 80) : p.route === 33 ? TOUKANTO_SPEED : p.route === 32 ? AQUA_SPEED : p.route === 31 ? K6_SPEED : p.route === 30 ? S2_SPEED : p.route === 29 ? YAESU_SPEED : p.route >= 25 && p.route <= 28 ? HARUMI_RAMP_SPEED : p.route === 24 ? HARUMI_SPEED : (p.route === 22 || p.route === 23) ? RAMP_SPEED : p.route === 21 ? KEIYO_SPEED : p.route === 20 ? C2K_SPEED : p.route === 19 ? (p.s < WANGAN_EAST_SLOW_S ? WANGAN_EAST_SPEED1 : WANGAN_EAST_SPEED2) : p.route === 18 ? OMIYA_SPEED : p.route === 17 ? IKE_NORTH_SPEED : p.route === 16 ? (p.s < KAWAGUCHI_KAGA_S ? 60 : 80) : p.route === 15 ? (p.s < MISATO_KAHEI_S ? 60 : 80) : p.route === 13 ? C2S_SPEED : p.route === 12 ? HANEDA_SPEED : p.route === 11 ? (p.s < WANGAN_OI_S ? WANGAN_SPEED : WANGAN_WEST_SPEED) : p.route === 10 ? C2E_SPEED : p.route === 9 ? C2NW_SPEED : p.route === 8 ? YOGA_SPEED : p.route === 7 ? MEG_SPEED : p.route === 6 ? IKE_SPEED : p.route === 5 ? C1N_SPEED : p.route === 4 ? DAIBA_SPEED : p.route === 3 ? MUKOJIMA_SPEED : p.route === 2 ? FUKAGAWA_SPEED : UENO_SPEED, kind: 'byp' }; /* 上野線は暫定60km/h（要確認） */ const row = (this.D.limits || [[0, this.ROUTE_LEN, 80]]).find(([a,b]) => p.s >= a && p.s < b); return { lim: row ? row[2] : 80, kind: 'byp' }; }
   // ---------- 路線（中心線） ----------
   buildRoute() {
     const D = this.D, N = Math.floor((this.ROUTE_LEN + 100 - S_START) / STEP) + 1;
@@ -142,13 +192,12 @@ export class LongWorld {
     const yAt = s => { let i = 0; while (i < n - 2 && E[i + 1][0] < s) i++; const h = E[i + 1][0] - E[i][0], t = clamp((s - E[i][0]) / h, 0, 1), t2 = t * t, t3 = t2 * t;
       return (2 * t3 - 3 * t2 + 1) * E[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * E[i + 1][1] + (t3 - t2) * h * m[i + 1]; };
     for (let i = 0; i < N; i++) Y[i] = yAt(S[i]);
-    Object.assign(this, { S, X, Z, Y, Hd, N });
-    // 投影用の空間ハッシュ（40m格子）
-    const H = this.hash = new Map();
-    for (let i = 0; i < N; i += 2) { const k = Math.floor(X[i] / 40) * 100003 + Math.floor(Z[i] / 40); let a = H.get(k); if (!a) H.set(k, a = []); a.push(i); }
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < N; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
-    this.bb = { x0: x0 - 700, x1: x1 + 700, z0: z0 - 700, z1: z1 + 700 };
-    this.lastI = 0;
+    // 背骨 = routes[0]。this.S/X/Z/Y/Hd/N/hash/bb は同じ参照のエイリアス（lastI は accessor）
+    const R = new Route({ S, X, Z, Y, Hd, N, sStart: S_START, step: STEP });
+    this.routes = [R];
+    Object.assign(this, { S, X, Z, Y, Hd, N, hash: R.hash, bb: R.bb });
+    // N1-b: 1号上野線 = routes[1]（首都高のみ。他シーズンは routes=[背骨] のまま）
+    if (this.season === 'shutoko') { this.routes.push(buildUenoRoute()); this.routes.push(buildFukagawaRoute()); this.routes.push(buildMukojimaRoute()); this.routes.push(buildDaibaRoute()); this.routes.push(buildC1NorthRoute()); this.routes.push(buildIkebukuroRoute()); this.routes.push(buildMeguroRoute()); this.routes.push(buildYogaRoute()); this.routes.push(buildC2NWRoute()); this.routes.push(buildC2EastRoute()); this.routes.push(buildWanganRoute()); this.routes.push(buildHanedaRoute()); /* routes[12]=1号羽田線（N10-b） */ this.routes.push(buildC2SRoute()); /* routes[13]=C2中央環状品川線（N10c-b） */ this.routes.push(buildShinjuku4Route()); /* routes[14]=4号新宿線・都心側（N10d-b） */ this.routes.push(buildMisatoRoute()); /* routes[15]=6号三郷線（N10e-b） */ this.routes.push(buildKawaguchiRoute()); /* routes[16]=S1川口線（N10f-b） */ this.routes.push(buildIkebukuroNorthRoute()); /* routes[17]=5号池袋線延伸（N10g-b） */ this.routes.push(buildOmiyaRoute()); /* routes[18]=埼玉大宮線（N10g-b） */ this.routes.push(buildWanganEastRoute()); /* routes[19]=湾岸線東（N10i-b） */ this.routes.push(buildC2KasaiRoute()); /* routes[20]=C2・堀切〜葛西（N10j-b） */ this.routes.push(buildKeiyoRoute()); /* routes[21]=7号小松川線・一之江以東（N10k-b） */ this.routes.push(buildRampARoute()); /* routes[22]=小松川JCTランプA 背骨→C2葛西（N10k-b S2） */ this.routes.push(buildRampBRoute()); /* routes[23]=小松川JCTランプB C2葛西→背骨（N10k-b S2） */ this.routes.push(buildHarumiRoute()); /* routes[24]=10号晴海線・本線（N10l-b S1） */ this.routes.push(buildHarumiInEastRoute()); /* routes[25]=東雲JCTランプ 入口・湾岸線東行き→晴海線（N10l-b S2） */ this.routes.push(buildHarumiInWestRoute()); /* routes[26]=東雲JCTランプ 入口・湾岸線西行き→晴海線 */ this.routes.push(buildHarumiOutEastRoute()); /* routes[27]=東雲JCTランプ 出口・晴海線→湾岸線東行き */ this.routes.push(buildHarumiOutWestRoute()); /* routes[28]=東雲JCTランプ 出口・晴海線→湾岸線西行き */ this.routes.push(buildYaesuRoute()); this.routes.push(buildS2Route()); /* routes[30]=S2埼玉新都心線（N10n-b） */ this.routes.push(buildK6Route()); this.routes.push(buildAquaRoute()); /* routes[32]=東京湾アクアライン（N10p-b） */ this.routes.push(buildToukantoRoute()); /* routes[33]=東関東自動車道（N10q-b） */ this.routes.push(buildKeiyodouroRoute()); /* routes[34]=京葉道路（N10r-b） */ this.routes.push(buildK1Route()); /* routes[35]=K1横羽線（N10s-b） */ this.routes.push(buildRampCRoute()); /* routes[36]=大師ランプC K6→K1 */ this.routes.push(buildRampDRoute()); /* routes[37]=大師ランプD K1→K6 */ this.routes.push(buildK3Route()); /* routes[38]=K3狩場線（N10t-b） */ this.routes.push(buildRampERoute()); /* routes[39]=石川町ランプ K3上り→K1上り */ this.routes.push(buildK5Route()); /* routes[40]=K5大黒線（N10u-b S1） */ this.routes.push(buildK5RampERoute()); /* routes[41]=生麦JCTランプE K1下り→K5 */ this.routes.push(buildK5RampFRoute()); /* routes[42]=ランプF K5→K1上り */ this.routes.push(buildK5RampGRoute()); /* routes[43]=ランプG K5上り→K1下りループ */ this.routes.push(buildK5RampHRoute()); /* routes[44]=大黒JCTランプH K5→湾岸線東行き（N10u-b S2） */ this.routes.push(buildK5RampIRoute()); /* routes[45]=ランプI K5→湾岸線西行き */ this.routes.push(buildK5RampJRoute()); /* routes[46]=ランプJ 湾岸線西行き→K5 */ this.routes.push(buildK5RampKRoute()); this.routes.push(buildK7Route()); /* routes[48]=K7横浜北線（N10v-b） */ this.routes.push(buildK7RampLRoute()); /* routes[49]=生麦ランプL K1下り→K7 */ this.routes.push(buildK7RampM1Route()); /* routes[50]=ランプM1 K1上り→K7 */ this.routes.push(buildK7RampM2Route()); /* routes[51]=ランプM2 K1上り→K5方面 */ this.routes.push(buildK7RampNRoute()); /* routes[52]=ランプN K7→K1上り */ this.routes.push(buildK7RampORoute()); /* routes[53]=ランプO K7→K1下りループ */ this.routes.push(buildK2Route()); /* routes[54]=K2三ツ沢線（N10w-b） */ this.routes.push(buildK2RampPRoute()); /* routes[55]=金港ランプP K1上り→K2 */ this.routes.push(buildK2RampQRoute()); /* routes[56]=ランプQ K2→K1上り */ this.routes.push(buildK2RampRRoute()); /* routes[57]=ランプR K2→K1下り */ this.routes.push(buildKKRoute()); /* routes[58]=東京高速道路KK線（N10x-b） */ this.routes.push(buildHanedaSouthRoute()); /* routes[59]=1号羽田線南側（N10y-b） */ this.routes.push(buildYashioRampRoute()); this.routes.push(buildWanganBunkiRoute()); /* routes[60]=八潮連結路 湾岸線dir-1→羽田線dir-1（N10y-b） */ /* routes[47]=ランプK 湾岸線東行き→K5 */ /* routes[31]=K6川崎線（N10o-b） */ /* routes[29]=八重洲線（N10m-b） */ /* routes[58]=KK線（N10x-b） */ } // routes[11]=湾岸線（N9-b）、routes[10]=C2東側（N8c-b）、routes[9]=中央環状線・西新宿〜熊野町（N8-b s2）、[8]=3号渋谷線・用賀延伸（N7c-b）、[7]=2号目黒線（N7-b）、[1]=上野線、[2]=深川線、[3]=向島線、[4]=台場線、[5]=都心環状線北半分、[6]=5号池袋線（登録順厳守）
     // 大橋JCTの周回（同じ円の上を高さを変えて約2周する）の中心と半径
     if (D.heading) { const a = Math.round((34190 - S_START) / STEP), b = Math.round((35280 - S_START) / STEP); let cx = 0, cz = 0; for (let i = a; i < b; i++) { cx += X[i]; cz += Z[i]; } cx /= b - a; cz /= b - a; let r = 0; for (let i = a; i < b; i++) r += Math.hypot(X[i] - cx, Z[i] - cz); this.loop = { x: cx, z: cz, r: r / (b - a) }; }
   }
@@ -174,28 +223,224 @@ export class LongWorld {
         if (Math.hypot(x - X[i] - dx * t, z - Z[i] - dz * t) >= min) continue; const ry = this.Y[i]; if (y1 > ry - 0.2 && y0 < ry + 5.2) return true; } }
     return false;
   }
-  idx(s) { return clamp((s - S_START) / STEP, 0, this.N - 1.001); }
-  at(s) { const f = this.idx(s), i = Math.floor(f), t = f - i, j = Math.min(i + 1, this.N - 1); return { x: lerp(this.X[i], this.X[j], t), z: lerp(this.Z[i], this.Z[j], t), y: lerp(this.Y[i], this.Y[j], t), h: lerp(this.Hd[i], this.Hd[j], t) }; }
-  roadY(s) { return this.at(s).y; }
-  pos(s, u, dy = 0) { const p = this.at(s), c = Math.cos(p.h), sn = Math.sin(p.h); return [p.x + c * u, p.y + dy, p.z - sn * u]; }
+  get lastI() { return this.routes[0].lastI; }
+  set lastI(v) { this.routes[0].lastI = v; }
+  idx(s) { return this.routes[0].idx(s); }
+  at(s) { return this.routes[0].at(s); }
+  roadY(s) { return this.routes[0].roadY(s); }
+  pos(s, u, dy = 0) { return this.routes[0].pos(s, u, dy); }
   // 世界座標 → (s, u)。前回の結果の近くから探す（自車の連続した問い合わせを速くする）
+  // 戻り {route,s,u}。route=routes の index（背骨=0）。routes が1本のときは Route.project をそのまま使う（数値不変）
   project(x, z, y = null) {
-    const X = this.X, Z = this.Z, Y = this.Y, N = this.N; let bi = -1, bd = 1e18, bc = 1e18;
-    const take = i => { const dx = X[i] - x, dz = Z[i] - z, d = dx * dx + dz * dz; let c = d; if (y != null) { const v = Math.max(0, Math.abs(Y[i] - y) - 3); c += v * v * 16; } if (c < bc) { bc = c; bd = d; bi = i; } };
-    const scan = (a, b) => { for (let i = Math.max(0, a); i <= Math.min(N - 1, b); i++) take(i); };
-    const near = (this.lastI || 0);
-    scan(near - 30, near + 30);
-    if (bd > 30 * 30 || bi === near - 30 || bi === near + 30 || (y != null && Math.abs(Y[bi] - y) > 6)) { bd = bc = 1e18; bi = -1;
-      for (let r = 1; r <= 12 && bi < 0; r++) { const gx = Math.floor(x / 40), gz = Math.floor(z / 40);
-        for (let ix = gx - r; ix <= gx + r; ix++) for (let iz = gz - r; iz <= gz + r; iz++) { const a = this.hash.get(ix * 100003 + iz); if (a) for (const i of a) take(i); }
-        if (bi >= 0) scan(bi - 3, bi + 3); }
-      if (bi < 0) return { s: 0, u: 9999 }; }
-    this.lastI = bi;
-    // 隣の区間へ射影して s を細かく
-    const i = clamp(bi, 0, N - 2), h = this.Hd[i], fx = Math.sin(h), fz = Math.cos(h), dx = x - X[i], dz = z - Z[i];
-    const along = dx * fx + dz * fz, u = dx * Math.cos(h) - dz * Math.sin(h);
-    return { s: this.S[i] + along, u };
+    if (this.routes.length === 1 || this.spineOnly) { const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    const st = this.routeState || (this.routeState = makeRouteState());
+    if (st.namamugiThru > 0) st.namamugiThru--; // N10v-b 追加修正: 生麦直通の切替直後予算（呼び出し回数）を消費
+    if (st.cur === 0) { // 現在背骨で、他エッジの範囲（bb）の外なら背骨だけ（projectMulti と同じ結果。探索コストの節約）
+      let inAny = false; for (let k = 1; k < this.routes.length; k++) { const b = this.routes[k].bb; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) { inAny = true; break; } }
+      if (!inAny) { st.cool++; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; } }
+    const prevCur = st.cur;
+    const m = projectMulti(this.routes, st, x, z, y);
+    // N10x-b 追加修正: 背骨上の移動方向（汐留分岐の方向判定用）。同位置の連続呼び出しでは ds=0 で変化しない
+    if (m.route === 0) { if (st.kkRefS == null) st.kkRefS = m.s; else { const ds = m.s - st.kkRefS; if (ds <= -3) { st.kkDirSgn = -1; st.kkRefS = m.s; } else if (ds >= 3) { st.kkDirSgn = 1; st.kkRefS = m.s; } } }
+    // 都心環状線北半分は両端が背骨へ合流する。合流点（edge s=0 / s=LEN）を過ぎた位置は背骨上の状態なので、背骨の結果を返して route を戻す
+    // （edge の端を越えた外挿 s で route=5 のまま残ると、背骨へ戻れず LongDrive の経路追従が壊れる）
+    if (m.route === 5 && (m.s < -2 || m.s > C1N_LEN + 2)) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    // 5号池袋線のコネクタを逆走して始端（c1north edge s=IKE_HOST_JOIN_S）を越えた位置は c1north 上の状態なので、c1north の結果を返して route を 5 へ戻す
+    if (m.route === 6 && m.s < -2) { st.cur = 5; st.cool = 0; const r = this.routes[5].project(x, z, y); return { route: 5, s: r.s, u: r.u }; }
+    // 2号目黒線のコネクタを逆走して始端（背骨 s=MEG_JOIN_S）を越えた位置は背骨上の状態なので、背骨の結果を返して route を 0 へ戻す
+    if (m.route === 7 && m.s < -2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    // 3号渋谷線・用賀延伸を逆走して始端（背骨 s=YOGA_JOIN_S）を越えた位置も背骨の結果を返して route を 0 へ戻す
+    if (m.route === 8 && m.s < -2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    // 中央環状線（西新宿〜熊野町）：始端（背骨 s=C2NW_JOIN_S）を逆走で越えたら背骨、終端（熊野町）を越えたら池袋線の結果へ戻す。池袋線の延伸終点を越えて逆走する側は中央環状線へ
+    if (m.route === 9 && m.s < -2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    // N8c-b: 熊野町M を越えた先は c2e。c2e の始点を逆走で越えたら c2nw（池袋線側は projectMulti の候補比較）。終点D を越えた先は向島線を逆走、向島線のH→Dコネクタ終端を越えたら c2e を逆走
+    if (m.route === 9 && m.s > C2NW_LEN + 2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; }
+    if (m.route === 6 && m.s > IKE_LEN + 2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; }
+    if (m.route === 10 && m.s < -2) { st.cur = 9; st.cool = 0; const r = this.routes[9].project(x, z, y); return { route: 9, s: r.s, u: r.u }; }
+    // N10j-b: c2e 終端D は向島線(3)と葛西線(20)へ分岐（c2kasai は D から本線直通型）→行き先候補へ射影し |u| 小を選ぶ
+    const pickT = (a, b) => { const pa = this.routes[a].project(x, z, y), pb = this.routes[b].project(x, z, y); return Math.abs(pa.u) <= Math.abs(pb.u) ? [a, pa] : [b, pb]; };
+    if (m.route === 10 && m.s > C2E_LEN + 2) { const t = pickT(3, 20); st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; }
+    if (m.route === 3 && m.s > MUKOJIMA_LEN + 2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; }
+    if (m.route === 20 && m.s < -2) { const t = pickT(10, 3); st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; }
+    if (m.route === 20 && m.s > C2K_LEN + 2) { st.cur = 19; st.cool = 0; const r = this.routes[19].project(x, z, y); return { route: 19, s: r.s, u: r.u }; }
+    // N9-b: 深川線・台場線の終端を越えた先は湾岸線（辰巳・有明は終端ではなく接続点）。湾岸線の始点を逆走で越えたら深川線へ
+    // N10i-b 辰巳3方向: 深川線2・湾岸線西11・湾岸線東19 は辰巳で同一点を共有するため、行き先候補へ実際に射影し中心線への横ずれ |u| が小さい方を選ぶ
+    if (m.route === 2 && m.s > FUKAGAWA_LEN + 2) { const t = pickT(11, 19); st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; }
+    if (m.route === 11 && m.s < -2) { const t = pickT(2, 19); st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; }
+    if (m.route === 19 && m.s < -2) { const t = pickT(2, 11); st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; }
+    if (m.route === 12 && m.s < -2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    if (m.route === 12 && m.s > HANEDA_LEN + 2) { st.cur = 59; st.cool = 0; const r = this.routes[59].project(x, z, y); return { route: 59, s: r.s, u: r.u }; }
+    // N10y-b: 羽田線 主線(12)↔南側(59) 直通、南側終端→K1(35)
+    if (m.route === 59 && m.s < -2) { st.cur = 12; st.cool = 0; const r = this.routes[12].project(x, z, y); return { route: 12, s: r.s, u: r.u }; }
+    if (m.route === 59 && m.s > HANEDA_SOUTH_LEN + 2) { st.cur = 35; st.cool = 0; const r = this.routes[35].project(x, z, y); return { route: 35, s: r.s, u: r.u }; }
+    // N10c-b: 品川線は始点を逆走で越えたら湾岸線、終点を越えたら背骨へ
+    if (m.route === 13 && m.s < -2) { st.cur = 11; st.cool = 0; const r = this.routes[11].project(x, z, y); return { route: 11, s: r.s, u: r.u }; }
+    if (m.route === 13 && m.s > C2S_LEN + 2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; }
+    // N10d-b: 4号新宿線は始端（三宅坂）を逆走で越えたら c1north、終端（西新宿）を越えたら背骨へ
+    if (m.route === 14 && m.s < -2) { st.cur = 5; st.cool = 0; const r = this.routes[5].project(x, z, y); return { route: 5, s: r.s, u: r.u};}
+    if (m.route === 14 && m.s > SHINJUKU4_LEN + 2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u};}
+    // N10g-b: 池袋線延伸は始端（板橋）を逆走で越えたら c2e へ、終端（美女木）を越えたら埼玉大宮線へ。大宮線は始端を逆走で越えたら池袋線延伸へ
+    if (m.route === 17 && m.s < -2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; }
+    if (m.route === 17 && m.s > IKE_NORTH_LEN + 2) { st.cur = 18; st.cool = 0; const r = this.routes[18].project(x, z, y); return { route: 18, s: r.s, u: r.u }; }
+    // N10n-b: 与野JCTは通過点。埼玉大宮線の終端を越えたら S2埼玉新都心線へ、S2 の始端を逆走で越えたら埼玉大宮線へ
+    if (m.route === 18 && m.s > OMIYA_LEN + 2) { st.cur = 30; st.cool = 0; const r = this.routes[30].project(x, z, y); return { route: 30, s: r.s, u: r.u }; }
+    if (m.route === 30 && m.s < -2) { st.cur = 18; st.cool = 0; const r = this.routes[18].project(x, z, y); return { route: 18, s: r.s, u: r.u }; }
+    // N10q-b: 高谷JCTは通過点。湾岸線東の終端を越えたら東関東道へ、東関東道の始端を逆走で越えたら湾岸線東へ
+    if (m.route === 19 && m.s > WANGAN_EAST_LEN + 2) { st.cur = 33; st.cool = 0; const r = this.routes[33].project(x, z, y); return { route: 33, s: r.s, u: r.u }; }
+    if (m.route === 33 && m.s < -2) { st.cur = 19; st.cool = 0; const r = this.routes[19].project(x, z, y); return { route: 19, s: r.s, u: r.u }; }
+    // N10r-b: 京葉道路接続点は通過点。keiyo の終端を越えたら京葉道路へ、京葉道路の始端を逆走で越えたら keiyo へ。
+    // 宮野木JCT では 33（東関東道）と切り替えない（共有点で可能な切替が、登録上不可の東京方面同士に一致するため）。
+    if (m.route === 21 && m.s > KEIYO_LEN + 2) { st.cur = 34; st.cool = 0; const r = this.routes[34].project(x, z, y); return { route: 34, s: r.s, u: r.u }; }
+    if (m.route === 34 && m.s < -2) { st.cur = 21; st.cool = 0; const r = this.routes[21].project(x, z, y); return { route: 21, s: r.s, u: r.u }; }
+    if (m.route === 18 && m.s < -2) { st.cur = 17; st.cool = 0; const r = this.routes[17].project(x, z, y); return { route: 17, s: r.s, u: r.u }; }
+    if (m.route === 29 && m.s > YAESU_LEN + 2) { st.cur = 58; st.cool = 0; const r = this.routes[58].project(x, z, y); return { route: 58, s: r.s, u: r.u }; } // N10x-b: 西銀座直通（八重洲線→KK線）
+    if (m.route === 58 && m.s < -2) { st.cur = 29; st.cool = 0; const r = this.routes[29].project(x, z, y); return { route: 29, s: r.s, u: r.u }; }
+    if (m.route === 58 && m.s > KK_LEN + 2) { st.cur = 0; st.cool = 0; const r = this.routes[0].project(x, z, y); return { route: 0, s: r.s, u: r.u }; } // 汐留合流
+    if (m.route === 58 && prevCur !== 58) { const r0 = this.routes[0].project(x, z, y); if (r0.u !== 9999 && Math.abs(r0.u) <= 10.5 && r0.s > KK_JOIN_S - 800 && r0.s < KK_JOIN_S + 100 && Math.abs(r0.u) <= Math.abs(m.u) + 2) { st.cur = 0; st.cool = 0; return { route: 0, s: r0.s, u: r0.u }; } } // 汐留ウェッジ: 背骨路盤内の点は背骨優先（KK 帰属中は除く）
+    if (m.route === 0 && st.kkDirSgn === -1 && m.s > KK_JOIN_S - 100 && m.s < KK_JOIN_S + 700) { const r = this.routes[58].project(x, z, y); if (r.u !== 9999 && r.s > KK_LEN - 700 && r.s < KK_LEN + 2 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u)) { st.cur = 58; st.cool = 0; return { route: 58, s: r.s, u: r.u }; } } // 汐留分岐（背骨 dir-1 → KK）
+    if (m.route === 29 && m.s < -2) { st.cur = 5; st.cool = 0; const r = this.routes[5].project(x, z, y); return { route: 5, s: r.s, u: r.u }; } // N10m-b: 八重洲線は始端（神田橋ゴア）を逆走で越えたら c1north へ戻る
+    if (m.route === 16 && m.s < -2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; } // N10f-b: 川口線は始端（江北）を逆走で越えたら c2e へ戻る
+    // N10e-b: 三郷線は始端（小菅）を逆走で越えたら c2e へ戻る
+    if (m.route === 15 && m.s < -2) { st.cur = 10; st.cool = 0; const r = this.routes[10].project(x, z, y); return { route: 10, s: r.s, u: r.u }; }
+    // N10k-b: 背骨始点（一之江）を dir-1 で越えたら keiyo、keiyo 始端を逆走で越えたら背骨
+    if (m.route === 0 && m.s < -2) { const r = this.routes[21].project(x, z, y); if (r.u !== 9999) { st.cur = 21; st.cool = 0; return { route: 21, s: r.s, u: r.u }; } }
+    if (m.route === 21 && m.s < -2) { const r = this.routes[0].project(x, z, y); if (r.u !== 9999) { st.cur = 0; st.cool = 0; return { route: 0, s: r.s, u: r.u }; } }
+    // N10s-b: 大師JCT。K6終端→ランプC(36)→K1(35)。逆向きは K1始端逆走→ランプD(37)→K6(31)。
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 31 && m.s > K6_LEN + 2) { const r = back(36); if (r) return r; }
+      if (m.route === 36 && m.s > RAMPC_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 36 && m.s < -20) { const r = back(31); if (r) return r; }
+      if (m.route === 35 && m.s < -2) { const r59 = this.routes[59].project(x, z, y), r37 = this.routes[37].project(x, z, y), v59 = r59.u !== 9999, v37 = r37.u !== 9999; if (v59 || v37) { const pick59 = v59 && (!v37 || Math.abs(r59.u) <= Math.abs(r37.u)), ri = pick59 ? 59 : 37, r = pick59 ? r59 : r37; st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } const r = back(37); if (r) return r; } // N10y-b: K1始端逆走は羽田線南側(59)と大師ランプD(37)の |u| 比較（同点は59）
+      if (m.route === 37 && m.s > RAMPD_LEN + 20) { const r = back(31); if (r) return r; }
+      if (m.route === 37 && m.s < -20) { const r = back(35); if (r) return r; } }
+    // N10t-b: 石川町JCT。K1終端→K3(38)直通、K3始端逆走→K1。K3上りゴア付近からランプ(39)へ（|u|比較）。ランプ端は back で接続先へ。
+    if (m.route === 35 && m.s > K1_LEN + 2) { st.cur = 38; st.cool = 0; const r = this.routes[38].project(x, z, y); return { route: 38, s: r.s, u: r.u }; }
+    if (m.route === 38 && m.s < -2) { st.cur = 35; st.cool = 0; const r = this.routes[35].project(x, z, y); return { route: 35, s: r.s, u: r.u }; }
+    if (m.route === 38 && m.s < RAMPE_GORE_S + 300 && m.s > RAMPE_GORE_S - 200) { const r = this.routes[39].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < RAMPE_LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u)) { st.cur = 39; st.cool = 0; return { route: 39, s: r.s, u: r.u }; } }
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 39 && m.s > RAMPE_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 39 && m.s < -20) { const r = back(38); if (r) return r; } }
+    // N10u-b S2 追加修正: 生麦ゴア帰属ちらつき対策。E 中心線は分岐直後 K1 レーン0 の軌跡とほぼ重なるため、E s<250 で K1 路面内（|u|<=10.4）なら K1(35) へ戻す（E 本来の入口切替は中心線が路面外へ離れる s≈230 以降）。
+    if (m.route === 41 && m.s < 250) { const r = this.routes[35].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 35; st.cool = 0; return { route: 35, s: r.s, u: r.u }; } }
+    // N10u-b S1: 生麦JCT。K1下り→E(41)→K5(40)、K5 dir-1 →F(42)/G(43)→K1(35)。ランプ端は back で接続先へ。K5 始端超過は F 経由で K1上りへ戻す（K6 の s<-2 ルールの前例）。
+    if (m.route === 35 && m.s > K5_GORE_S - 200 && m.s < K5_GORE_S + 300) { const r = this.routes[41].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < K5RE_LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && !(r.s < 250 && Math.abs(m.u) <= 10.4)) { st.cur = 41; st.cool = 0; return { route: 41, s: r.s, u: r.u }; } }
+    // N10v-b 追加修正: 生麦直通（K7→K5）直後に projectMulti が F/G を返したら K5 へ戻す
+    if ((m.route === 42 || m.route === 43) && st.namamugiThru > 0) { const to = st.namamugiThruTo || 40; const r = this.routes[to].project(x, z, y); if (r.u !== 9999) { st.cur = to; st.cool = 0; return { route: to, s: r.s, u: r.u }; } } // 追加修正: 戻し先は直通方向の行き先（K5/K7）
+    if (m.route === 40 && m.s > -2 && m.s < 900 && !(st.namamugiThru > 0)) { let best = null; // N10v-b 追加修正: 直通直後はF/G入口規則を発動しない
+      for (const [ri, LEN] of [[42, K5RF_LEN], [43, K5RG_LEN]]) { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && (!best || Math.abs(r.u) < Math.abs(best.u))) best = { route: ri, s: r.s, u: r.u }; }
+      if (best) { st.cur = best.route; st.cool = 0; return best; } }
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 40 && m.s < -2) { const r48 = this.routes[48].project(x, z, y); if (r48.u !== 9999 && r48.s > -2 && r48.s < 300 && Math.abs(r48.u) <= 16) { st.cur = 48; st.cool = 0; st.namamugiThru = 200; st.namamugiThruTo = 48; return { route: 48, s: r48.s, u: r48.u }; } const r = back(42); if (r) return r; }
+      if (m.route === 48 && m.s < -2) { const r = back(40); if (r) { st.namamugiThru = 200; st.namamugiThruTo = 40; return r; } } // N10v-b 追加修正: 切替成功で直通予算をセット
+      if (m.route === 41 && m.s > K5RE_LEN + 20) { const r = back(40); if (r) return r; }
+      if (m.route === 41 && m.s < -20) { const r = back(35); if (r) return r; }
+      if (m.route === 42 && m.s > K5RF_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 42 && m.s < -20) { const r = back(40); if (r) return r; }
+      if (m.route === 43 && m.s > K5RG_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 43 && m.s < -20) { const r = back(40); if (r) return r; } }
+    const WANGAN_SURF_U = 10.4;
+    // N10u-b S2: 大黒JCT。K5終端→H(44)/I(45)（|u| 小を選ぶ）、湾岸線→J(46)/K(47)。ランプ端は back で接続先へ。
+    if (m.route === 40 && m.s > K5_LEN + 2) { const t = pickT(44, 45); if (t[1].u !== 9999) { st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; } }
+    for (const [ri, LEN, J, W0, W1] of [[46, K5RJ_LEN, 42963.2, 200, 300], [47, K5RK_LEN, 44543.9, 300, 300]]) {
+      if (m.route === 11 && m.s > J - W0 && m.s < J + W1) { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && Math.abs(m.u) > WANGAN_SURF_U) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } } } // 湾岸線レーン走行(|u|=6.1)で J/K 中心線へ誤帰属しないよう、湾岸線路面内(|u|<=WANGAN_SURF_U)の間は湾岸線のまま（生麦E の K1 カウンタールールと同趣旨）
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 44 && m.s > K5RH_LEN + 20) { const r = back(11); if (r) return r; }
+      if (m.route === 44 && m.s < -20) { const r = back(40); if (r) return r; }
+      if (m.route === 45 && m.s > K5RI_LEN + 20) { const r = back(11); if (r) return r; }
+      if (m.route === 45 && m.s < -20) { const r = back(40); if (r) return r; }
+      if (m.route === 46 && m.s > K5RJ_LEN + 20) { const r = back(40); if (r) return r; }
+      if (m.route === 46 && m.s < -20) { const r = back(11); if (r) return r; }
+      if (m.route === 47 && m.s > K5RK_LEN + 20) { const r = back(40); if (r) return r; }
+      if (m.route === 47 && m.s < -20) { const r = back(11); if (r) return r; } }
+    // N10v-b: 生麦JCT（K7横浜北線）。L(49)=K1下り→K7、M1(50)/M2(51)=K1上り→K7/K5方面、N(52)=K7→K1上り、O(53)=K7→K1下りループ。入口は |u| 比較（E・石川町ランプの前例）、M1/M2 は分岐部（s 540〜820）で相互比較、ランプ端は back で接続先へ。
+    if (m.route === 35 && m.s > K7_GORE_L_S - 200 && m.s < K7_GORE_L_S + 300) { const r = this.routes[49].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < K7RL_LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && !(r.s < 250 && Math.abs(m.u) <= 10.4)) { st.cur = 49; st.cool = 0; return { route: 49, s: r.s, u: r.u }; } }
+    if (m.route === 49 && m.s < 250) { const r = this.routes[35].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 35; st.cool = 0; return { route: 35, s: r.s, u: r.u }; } }
+    if (m.route === 35 && m.s > K7_GORE_M_S - 200 && m.s < K7_GORE_M_S + 300) { const r = this.routes[50].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < K7RM1_LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && !(r.s < 250 && Math.abs(m.u) <= 10.4)) { st.cur = 50; st.cool = 0; return { route: 50, s: r.s, u: r.u }; } }
+    if (m.route === 50 && m.s < 250) { const r = this.routes[35].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 35; st.cool = 0; return { route: 35, s: r.s, u: r.u }; } }
+    if ((m.route === 50 || m.route === 51) && m.s > 540 && m.s < 820) { const o = m.route === 50 ? 51 : 50; const r = this.routes[o].project(x, z, y); if (r.u !== 9999 && r.s > 400 && r.s < 900 && Math.abs(r.u) + 2 < Math.abs(m.u)) { st.cur = o; st.cool = 0; return { route: o, s: r.s, u: r.u }; } }
+    if (m.route === 48 && m.s > 380 && m.s < 900) { let best = null;
+      for (const [ri, LEN] of [[52, K7RN_LEN], [53, K7RO_LEN]]) { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && (!best || Math.abs(r.u) < Math.abs(best.u))) best = { route: ri, s: r.s, u: r.u }; }
+      if (best) { st.cur = best.route; st.cool = 0; return best; } }
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 49 && m.s > K7RL_LEN + 20) { const r = back(48); if (r) return r; }
+      if (m.route === 49 && m.s < -20) { const r = back(35); if (r) return r; }
+      if (m.route === 50 && m.s > K7RM1_LEN + 20) { const r = back(48); if (r) return r; }
+      if (m.route === 50 && m.s < -20) { const r = back(35); if (r) return r; }
+      if (m.route === 51 && m.s > K7RM2_LEN + 20) { const r = back(48); if (r) return r; }
+      if (m.route === 51 && m.s < -20) { const r = back(35); if (r) return r; }
+      if (m.route === 52 && m.s > K7RN_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 52 && m.s < -20) { const r = back(48); if (r) return r; }
+      if (m.route === 53 && m.s > K7RO_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 53 && m.s < -20) { const r = back(48); if (r) return r; } }
+    // N10w-b: 金港JCT（K2三ツ沢線）。P(55)=K1上り→K2、Q(56)=K2→K1上り、R(57)=K2→K1下り。入口は |u| 比較（K7 の前例）、ランプ端は back で接続先へ。
+    if (m.route === 54 && m.s < -2) { st.cur = 35; st.cool = 0; const r = this.routes[35].project(x, z, y); return { route: 35, s: r.s, u: r.u }; }
+    if (m.route === 35 && m.s > K2_GORE_P_S - 200 && m.s < K2_GORE_P_S + 300) { const r = this.routes[55].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < K2RP_LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && !(r.s < 250 && Math.abs(m.u) <= 10.4)) { st.cur = 55; st.cool = 0; return { route: 55, s: r.s, u: r.u }; } }
+    if (m.route === 55 && m.s < 250) { const r = this.routes[35].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 35; st.cool = 0; return { route: 35, s: r.s, u: r.u }; } }
+    if (m.route === 54 && m.s > K2_GORE_QR_S - 200 && m.s < K2_GORE_QR_S + 300) { let best = null; for (const [ri, LEN] of [[56, K2RQ_LEN], [57, K2RR_LEN]]) { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999 && r.s > -2 && r.s < LEN && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && (!best || Math.abs(r.u) < Math.abs(best.u))) best = { route: ri, s: r.s, u: r.u }; } if (best) { st.cur = best.route; st.cool = 0; return best; } }
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 55 && m.s > K2RP_LEN + 20) { const r = back(54); if (r) return r; }
+      if (m.route === 55 && m.s < -20) { const r = back(35); if (r) return r; }
+      if (m.route === 56 && m.s > K2RQ_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 56 && m.s < -20) { const r = back(54); if (r) return r; }
+      if (m.route === 57 && m.s > K2RR_LEN + 20) { const r = back(35); if (r) return r; }
+      if (m.route === 57 && m.s < -20) { const r = back(54); if (r) return r; } }
+    // N10k-b S2: 小松川ランプ。A(22)=背骨→c2kasai、B(23)=c2kasai→背骨。端を越えたら接続先ホストへ再射影（有効＝u!==9999 のときだけ）
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 22 && m.s > RAMPA_LEN + 20) { const r = back(20); if (r) return r; }
+      if (m.route === 22 && m.s < -20) { const r = back(0); if (r) return r; }
+      if (m.route === 23 && m.s > RAMPB_LEN + 20) { const r = back(0); if (r) return r; }
+      if (m.route === 23 && m.s < -20) { const r = back(20); if (r) return r; } }
+    // N10l-b S2: 東雲JCTランプ。25/26(入口)＝終端超過→本線24、始端逆走→湾岸線11。27/28(出口)＝終端超過→湾岸線11、始端逆走→本線24。本線24 始端逆走→出口ランプ27/28（|u| 小を選ぶ）
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if ((m.route === 25 && m.s > HIN_E_LEN + 20) || (m.route === 26 && m.s > HIN_W_LEN + 20)) { const r = back(24); if (r) return r; }
+      if ((m.route === 25 || m.route === 26) && m.s < -20) { const r = back(11); if (r) return r; }
+      if (m.route === 24 && m.s < -2) { const t = pickT(27, 28); if (t[1].u !== 9999) { st.cur = t[0]; st.cool = 0; return { route: t[0], s: t[1].s, u: t[1].u }; } }
+      if ((m.route === 27 && m.s > HOUT_E_LEN + 20) || (m.route === 28 && m.s > HOUT_W_LEN + 20)) { const r = back(11); if (r) return r; }
+      if ((m.route === 27 || m.route === 28) && m.s < -20) { const r = back(24); if (r) return r; } }
+    // N10o-b: 川崎浮島JCT（湾岸線 s=K6_JOIN_S）で K6川崎線へ分岐・合流（JCT内リンクを接続点1点へ集約）。|u| 比較で切替（マージン+2は交差点での点滅防止）
+    if (m.route === 31 && m.s < 300) { const r = this.routes[11].project(x, z, y), a = this.routes[32].project(x, z, y);
+      const ok11 = r.u !== 9999 && r.s > K6_JOIN_S - 400 && r.s < K6_JOIN_S + 400 && Math.abs(r.u) + 2 < Math.abs(m.u);
+      const ok32 = a.u !== 9999 && a.s > -2 && a.s < AQUA_LEN + 2 && Math.abs(a.u) <= 13 && Math.abs(a.u) + 2 < Math.abs(m.u); // N10p-b ターンe: K6 dir-1 → アクアライン dir+1
+      if (ok32 && (!ok11 || Math.abs(a.u) < Math.abs(r.u))) { st.cur = 32; st.cool = 0; return { route: 32, s: a.s, u: a.u }; }
+      if (ok11) { st.cur = 11; st.cool = 0; return { route: 11, s: r.s, u: r.u }; } }
+    // N10p-b (d): K6 始端の超過。アクアライン候補が有効（|u|<=13）で湾岸線候補より |u| が小さければ 32、それ以外は従来どおり 11
+    if (m.route === 31 && m.s < -2) { const r = this.routes[11].project(x, z, y), a = this.routes[32].project(x, z, y);
+      if (a.u !== 9999 && Math.abs(a.u) <= 13 && Math.abs(a.u) < Math.abs(r.u)) { st.cur = 32; st.cool = 0; return { route: 32, s: a.s, u: a.u }; }
+      st.cur = 11; st.cool = 0; return { route: 11, s: r.s, u: r.u }; }
+    if (m.route === 11) { const r = this.routes[31].project(x, z, y); if (r.u !== 9999 && r.s > 20 && r.s < K6_LEN + 2 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u)) { st.cur = 31; st.cool = 0; return { route: 31, s: r.s, u: r.u }; } }
+    // N10p-b (e): 湾岸線 dir+1 → アクアライン dir+1（ターンc）。r.s>20 は湾岸線中心線上の車（始点射影 s≈0・|u|≈13.9）の誤切替防止
+    if (m.route === 11) { const r = this.routes[32].project(x, z, y); if (r.u !== 9999 && r.s > 20 && r.s < AQUA_LEN + 2 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u)) { st.cur = 32; st.cool = 0; return { route: 32, s: r.s, u: r.u }; } }
+    // N10p-b (a)(b): アクアライン始端付近から湾岸線（ターンd）/ K6（ターンf）へ。|u| の小さい方
+    if (m.route === 32 && m.s < 300) { const c = [], r1 = this.routes[11].project(x, z, y), r2 = this.routes[31].project(x, z, y);
+      if (r1.u !== 9999 && r1.s > AQUA_JOIN_S - 400 && r1.s < AQUA_JOIN_S + 400 && Math.abs(r1.u) + 2 < Math.abs(m.u)) c.push([11, r1]);
+      if (r2.u !== 9999 && r2.s > -2 && r2.s < 400 && Math.abs(r2.u) + 2 < Math.abs(m.u)) c.push([31, r2]);
+      if (c.length) { c.sort((p, q) => Math.abs(p[1].u) - Math.abs(q[1].u)); const [ri, r] = c[0]; st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } }
+    if (m.route === 32 && m.s < -2) { const r1 = this.routes[11].project(x, z, y), r2 = this.routes[31].project(x, z, y);
+      const v1 = r1.u !== 9999 && r1.s > AQUA_JOIN_S - 400 && r1.s < AQUA_JOIN_S + 400, v2 = r2.u !== 9999 && r2.s > -2 && r2.s < 400;
+      const pick11 = v1 && (!v2 || Math.abs(r1.u) < Math.abs(r2.u)), r = pick11 ? r1 : r2, ri = pick11 ? 11 : 31; st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; }
+    // N10y-b: 八潮連結路(60)。湾岸線dir-1→羽田線dir-1。入口は路面内ガード付き、出口は back、カウンタ規則で誤帰属を防ぐ。
+    { const back = (ri) => { const r = this.routes[ri].project(x, z, y); if (r.u !== 9999) { st.cur = ri; st.cool = 0; return { route: ri, s: r.s, u: r.u }; } return null; };
+      if (m.route === 11) { const r = this.routes[60].project(x, z, y); if (r.u !== 9999 && r.s > 20 && r.s < YASHIO_LEN + 2 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && Math.abs(m.u) > WANGAN_SURF_U) { st.cur = 60; st.cool = 0; return { route: 60, s: r.s, u: r.u }; } }
+      if (m.route === 60 && m.s > YASHIO_LEN + 20) { const r = back(12); if (r) return r; }
+      if (m.route === 60 && m.s < -20) { const r = back(11); if (r) return r; }
+      if (m.route === 60 && m.s < 250) { const r = this.routes[11].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 11; st.cool = 0; return { route: 11, s: r.s, u: r.u }; } }
+      if (m.route === 60 && m.s > YASHIO_LEN - 250) { const r = this.routes[59].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 10.4) { st.cur = 59; st.cool = 0; return { route: 59, s: r.s, u: r.u }; } } }
+    // 湾岸分岐線（routes[61]、N10z-b）：昭和島＝羽田線南側（59）dir-1 からの分岐／東海＝湾岸線（11）への合流と
+    // その逆向き（湾岸線 dir+1 からの分岐／羽田線南側 dir+1 への合流）。単一中心線の逆走（KK線方式）。
+    // 昭和島分岐（59 dir-1 → 61 dir+1、K6方式：枝始端付近の射影が本線射影より明確に近い場合だけ切り替える）
+    if (m.route === 59) { const r = this.routes[61].project(x, z, y); if (r.u !== 9999 && r.s > 60 && r.s < 700 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && Math.abs(this.routes[61].roadY(r.s) - y) < 4) { st.cur = 61; st.cool = 0; return { route: 61, s: r.s, u: r.u }; } }
+    // 昭和島合流（61 dir-1 → 59 dir+1、行き過ぎ射影）
+    if (m.route === 61 && m.s < -2) { const r = this.routes[59].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 14) { st.cur = 59; st.cool = 0; return { route: 59, s: r.s, u: r.u }; } }
+    // 東海合流（61 dir+1 → 11 dir-1、行き過ぎ射影）
+    if (m.route === 61 && m.s > BUNKI_LEN + 2) { const r = this.routes[11].project(x, z, y); if (r.u !== 9999 && Math.abs(r.u) <= 14) { st.cur = 11; st.cool = 0; return { route: 11, s: r.s, u: r.u }; } }
+    // 東海分岐（11 dir+1 → 61 dir-1、八潮方式：枝終端付近の射影＋本線路盤外ガード）
+    if (m.route === 11 && m.s > BUNKI_TOKAI_S - 400 && m.s < BUNKI_TOKAI_S + 900) { const r = this.routes[61].project(x, z, y); if (r.u !== 9999 && r.s > BUNKI_LEN - 900 && r.s < BUNKI_LEN + 2 && Math.abs(r.u) <= 13 && Math.abs(r.u) + 2 < Math.abs(m.u) && Math.abs(m.u) > WANGAN_SURF_U) { st.cur = 61; st.cool = 0; return { route: 61, s: r.s, u: r.u }; } }
+    if (m.route === 4 && m.s > DAIBA_LEN + 2) { st.cur = 11; st.cool = 0; const r = this.routes[11].project(x, z, y); return { route: 11, s: r.s, u: r.u }; }
+    return m;
   }
+  // エッジ id → Route。'spine' は背骨、'ueno' は上野線（無ければ null）
+  edgeRoute(id) { return id === BUNKI_EDGE_ID ? this.routes[61] || null :  id === HANEDA_SOUTH_EDGE_ID ? this.routes[59] || null : id === KK_EDGE_ID ? this.routes[58] || null : id === 'spine' ? this.routes[0] : id === UENO_EDGE_ID ? this.routes[1] || null : id === FUKAGAWA_EDGE_ID ? this.routes[2] || null : id === MUKOJIMA_EDGE_ID ? this.routes[3] || null : id === DAIBA_EDGE_ID ? this.routes[4] || null : id === C1N_EDGE_ID ? this.routes[5] || null : id === IKE_EDGE_ID ? this.routes[6] || null : id === MEG_EDGE_ID ? this.routes[7] || null : id === YOGA_EDGE_ID ? this.routes[8] || null : id === C2NW_EDGE_ID ? this.routes[9] || null : id === C2E_EDGE_ID ? this.routes[10] || null : id === WANGAN_EDGE_ID ? this.routes[11] || null : id === HANEDA_EDGE_ID ? this.routes[12] || null : id === C2S_EDGE_ID ? this.routes[13] || null : id === SHINJUKU4_EDGE_ID? this.routes[14] || null: id === MISATO_EDGE_ID ? this.routes[15] || null : id === KAWAGUCHI_EDGE_ID ? this.routes[16] || null : id === IKE_NORTH_EDGE_ID ? this.routes[17] || null : id === OMIYA_EDGE_ID ? this.routes[18] || null : id === WANGAN_EAST_EDGE_ID ? this.routes[19] || null : id === C2K_EDGE_ID ? this.routes[20] || null : id === KEIYO_EDGE_ID ? this.routes[21] || null : id === HARUMI_EDGE_ID ? this.routes[24] || null : id === TOUKANTO_EDGE_ID ? this.routes[33] || null : id === KEIYODOURO_EDGE_ID ? this.routes[34] || null : id === AQUA_EDGE_ID ? this.routes[32] || null : id === K2_EDGE_ID ? this.routes[54] || null : id === K7_EDGE_ID ? this.routes[48] || null : id === K5_EDGE_ID ? this.routes[40] || null : id === K3_EDGE_ID ? this.routes[38] || null : id === K1_EDGE_ID ? this.routes[35] || null : id === K6_EDGE_ID ? this.routes[31] || null : id === S2_EDGE_ID ? this.routes[30] || null : id === YAESU_EDGE_ID ? this.routes[29] || null : null; }
+  get currentRoute() { return this.routeState ? this.routeState.cur : 0; }
   inTunnelS(s) { return this.D.tunnels.some(([a, b]) => s > a && s < b); }
   // 雨が降り込まない所：トンネルと、首都高の蓋掛け・覆い
   coveredS(s) { const km = s * 41.3 / 60000; return this.inTunnelS(s) || (this.season === 'shutoko' && [[9.98, 10.28], [13.5, 13.8], [18.45, 18.8], [34.66, 34.95]].some(([a, b]) => km > a && km < b)); }
@@ -215,7 +460,7 @@ export class LongWorld {
     if (this.season === 'shutoko' && corners.some(([x, z]) => { const p = this.project(x, z); return inHakozaki(p.s, p.u) || rampBlocked(this, x, z, s); })) return false; // 接地した街路・分岐桁の下・箱崎のビル
     return corners.every(([x, z]) => this.pointRoadClearance(x, z, s) >= clearance);
   }
-  sectionName(s) { let n = this.D.sections[0][1]; for (const [a, nm] of this.D.sections) if (s >= a) n = nm; return n; }
+  sectionName(s, route = 0) { if (route) return route === 61 ? '湾岸分岐線' : route === 59 ? HANEDA_SOUTH_NAME : route === 60 ? YASHIO_NAME : route === 58 ? KK_NAME : route === 54 ? K2_NAME : (route >= 55 && route <= 57) ? K2_RAMP_NAME : route === 48 ? K7_NAME : (route >= 49 && route <= 53) ? K7_RAMP_NAME : route === 40 ? K5_NAME : (route >= 41 && route <= 43) ? K5_RAMP_NAME : (route >= 44 && route <= 47) ? K5_DAIKOKU_RAMP_NAME : route === 38 ? K3_NAME : route === 39 ? ISHIKAWACHO_RAMP_NAME : route === 35 ? K1_NAME : (route === 36 || route === 37) ? DAISHI_RAMP_NAME : route === 34 ? KEIYODOURO_NAME : route === 33 ? TOUKANTO_NAME : route === 32 ? AQUA_NAME : route === 31 ? K6_NAME : route === 30 ? S2_NAME : route === 29 ? YAESU_NAME : route >= 25 && route <= 28 ? HARUMI_RAMP_NAME : route === 24 ? HARUMI_NAME : (route === 22 || route === 23) ? RAMP_NAME : route === 21 ? KEIYO_NAME : route === 20 ? C2K_NAME : route === 19 ? WANGAN_EAST_NAME : route === 18 ? OMIYA_NAME : route === 17 ? IKE_NORTH_NAME : route === 16 ? KAWAGUCHI_NAME : route === 15 ? MISATO_NAME : route === 14? SHINJUKU4_NAME: route === 13 ? C2S_NAME : route === 12 ? HANEDA_NAME : route === 11 ? WANGAN_NAME : route === 10 ? C2E_NAME : route === 9 ? C2NW_NAME : route === 8 ? YOGA_NAME : route === 7 ? MEG_NAME : route === 6 ? IKE_NAME : route === 5 ? C1N_NAME : route === 4 ? DAIBA_NAME : route === 3 ? MUKOJIMA_NAME : route === 2 ? FUKAGAWA_NAME : UENO_NAME; let n = this.D.sections[0][1]; for (const [a, nm] of this.D.sections) if (s >= a) n = nm; return n; }
   // ---------- 地形 ----------
   zoneW(s, side) { // 片側の地形タイプの重み（境目は120mでなめらかに切り替え）
     const out = {}; for (const z of this.D.zones) { const a = z[0], b = z[1], t = side > 0 ? z[2] : z[3]; const w = clamp(Math.min(s - a + 60, b - s + 60) / 120, 0, 1); if (w > 0) out[t] = (out[t] || 0) + w; }
@@ -275,6 +520,7 @@ export class LongWorld {
   // ---------- 接地・路面 ----------
   groundY(x, z, cy) {
     const p = this.project(x, z, cy || null), a = Math.abs(p.u);
+    if (p.route) return a <= ROAD_HW ? this.routes[p.route].roadY(p.s) : (p.route === 61 ? bunkiGround() : p.route === 59 ? hanedaSouthGround() : p.route === 60 ? yashioRampGround() : p.route === 58 ? kkGround() : p.route === 54 ? k2Ground() : (p.route >= 55 && p.route <= 57) ? k2RampGround() : p.route === 48 ? k7Ground() : (p.route >= 49 && p.route <= 53) ? k7RampGround() : p.route === 40 ? k5Ground() : (p.route >= 41 && p.route <= 47) ? k5RampGround() : p.route === 38 ? k3Ground() : (p.route === 39) ? ishikawachoRampGround() : p.route === 35 ? k1Ground() : (p.route === 36 || p.route === 37) ? daishiRampGround() : p.route === 34 ? keiyodouroGround() : p.route === 33 ? toukantoGround() : p.route === 32 ? aquaGround() : p.route === 31 ? k6Ground() : p.route === 30 ? s2Ground() : p.route === 29 ? yaesuGround() : p.route >= 25 && p.route <= 28 ? harumiRampGround() : p.route === 24 ? harumiGround() : (p.route === 22 || p.route === 23) ? rampGround() : p.route === 21 ? keiyoGround() : p.route === 20 ? c2kGround() : p.route === 19 ? wanganEastGround() : p.route === 18 ? omiyaGround() : p.route === 17 ? ikebukuroNorthGround() : p.route === 16 ? kawaguchiGround() : p.route === 15 ? misatoGround() : p.route === 14? shinjuku4Ground(): p.route === 13 ? c2sGround() : p.route === 12 ? hanedaGround() : p.route === 11 ? wanganGround() : p.route === 10 ? c2eGround() : p.route === 9 ? c2nwGround() : p.route === 8 ? yogaGround() : p.route === 7 ? meguroGround() : p.route === 6 ? ikebukuroGround() : p.route === 5 ? c1northGround() : p.route === 4 ? daibaGround() : p.route === 3 ? mukojimaGround() : p.route === 2 ? fukagawaGround() : uenoGround()); // 枝（上野線・深川線）：路面か、暫定の一定地面
     const f = this.facAt(p.s, p.u); if (f) return f.y;
     if (p.s > this.ROUTE_LEN - 10 && p.s < this.ROUTE_LEN + 120 && a < 60) return this.endY;
     if (a <= ROAD_HW) return this.roadY(p.s);
@@ -284,6 +530,7 @@ export class LongWorld {
   }
   surfaceAt(x, z, y) {
     const p = this.project(x, z, y ?? null), a = Math.abs(p.u);
+    if (p.route) return a <= EDGE_U ? 1 : 0; // 枝（上野線）
     if (this.facAt(p.s, p.u)) return 1;
     if (p.s > this.ROUTE_LEN - 10 && p.s < this.ROUTE_LEN + 120 && a < 50) return 1;
     if (a <= 7.9) return 1;
@@ -308,9 +555,29 @@ export class LongWorld {
     this.W.chunkAt = (x, z) => this.chunkAt(x, z);
   }
   chunkAt(x, z) { const cx = clamp(Math.floor((x - this.cx0) / CH), 0, this.ncx - 1), cz = clamp(Math.floor((z - this.cz0) / CH), 0, this.ncz - 1); return this.W.chunks[cz * this.ncx + cx]; }
+  // 枝（上野線）用のチャンク：背骨のグリッド内なら同じチャンク。外側は枝専用チャンクを足す（背骨の chunkAt の clamp 挙動を変えないため）
+  branchChunkAt(x, z) {
+    const fx = Math.floor((x - this.cx0) / CH), fz = Math.floor((z - this.cz0) / CH);
+    if (fx >= 0 && fx < this.ncx && fz >= 0 && fz < this.ncz) return this.W.chunks[fz * this.ncx + fx];
+    const m = this.extChunks || (this.extChunks = new Map()), key = fx + ',' + fz; let c = m.get(key);
+    if (!c) { c = { cx: fx, cz: fz, x: this.cx0 + fx * CH + CH / 2, z: this.cz0 + fz * CH + CH / 2, cmds: [], m: null }; m.set(key, c); this.W.chunks.push(c); }
+    return c;
+  }
   add(s, fn) { const p = this.at(s); this.W.add(p.x, p.z, fn); }
   // 緑の案内標識などの文字テクスチャ（動的レイヤー）
-  newDyn(draw) { this.dynReq = (this.dynReq || 0) + 1; const k = this.W.dyn.length; if (k >= 208) return L.WHITE; const lay = L['DYN' + k]; this.W.dyn.push({ lay, draw }); return lay; }
+  newDyn(draw) { this.dynReq = (this.dynReq || 0) + 1; const k = this.W.dyn.length; if (k >= DYN_COURSE) return L.WHITE; const lay = L['DYN' + k]; this.W.dyn.push({ lay, draw, u: this._dynU || null }); return lay; }
+  // PERF-b4：未描画 dyn 層を近接優先（優先度0）→登録順（優先度1）で最大 max 件返す。エントリは変更しない
+  dynPlan(max, x, z, r) {
+    const p0 = [], p1 = [], r2 = r * r;
+    for (const e of this.W.dyn) {
+      if (e.drew) continue;
+      const u = e.u; let near = !u || u.kind === 'always';
+      if (!near) { let pts = null; try { pts = u.pts; } catch (_) { pts = null; } if (pts && pts.length) { for (let i = 0; i < pts.length; i += 2) { const dx = pts[i] - x, dz = pts[i + 1] - z; if (dx * dx + dz * dz <= r2) { near = true; break; } } } }
+      (near ? p0 : p1).push(e);
+      if (p0.length >= max) break;
+    }
+    return p0.concat(p1).slice(0, max);
+  }
   greenSign(lines, opt = {}) { // 同じ内容の看板はテクスチャを使い回す（枚数に上限があるため）
     const c = this.signCache || (this.signCache = new Map()), key = JSON.stringify([lines, opt.bg, opt.scale]);
     if (!c.has(key)) c.set(key, this.drawSign(lines, opt));
@@ -326,48 +593,131 @@ export class LongWorld {
     const D = this.D; this.fac = this.FAC_KM.map(([id, type, km], i) => { const baseS = km * 1000 / this.DIST_SCALE, eastPA = id === 'eifuku', s = baseS; return { id, type, km, s, side: eastPA ? -1 : 1, name: eastPA ? '永福PA' : D.fac[i], y: this.roadY(s + 110) }; });
     this.endY = this.roadY(this.direction === 'east' ? 0 : this.ROUTE_LEN);
   }
+  // 登録ユニット列（PERF-b1）：populate の処理列を、現行の実行順序のまま隣接呼び出しごとに区切ったもの。
+  // 同期モードは全ユニットを元の順で即実行（現行と同一）。遅延モードは always だけ実行し、残りは regPump / regEnsure / 初期集合で実行する。
   populate() {
-    const R = this.R, season = this.season, D = this.D;
-    // 区間ごと（50m）に道路・地形・沿道の景観を組み立てる
-    for (let s = S_START; s < this.ROUTE_LEN + 100; s += 50) { const s0 = s, s1 = Math.min(this.ROUTE_LEN + 100, s + 50); this.add((s0 + s1) / 2, g => this.segment(g, s0, s1)); }
-    // 壁（ガードレール・中央分離帯）
-    for (let s = S_START; s < this.ROUTE_LEN + 5; s += 8) {
-      const a = this.pos(s, 0), b = this.pos(s + 8, 0), y0 = Math.min(a[1], b[1]) - 1.5, y1 = Math.max(a[1], b[1]) + 1.3;
-      this.W.addWall(a[0], a[2], b[0], b[2], y0, y1); // 中央分離帯（反対車線へは出られない）
-      for (const side of [1, -1]) { if (this.fac.some(f => { if (side !== f.side) return false; const d = season === 'shutoko' ? this.dir : 1, a = (s - f.s) * d, b = a + 8 * d; return Math.max(a, b) > -170 && Math.min(a, b) < 420; })) continue; // 施設の開口は進行方向基準
-        const p = this.pos(s, side * 9.95), q = this.pos(s + 8, side * 9.95); this.W.addWall(p[0], p[2], q[0], q[2], y0, y1); }
+    const season = this.season, units = this.regUnits = [];
+    const BAND = 2500, S1 = this.ROUTE_LEN + 100;
+    const spinePts = (a, b) => { const o = []; for (let s = a; s < b; s += 250) { const p = this.at(s); o.push(p.x, p.z); } const p = this.at(Math.min(b, S1)); o.push(p.x, p.z); return o; };
+    const routePts = ri => { const R = this.routes[ri], o = []; let lx = 0, lz = 0, acc = 1e9; for (let i = 0; i < R.N; i++) { if (i > 0) acc += Math.hypot(R.X[i] - lx, R.Z[i] - lz); lx = R.X[i]; lz = R.Z[i]; if (acc >= 250 || i === R.N - 1 || i === 0) { o.push(lx, lz); acc = 0; } } return o; };
+    const U = (kind, run, o = {}) => { const u = { done: false, kind, s0: o.s0, s1: o.s1, route: o.route, pts: o.pts || null, run };
+      if (o.ptsFn) { let v = null; Object.defineProperty(u, 'pts', { get: () => v || (v = o.ptsFn()), enumerable: true, configurable: true }); } // 点列は最初に近さを判定するときまで作らない（分岐データの構築を起動直後に払わない）
+      units.push(u); return u; };
+    // PERF-b2：背骨のバンド列ユニット。窓 {s0,s1} は半開区間（最初は s0=-Infinity、最後は s1=Infinity で端の取りこぼしを防ぐ）
+    const bandWin = (a, b) => ({ s0: a <= S_START ? -Infinity : a, s1: b >= S1 ? Infinity : b });
+    const bandUnits = (run, o = {}) => { const out = []; for (let a = S_START; a < S1; a += BAND) { const b = Math.min(S1, a + BAND), win = bandWin(a, b), k = out.length;
+      out.push(U('band', () => run(win, k), { s0: a, s1: b, ...(o.ptsFn ? { ptsFn: () => o.ptsFn(win, a, b) } : { pts: spinePts(a, b) }) })); } return out; };
+    const E = (route, run) => U('edge', run, { route }); // pts は全ユニット登録後に作る
+    // 背骨 s バンド：区間（50m）と壁（8m）
+    for (let a = S_START; a < S1; a += BAND) { const b = Math.min(S1, a + BAND);
+      U('band', () => { for (let s = a; s < b; s += 50) { const s0 = s, s1 = Math.min(S1, s + 50); this.add((s0 + s1) / 2, g => this.segment(g, s0, s1)); } }, { s0: a, s1: b, pts: spinePts(a, b) }); }
+    for (let a = S_START; a < S1; a += BAND) { const b = Math.min(S1, a + BAND);
+      U('band', () => { for (let s = S_START + 8 * Math.ceil((a - S_START) / 8); s < b && s < this.ROUTE_LEN + 5; s += 8) this.wallStep(s, season); }, { s0: a, s1: b, pts: spinePts(a, b) }); }
+    // 出発地の奥（s=-150）の壁
+    U('always', () => { const a = this.pos(S_START + 1, -10), b = this.pos(S_START + 1, 10); this.W.addWall(a[0], a[2], b[0], b[2], -50, 500); });
+    U('always', () => { for (const f of this.fac) this.facility(f); });
+    U('always', () => { this.startArea(); this.destination(); this.destFar(); this.signs(); });
+    if (season === 'shutoko') {
+      U('always', () => { this.farT = new Map(); this.GB = GB; }); // farT（遠景の粗い地形）はチャンク単位の GB。複数バンドが同じチャンクの GB を共有する
+      U('global', () => { this.farMountains(); });
+      bandUnits(win => this.farStrip(win));
+    } else U('global', () => { this.farView(); });
+    U('always', () => { this.feats = this.buildFeats(); });
+    if (season === 'shutoko') {
+      const east = this.direction === 'east';
+      // 門型標識の位置は Roadside のバンド登録より前に確定させておく（Guides・Jct の「近くに既にある」判定が窓の実行順に依らない）
+      U('global', () => { this.shutokoLandmarks(); this.shutokoJcts(); const gs = this.gantryS || (this.gantryS = []); gs.push(18.92 * 1000 / this.DIST_SCALE, 27.1 * 1000 / this.DIST_SCALE); });
+      const roadU = bandUnits(win => this.shutokoRoadside(win));
+      if (!east) U('global', () => { this.shutokoGuides(); this.shutokoSigns(); });
+      // 背骨の景観 builder（相対順序は従来と同じ：Jct → C1 … S6 → Town → Street/Deco/Hakozaki → Ground → Infill）。
+      // 窓化できるもの（Jct / Town / Ground / Infill）はバンド列、残り（C1〜S6、Street/Deco/Hakozaki ＝ 合計 約0.3秒）は eager の global。
+      let jBand = null; // バンドごとの分岐の世界座標点（最初に必要になったときに1度だけ作る）。バンドの点列＝背骨サンプル＋そのバンドに属する分岐（平均 s）の点
+      const jctPts = (a, b) => { if (!jBand) { jBand = Array.from({ length: Math.ceil((S1 - S_START) / BAND) }, () => []); for (const [, pts] of closedBranches(this)) { const m = jctMidS(pts); let kk = 0; while (kk < jBand.length - 1 && m >= S_START + (kk + 1) * BAND) kk++; for (const q of pts) { const p = this.pos(...q); jBand[kk].push(p[0], p[2]); } } } return spinePts(a, b).concat(jBand[Math.round((a - S_START) / BAND)]); };
+      const jctU = bandUnits(win => buildJct(this, win), { ptsFn: (win, a, b) => jctPts(a, b) });
+      U('global', () => { buildC1(this); buildRyogoku(this); buildArakawa(this); buildShibuya(this); buildWest(this); buildToll(this); buildTakaido(this); buildS6(this); });
+      const townU = bandUnits(win => buildTown(this, win));
+      U('global', () => { buildStreet(this); buildDeco(this); buildHakozaki(this); });
+      const groundU = bandUnits(win => buildGround(this, win));
+      // Infill は「空きを埋める」ので他の窓化 builder より後。遅延モードで隣のバンドの Town 等が後から追加されないよう、前後のバンドの前提ユニットを先に済ませる（同期モードでは全て実行済みで何も起きない）
+      bandUnits((win, k) => { for (const d of [0, 1, -1]) for (const arr of [roadU, jctU, townU, groundU]) if (arr[k + d]) this.regRun(arr[k + d]); buildInfill(this, win); });
+      // 枝関連標識：greenSign の動的レイヤー番号を背骨側の標識とずらさないよう、背骨の景観の構築後に置く（元の順序のまま）
+      if (east) { E(1, () => this.shutokoUenoSigns()); E(3, () => this.shutokoMukojimaSigns()); E(5, () => this.shutokoC1NorthSignsE()); E(7, () => this.shutokoMeguroSigns()); E(13, () => this.shutokoC2SSigns()); E(14, () => this.shutokoShinjuku4Signs()); }
+      else { E(2, () => this.shutokoFukagawaSigns()); E(4, () => this.shutokoDaibaSigns()); E(12, () => this.shutokoHanedaSigns()); E(5, () => this.shutokoC1NorthSignsW()); E(8, () => this.shutokoYogaSigns()); E(9, () => this.shutokoC2NWSigns()); }
+      E(1, () => drawUeno(this)); E(2, () => drawFukagawa(this)); E(3, () => drawMukojima(this)); E(4, () => drawDaiba(this)); E(5, () => drawC1North(this));
+      E(6, () => { drawIkebukuro(this); drawIkebukuroSigns(this); });
+      E(7, () => drawMeguro(this)); E(8, () => drawYoga(this)); E(9, () => drawC2NW(this)); E(10, () => drawC2East(this)); E(11, () => drawWangan(this));
+      E(19, () => drawWanganEast(this)); E(20, () => drawC2Kasai(this)); E(12, () => drawHaneda(this)); E(13, () => drawC2S(this));
+      E(14, () => { drawShinjuku4(this); drawShinjuku4Signs(this); });
+      E(15, () => { drawMisato(this); drawMisatoSigns(this); }); E(16, () => { drawKawaguchi(this); drawKawaguchiSigns(this); }); E(17, () => { drawIkebukuroNorth(this); drawIkebukuroNorthSigns(this); });
+      E(20, () => drawC2KasaiSigns(this)); E(18, () => drawOmiya(this)); E(21, () => { drawKeiyo(this); drawKeiyoSigns(this); });
+      E(22, () => drawRampA(this)); E(23, () => drawRampB(this)); E(22, () => drawKomatsugawaSigns(this));
+      E(24, () => drawHarumi(this)); E(25, () => drawHarumiInEast(this)); E(26, () => drawHarumiInWest(this)); E(27, () => drawHarumiOutEast(this)); E(28, () => drawHarumiOutWest(this)); E(24, () => drawHarumiJctSigns(this));
+      E(29, () => { drawYaesu(this); drawYaesuSigns(this); });
+      E(30, () => { drawS2(this); drawS2Signs(this); });
+      E(31, () => { drawK6(this); drawK6Signs(this); });
+      E(32, () => { drawAqua(this); drawAquaSigns(this); });
+      E(33, () => { drawToukanto(this); drawToukantoSigns(this); }); E(34, () => { drawKeiyodouro(this); drawKeiyodouroSigns(this); });
+      E(35, () => { drawK1(this); drawK1Signs(this); }); E(38, () => { drawK3(this); drawK3Signs(this); }); E(39, () => drawRampE(this)); E(40, () => { drawK5(this); drawK5Signs(this); }); E(41, () => drawK5RampE(this)); E(42, () => drawK5RampF(this)); E(43, () => drawK5RampG(this)); E(44, () => drawK5RampH(this)); E(45, () => drawK5RampI(this)); E(46, () => drawK5RampJ(this)); E(47, () => drawK5RampK(this)); E(48, () => { drawK7(this); drawK7Signs(this); }); E(49, () => drawK7RampL(this)); E(50, () => drawK7RampM1(this)); E(51, () => drawK7RampM2(this)); E(52, () => drawK7RampN(this)); E(53, () => drawK7RampO(this)); E(54, () => { drawK2(this); drawK2Signs(this); }); E(55, () => drawK2RampP(this)); E(56, () => drawK2RampQ(this)); E(57, () => drawK2RampR(this)); E(58, () => { drawKK(this); drawKKSigns(this); }); E(59, () => drawHanedaSouth(this)); E(60, () => drawYashioRamp(this)); E(61, () => { drawWanganBunki(this); drawWanganBunkiSigns(this); }); E(36, () => drawRampC(this)); E(37, () => drawRampD(this));
+      // 枝ユニットのサンプル点：当該路線の中心線（約250m）＋その始点・終点の近く（1,500m 以内）を通る他路線の点（標識が他路線上にあるため）
+      const own = new Map(), all = this.routes.map((_, i) => routePts(i));
+      for (const u of units) if (u.kind === 'edge') {
+        if (!own.has(u.route)) { const mine = all[u.route], pts = mine.slice(), ends = [[mine[0], mine[1]], [mine[mine.length - 2], mine[mine.length - 1]]];
+          for (let ri = 0; ri < all.length; ri++) if (ri !== u.route) { const o = all[ri]; for (let i = 0; i < o.length; i += 2) if (ends.some(([ex, ez]) => Math.hypot(o[i] - ex, o[i + 1] - ez) < 1500)) pts.push(o[i], o[i + 1]); }
+          own.set(u.route, pts); }
+        u.pts = own.get(u.route);
+      }
     }
-    // 出発地の奥（s=-150）と、目的地の駐車場の囲い
-    { const a = this.pos(S_START + 1, -10), b = this.pos(S_START + 1, 10); this.W.addWall(a[0], a[2], b[0], b[2], -50, 500); }
-    for (const f of this.fac) this.facility(f);
-    this.startArea(); this.destination(); this.destFar(); this.signs(); this.farView();
-    this.feats = this.buildFeats();
-    if (this.season === 'shutoko') { this.shutokoLandmarks(); this.shutokoJcts(); this.shutokoRoadside(); if (this.direction !== 'east') { this.shutokoGuides(); this.shutokoSigns(); } buildJct(this); buildC1(this); buildRyogoku(this); buildArakawa(this); buildShibuya(this); buildWest(this); buildToll(this); buildTakaido(this); buildS6(this); buildTown(this); buildStreet(this); buildDeco(this); buildHakozaki(this); buildGround(this); buildInfill(this); /* 空きを埋めるので必ず最後 */ }
+    if (!this.lazyReg) for (const u of units) this.regRun(u);
+    else for (const u of units) if (u.kind === 'always') this.regRun(u);
   }
-  shutokoRoadside() {
-    const K = km => km * 1000 / this.DIST_SCALE;
+  wallStep(s, season) {
+    const a = this.pos(s, 0), b = this.pos(s + 8, 0), y0 = Math.min(a[1], b[1]) - 1.5, y1 = Math.max(a[1], b[1]) + 1.3;
+    this.W.addWall(a[0], a[2], b[0], b[2], y0, y1); // 中央分離帯（反対車線へは出られない）
+    for (const side of [1, -1]) { if (this.fac.some(f => { if (side !== f.side) return false; const d = season === 'shutoko' ? this.dir : 1, a = (s - f.s) * d, b = a + 8 * d; return Math.max(a, b) > -170 && Math.min(a, b) < 420; })) continue; // 施設の開口は進行方向基準
+      const p = this.pos(s, side * 9.95), q = this.pos(s + 8, side * 9.95); this.W.addWall(p[0], p[2], q[0], q[2], y0, y1); }
+  }
+  // ユニットを1つ実行（登録中は背骨だけで project する。populate 時と同じ条件）
+  regRun(u) {
+    if (u.done) return; u.done = true; const so = this.spineOnly, du = this._dynU; this.spineOnly = true; this._dynU = u;
+    try { u.run(); } finally { this.spineOnly = so; this._dynU = du; }
+  }
+  regPending() { let n = 0; for (const u of this.regUnits) if (!u.done) n++; return n; }
+  regNear(u, cs, r) { const p = u.pts; if (!p) return false; const r2 = r * r; for (let i = 0; i < p.length; i += 2) for (let k = 0; k < cs.length; k += 2) { const dx = p[i] - cs[k], dz = p[i + 1] - cs[k + 1]; if (dx * dx + dz * dz <= r2) return true; } return false; }
+  // 初期集合（未実行の global ＋ 中心点から半径 r 内の band/edge）。元の順序の部分列
+  regInitial(x, z, px = x, pz = z, r = 1600) { const cs = [x, z, px, pz]; return this.regUnits.filter(u => !u.done && (u.kind === 'global' || ((u.kind === 'band' || u.kind === 'edge') && this.regNear(u, cs, r)))); }
+  // list の先頭から予算内で実行（最低1つ）。戻り値＝実行した個数
+  regTake(list, budgetMs, from = 0) { const t0 = performance.now(); let i = from; while (i < list.length) { this.regRun(list[i++]); if (performance.now() - t0 >= budgetMs) break; } return i - from; }
+  regPump(budgetMs, x, z, px = x, pz = z, r = 1600) {
+    const cs = [x, z, px, pz], t0 = performance.now(); let n = 0;
+    for (const u of this.regUnits) { if (u.done || (u.kind !== 'band' && u.kind !== 'edge') || !this.regNear(u, cs, r)) continue; this.regRun(u); n++; if (performance.now() - t0 >= budgetMs) break; }
+    return n;
+  }
+  regEnsure(x, z, r = 1600) { const cs = [x, z]; for (const u of this.regUnits) if (!u.done && (u.kind === 'band' || u.kind === 'edge') && this.regNear(u, cs, r)) this.regRun(u); }
+  // win = { s0, s1 }（任意）：固定 s の項目はその s を含む窓でだけ、s ループは窓でクランプして登録する（PERF-b2）。省略時は全域
+  shutokoRoadside(win) {
+    const K = km => km * 1000 / this.DIST_SCALE, inW = s => !win || (s >= win.s0 && s < win.s1);
     // 実在する公園・緑地だけを道路脇の樹木の塊として配置する。
     const groves=[];
-    for(const [km,side,len,width] of groves){const center=K(km),half=len/(2*this.DIST_SCALE);for(let ss=center-half;ss<center+half;ss+=34)this.add(ss,g=>{for(let i=0;i<3;i++){const s=ss+this.R()*28,u=side*(15+this.R()*width),p=this.pos(s,u),y=this.terrainH(s,u);if(wetAt(this,p[0],p[2],3))continue;this.tree(g.s,'green',p[0],y,p[2],1.6+this.R()*.8,this.R);}});}
+    for(const [km,side,len,width] of groves){const center=K(km),half=len/(2*this.DIST_SCALE);for(let ss=center-half;ss<center+half;ss+=34)if(inW(ss))this.add(ss,g=>{for(let i=0;i<3;i++){const s=ss+this.R()*28,u=side*(15+this.R()*width),p=this.pos(s,u),y=this.terrainH(s,u);if(wetAt(this,p[0],p[2],3))continue;this.tree(g.s,'green',p[0],y,p[2],1.6+this.R()*.8,this.R);}});}
     // 本線料金所は shuto_toll.js
     // 箱崎はビル3階のPA。対向側に見える永福PAは休憩施設データに含めない。
-    const s=K(9.7), p=this.pos(s,-30); this.add(s,g=>{ const q=this.pos(s,-30); g.s.box(q[0]-11,groundAt(s)-1,q[2]-20,q[0]+11,q[1]+9,q[2]+20,{c:[.62,.65,.67],side:{lay:L.OFFICE,tw:5,th:12}}); g.s.box(q[0]-12,q[1]+9,q[2]-21,q[0]+12,q[1]+10,q[2]+21,{c:[.38,.4,.42]}); g.s.box(q[0]-4,q[1]+10,q[2]-14,q[0]+4,q[1]+11,q[2]+14,{c:[.12,.42,.3]}); });
+    { const s=K(9.7); if(inW(s)) this.add(s,g=>{ const q=this.pos(s,-30); g.s.box(q[0]-11,groundAt(s)-1,q[2]-20,q[0]+11,q[1]+9,q[2]+20,{c:[.62,.65,.67],side:{lay:L.OFFICE,tw:5,th:12}}); g.s.box(q[0]-12,q[1]+9,q[2]-21,q[0]+12,q[1]+10,q[2]+21,{c:[.38,.4,.42]}); g.s.box(q[0]-4,q[1]+10,q[2]-14,q[0]+4,q[1]+11,q[2]+14,{c:[.12,.42,.3]}); }); }
     // 7号左手の縦スリット入りコンクリート施設と、両国JCTの低い右側擁壁。
-    const seven=K(1.55),sp=this.pos(seven,36),sf=[[sp[0]-8,sp[2]-24],[sp[0]+8,sp[2]-24],[sp[0]-8,sp[2]+24],[sp[0]+8,sp[2]+24]];if(this.footprintClear(sf,seven,13))this.add(seven,g=>{const p=this.pos(seven,36);g.s.box(p[0]-8,this.terrainH(seven,36),p[2]-24,p[0]+8,this.terrainH(seven,36)+18,p[2]+24,{c:[.65,.67,.67]});for(let z=-20;z<=20;z+=5)g.s.box(p[0]-8,this.terrainH(seven,36)+2,p[2]+z,p[0]-7.7,this.terrainH(seven,36)+16,p[2]+z+1.4,{c:[.38,.4,.41]});});
+    const seven=K(1.55),sp=this.pos(seven,36),sf=[[sp[0]-8,sp[2]-24],[sp[0]+8,sp[2]-24],[sp[0]-8,sp[2]+24],[sp[0]+8,sp[2]+24]];if(inW(seven)&&this.footprintClear(sf,seven,13))this.add(seven,g=>{const p=this.pos(seven,36);g.s.box(p[0]-8,this.terrainH(seven,36),p[2]-24,p[0]+8,this.terrainH(seven,36)+18,p[2]+24,{c:[.65,.67,.67]});for(let z=-20;z<=20;z+=5)g.s.box(p[0]-8,this.terrainH(seven,36)+2,p[2]+z,p[0]-7.7,this.terrainH(seven,36)+16,p[2]+z+1.4,{c:[.38,.4,.41]});});
     // 永福PAは上り線専用。下り本線の反対側に遠景の建物と案内板だけ置く。
     const eif=K(30.85), ep=this.pos(eif,-17);
-    if(this.direction!=='east') this.add(eif,g=>{const q=this.pos(eif,-28);g.s.setXf(q[0],q[1],q[2],this.at(eif).h);g.s.box(-11,groundAt(eif)-q[1]-1,-20,11,10,20,{c:[.66,.67,.68],side:{lay:L.OFFICE,tw:4,th:9}});g.s.clearXf();const sign=this.greenSign(['永福PA','上り線'],{scale:.8}),a=this.pos(eif,-11),b=this.pos(eif,-16);g.s.panel(a[0],a[2],b[0],b[2],a[1]+10,a[1]+13,.05,[-Math.sin(this.at(eif).h),0,-Math.cos(this.at(eif).h)],{c:[1,1,1],mat:16,lay:sign});void ep;});
+    if(this.direction!=='east'&&inW(eif)) this.add(eif,g=>{const q=this.pos(eif,-28);g.s.setXf(q[0],q[1],q[2],this.at(eif).h);g.s.box(-11,groundAt(eif)-q[1]-1,-20,11,10,20,{c:[.66,.67,.68],side:{lay:L.OFFICE,tw:4,th:9}});g.s.clearXf();const sign=this.greenSign(['永福PA','上り線'],{scale:.8}),a=this.pos(eif,-11),b=this.pos(eif,-16);g.s.panel(a[0],a[2],b[0],b[2],a[1]+10,a[1]+13,.05,[-Math.sin(this.at(eif).h),0,-Math.cos(this.at(eif).h)],{c:[1,1,1],mat:16,lay:sign});void ep;});
     // 谷町JCT直後の蓋掛けは shuto_shibuya.js
-    const gateSign=this.greenSign(['3 東名・渋谷'],{bg:'#006b3c',scale:.9}); this.gantry(K(18.92),gateSign);
+    if(inW(K(18.92))){const gateSign=this.greenSign(['3 東名・渋谷'],{bg:'#006b3c',scale:.9}); this.gantry(K(18.92),gateSign);}
     // 西新宿JCT標識は山手トンネル内の門型設備。
-    const westSign=this.greenSign(['4 中央道・高井戸'],{bg:'#006b3c',scale:.9}); this.gantry(K(27.1),westSign);
-    for(let s0=K(22.75);s0<K(23.05);s0+=50)this.add(s0,g=>{const p=this.pos(s0,10.3,1.1),q=this.pos(s0+50,10.3,1.1),p2=this.pos(s0,10.3,5.5),q2=this.pos(s0+50,10.3,5.5);g.s.quadN(p,q,q2,p2,this.sideN(s0,-1),{c:[.78,.81,.82]});g.s.beam(p2,q2,.18,{c:[.18,.48,.31]});});
-    const routePole=this.greenSign(['渋谷線 3'],{bg:'#006b3c',scale:.65});this.add(K(23.0),g=>{const s=K(23.0),p=this.pos(s,10.7),q=this.pos(s,11.5);g.s.box(p[0]-.12,p[1],p[2]-.12,p[0]+.12,p[1]+5,p[2]+.12,{c:[.62,.64,.64]});g.s.panel(p[0],p[2],q[0],q[2],p[1]+3.2,p[1]+4.5,.05,[-Math.sin(this.at(s).h),0,-Math.cos(this.at(s).h)],{c:[1,1,1],mat:16,lay:routePole});});
+    if(inW(K(27.1))){const westSign=this.greenSign(['4 中央道・高井戸'],{bg:'#006b3c',scale:.9}); this.gantry(K(27.1),westSign);}
+    for(let s0=K(22.75);s0<K(23.05);s0+=50)if(inW(s0))this.add(s0,g=>{const p=this.pos(s0,10.3,1.1),q=this.pos(s0+50,10.3,1.1),p2=this.pos(s0,10.3,5.5),q2=this.pos(s0+50,10.3,5.5);g.s.quadN(p,q,q2,p2,this.sideN(s0,-1),{c:[.78,.81,.82]});g.s.beam(p2,q2,.18,{c:[.18,.48,.31]});});
+    if(inW(K(23.0))){const routePole=this.greenSign(['渋谷線 3'],{bg:'#006b3c',scale:.65});this.add(K(23.0),g=>{const s=K(23.0),p=this.pos(s,10.7),q=this.pos(s,11.5);g.s.box(p[0]-.12,p[1],p[2]-.12,p[0]+.12,p[1]+5,p[2]+.12,{c:[.62,.64,.64]});g.s.panel(p[0],p[2],q[0],q[2],p[1]+3.2,p[1]+4.5,.05,[-Math.sin(this.at(s).h),0,-Math.cos(this.at(s).h)],{c:[1,1,1],mat:16,lay:routePole});});}
     // 4号線高井戸出口の路面案内ペイント。
-    const paintS=K(32.8); this.add(paintS,g=>{for(const u of [2.8,5.8]){const a=this.pos(paintS-3,u-1,.035),b=this.pos(paintS-3,u+1,.035),c=this.pos(paintS+7,u+1,.035),d=this.pos(paintS+7,u-1,.035);g.d2.quadN(a,b,c,d,[0,1,0],{c:[1,1,1]});}const p=this.pos(paintS,4.3,.04);g.s.setXf(p[0],p[1],p[2],this.at(paintS).h);g.s.box(-2,.01,-3,2,.04,3,{c:[1,1,1]});g.s.clearXf();});
+    const paintS=K(32.8); if(inW(paintS)) this.add(paintS,g=>{for(const u of [2.8,5.8]){const a=this.pos(paintS-3,u-1,.035),b=this.pos(paintS-3,u+1,.035),c=this.pos(paintS+7,u+1,.035),d=this.pos(paintS+7,u-1,.035);g.d2.quadN(a,b,c,d,[0,1,0],{c:[1,1,1]});}const p=this.pos(paintS,4.3,.04);g.s.setXf(p[0],p[1],p[2],this.at(paintS).h);g.s.box(-2,.01,-3,2,.04,3,{c:[1,1,1]});g.s.clearXf();});
     // 修正150：区間ごとの目印。既存のランドマークで不足する形状だけを補う。
     // 麻布台ヒルズ（右）：幅を変えた積層で波打つ上端を表現。
-    { const s=K(17.78),p=this.pos(s,-55),y=this.terrainH(s,-55); this.add(s,g=>{
+    { const s=K(17.78); if(inW(s)) this.add(s,g=>{
       const q=this.pos(s,-55),base=this.terrainH(s,-55);
       for(const [yy,w,d] of [[0,22,22],[24,20,20],[49,24,21],[76,19,19],[104,15,16],[126,12,13]])
         g.s.box(q[0]-w/2,base+yy,q[2]-d/2,q[0]+w/2,base+yy+([0,24,49,76,104,126].indexOf(yy)===5?14:26),q[2]+d/2,{c:[.63,.68,.7],side:{lay:L.OFFICE,tw:5,th:16}});
@@ -1085,9 +1435,60 @@ export class LongWorld {
       g.s.panel(a[0], a[2], b[0], b[2], p[1] + 2, p[1] + 4.1, .12, n, { c: [1, 1, 1], mat: 16, lay: dist[i] });
     }); });
   }
-  gantry(s, lay) {
+  // N1-b: 東行き（背骨 dir=-1）の走行者が江戸橋の手前で見る、上野線方面の予告標識（上り車線側＝u<0 に向けた門型）。ゴア先端は背骨 s=15456
+  shutokoUenoSigns() {
+    const G = '#006b3c';
+    for (const [d, dist] of [[1050, '700m'], [330, '200m']]) this.gantry(UENO_JOIN_S + d, this.greenSign(['上野・入谷', UENO_NAME, dist], { bg: G, scale: 1.1 }), true);
+  }
+  // N3-b: 東行き（背骨 dir=-1）の走行者が両国で見る、6号向島線方面の予告標識。接続点は背骨 s=12442
+  shutokoMukojimaSigns() {
+    for (const [d, dist] of [[1050, '700m'], [330, '200m']]) this.gantry(MUKOJIMA_JOIN_S + d, this.greenSign(['向島・堀切', MUKOJIMA_NAME, dist], { bg: '#006b3c', scale: 1.1 }), true);
+  }
+  // N7-b: 東行き（背骨 dir=-1）の走行者が見る、2号目黒線方面の予告標識。接続点は背骨 s=MEG_JOIN_S
+  // N10c-b: 背骨 dir-1 走行者が大橋分岐の手前に見る、中央環状線（品川線）方面の予告標識
+  shutokoC2SSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(C2S_JOIN_S + d, this.greenSign(['大井・五反田', C2S_NAME, dist], { bg: '#006b3c', scale: 1.1 }), true);
+  }
+  // N10d-b: 東行き（背骨 dir=-1）の走行者が西新宿で見る、4号新宿線（三宅坂方面）の予告標識。接続点は背骨 s=SHINJUKU4_JOIN_W
+  shutokoShinjuku4Signs() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(SHINJUKU4_JOIN_W + d, this.greenSign(['三宅坂・都心環状', SHINJUKU4_NAME, dist], { bg: '#006b3c', scale: 1.1}), true);
+  }
+  shutokoMeguroSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(MEG_JOIN_S + d, this.greenSign(['目黒・戸越', MEG_NAME, dist], { bg: '#006b3c', scale: 1.1 }), true);
+  }
+  // N7c-b: 西行き（背骨 dir=+1）の走行者が大橋の手前で見る、3号渋谷線・用賀延伸方面の予告標識。接続点は背骨 s=YOGA_JOIN_S
+  shutokoYogaSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(YOGA_JOIN_S - d, this.greenSign(['用賀・東名', YOGA_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N8-b s2: 西行き（背骨 dir=+1）の走行者が西新宿分岐の手前（山手トンネル内）で見る、中央環状線方面の予告標識。接続点は背骨 s=C2NW_JOIN_S
+  shutokoC2NWSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(C2NW_JOIN_S - d, this.greenSign(['熊野町・江北', C2NW_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N2-b: 西行き（背骨 dir=+1）の走行者が箱崎の手前で見る、9号深川線方面の予告標識（u>0 側の門型）。分岐点は背骨 s=13841
+  shutokoFukagawaSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(FUKAGAWA_JOIN_S - d, this.greenSign(['辰巳・湾岸線', FUKAGAWA_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N4-b: 西行き（背骨 dir=+1）の走行者が浜崎橋の手前で見る、11号台場線方面の予告標識。接続点は背骨 s=21489（内回り dir-1 側は進入ターン先送りのため置かない）
+  shutokoDaibaSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(DAIBA_JOIN_S - d, this.greenSign(['台場・有明', DAIBA_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N10-b: 西行き（背骨 dir=+1）の走行者が浜崎橋の手前で見る、1号羽田線方面の予告標識。接続点は背骨 s=21206
+  shutokoHanedaSigns() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(HANEDA_JOIN_S - d, this.greenSign(['羽田・大井', HANEDA_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N5-b: 西行き（dir=+1）が谷町分岐（背骨 s=C1N_JOIN_T）の手前で見る、都心環状線方面の予告標識
+  shutokoC1NorthSignsW() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(C1N_JOIN_T - d, this.greenSign(['江戸橋・竹橋', C1N_NAME, dist], { bg: '#006b3c', scale: 1.1 }));
+  }
+  // N5-b: 東行き（dir=-1）が江戸橋分岐（背骨 s=C1N_JOIN_E）の手前で見る予告標識
+  shutokoC1NorthSignsE() {
+    for (const [d, dist] of [[1050, '1km'], [330, '300m']]) this.gantry(C1N_JOIN_E + d, this.greenSign(['谷町・霞が関', C1N_NAME, dist], { bg: '#006b3c', scale: 1.1 }), true);
+  }
+  // east=true：dir=-1 走行者向き（u<0 側。標識は前向き法線）
+  gantry(s, lay, east = false) {
     (this.gantryS || (this.gantryS = [])).push(s);
-    this.add(s, g => { const L0 = this.pos(s, 10.8), R0 = this.pos(s, this.season === 'shutoko' ? 0.15 : 1.0), at = this.at(s), n = [-Math.sin(at.h), 0, -Math.cos(at.h)], tun = this.season === 'shutoko' && this.inTunnelS(s); // トンネル内は天井(6.2)の下に収める
+    const sg = east ? -1 : 1;
+    this.add(s, g => { const L0 = this.pos(s, 10.8 * sg), R0 = this.pos(s, (this.season === 'shutoko' ? 0.15 : 1.0) * sg), at = this.at(s), n = [-Math.sin(at.h) * sg, 0, -Math.cos(at.h) * sg], tun = this.season === 'shutoko' && this.inTunnelS(s); // トンネル内は天井(6.2)の下に収める
       const big = this.season === 'shutoko', top = tun ? 6.1 : big ? 8.9 : 7.5, th = big && !tun ? .3 : .18, steel = { c: [0.68, 0.7, 0.72] };
       for (const p of [L0, R0]) g.s.box(p[0] - th, p[1], p[2] - th, p[0] + th, p[1] + top, p[2] + th, steel);
       const by = tun ? 6.05 : big ? 8.7 : 7.3; g.s.beam([L0[0], L0[1] + by, L0[2]], [R0[0], R0[1] + by, R0[2]], 0.2, steel);
@@ -1095,10 +1496,12 @@ export class LongWorld {
         g.s.beam([L0[0], L0[1] + 7.3, L0[2]], [R0[0], R0[1] + 7.3, R0[2]], 0.16, steel);
         for (let k = 0; k < 8; k++) { const q = t => [L0[0] + (R0[0] - L0[0]) * t, L0[1] + (R0[1] - L0[1]) * t, L0[2] + (R0[2] - L0[2]) * t], p0 = q(k / 8), p1 = q((k + 1) / 8); g.det.beam([p0[0], p0[1] + (k % 2 ? 8.7 : 7.3), p0[2]], [p1[0], p1[1] + (k % 2 ? 7.3 : 8.7), p1[2]], .08, steel); }
       }
-      const a = this.pos(s, big ? 10.6 : 9.5), b = this.pos(s, big ? .6 : 3.5); g.s.panel(a[0], a[2], b[0], b[2], a[1] + (tun ? 4.85 : big ? 5.8 : 6), a[1] + (tun ? 6.1 : big ? 11.8 : 9.5), 0.36, n, { c: [1, 1, 1], mat: 16, lay }); });
+      const a = this.pos(s, (big ? 10.6 : 9.5) * sg), b = this.pos(s, (big ? .6 : 3.5) * sg); g.s.panel(a[0], a[2], b[0], b[2], a[1] + (tun ? 4.85 : big ? 5.8 : 6), a[1] + (tun ? 6.1 : big ? 11.8 : 9.5), 0.36, n, { c: [1, 1, 1], mat: 16, lay }); });
   }
   // 遠景：周囲の山並み（季節の色）と、読み込み前のチャンク用の粗い地形
-  farView() {
+  // 非首都高（400km 路線）は従来どおり全域を1度に。首都高は farT の初期化＝always、山並み＝global、粗い地形の帯＝バンド（farStrip）に分ける（PERF-b2）
+  farView() { this.farMountains(); this.farT = new Map(); this.farStrip(); }
+  farMountains() {
     const b = this.bb, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, rad = Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 1500, R = rng(7), M = this.W.mountains, season = this.season;
     for (let k = 0; k < (season === 'shutoko' ? 0 : 90); k++) { const a = k / 90 * Math.PI * 2, d = rad + R() * 800, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, r = 500 + R() * 600, hgt = 250 + R() * 450;
       const c = season === 'winter' ? [0.85, 0.88, 0.95] : season === 'autumn' ? [0.6 + R() * 0.15, 0.38, 0.25] : season === 'summer' ? [0.32, 0.5, 0.4] : [0.45, 0.58, 0.5];
@@ -1108,10 +1511,12 @@ export class LongWorld {
     // 夏の海（右側の海・湾）：大きな面は250m角に分けて描く（深度の補間誤差対策）
     if (season === 'summer') { const G = this.W.global; for (let s = 1200; s < 7000; s += 125) for (let u = -1400; u < 1400; u += 125) { const z = this.zoneW(s, u >= 0 ? 1 : -1); if (!((z.sea || 0) + (z.bay || 0) + (z.harbor || 0) > 0.2)) continue; if (u >= 0 && !(z.bay > 0.2)) continue; if (Math.abs(u) < 12 && !(z.bay > 0.2)) continue;
       const p = [this.pos(s, u), this.pos(s, u + 125), this.pos(s + 125, u + 125), this.pos(s + 125, u)]; G.quadN([p[0][0], 0, p[0][2]], [p[1][0], 0, p[1][2]], [p[2][0], 0, p[2][2]], [p[3][0], 0, p[3][2]], [0, 1, 0], { c: [0.55, 0.78, 0.95], lay: L.WATER, mat: 21 }); } }
-    // 読み込み前のチャンク用の粗い地形（50m刻み）
-    this.farT = new Map();
-    if (season === 'shutoko') { this.GB = GB; farGround(this, this.farT); }
-    for (let s = S_START; s < this.ROUTE_LEN + 100; s += 50) { const ch = this.chunkAt(this.at(s + 25).x, this.at(s + 25).z); let gb = this.farT.get(ch); if (!gb) this.farT.set(ch, gb = new GB());
+  }
+  // 読み込み前のチャンク用の粗い地形（50m刻み）。win = { s0, s1 }（任意）：その窓の範囲だけ作る。farT の GB はチャンク単位で、複数の窓が同じチャンクへ足してよい
+  farStrip(win) {
+    const season = this.season;
+    if (season === 'shutoko') farGround(this, this.farT, win);
+    for (let s = win ? Math.max(S_START, S_START + 50 * Math.ceil((win.s0 - S_START) / 50)) : S_START; s < this.ROUTE_LEN + 100 && (!win || s < win.s1); s += 50) { const ch = this.chunkAt(this.at(s + 25).x, this.at(s + 25).z); let gb = this.farT.get(ch); if (!gb) this.farT.set(ch, gb = new GB());
       for (const side of [1, -1]) { const us = [0, 40, 120, 260, 450]; for (let j = 0; j < us.length - 1; j++) { const P = (u, ss) => { const p = this.pos(ss, side * u); return [p[0], u < 11 ? this.roadY(ss) - 0.3 : this.terrainH(ss, side * u) - 0.3, p[2]]; };
           const k = this.groundKind(s + 25, side * (us[j] + us[j + 1]) / 2), o = { c: us[j] === 0 ? (season === 'shutoko' ? [0.95, 0.95, 0.95] : [0.45, 0.45, 0.45]) : this.groundCol(k), mat: us[j] === 0 && season === 'shutoko' ? 7 : 0, lay: us[j] === 0 ? L.ASPHALT : k === 'snow' || k === 'cityground' ? L.WHITE : L.GRASS };
           if (season === 'shutoko' && j > 0) continue;
@@ -1122,6 +1527,7 @@ export class LongWorld {
           }
           if (this.hitsLoop(A[0], A[2], B[0], B[2]) || (this.loop && this.D.tunnels.some(([a, b]) => s > a + 60 && s < b - 110))) continue;
           gb.tri(A, B, C, o, [0, 0], [0, 0], [0, 0], [A[0], A[1] - 100, A[2]]); gb.tri(A, C, Dd, o, [0, 0], [0, 0], [0, 0], [A[0], A[1] - 100, A[2]]); } } }
+    this.farTVer = (this.farTVer || 0) + 1; // main.js が farT のメッシュ作り直しの要否に使う
   }
   // NPC用：レーンの位置
   lanePoint(s, u) { const p = this.pos(s, u), at = this.at(s); return { x: p[0], y: p[1], z: p[2], h: at.h }; }

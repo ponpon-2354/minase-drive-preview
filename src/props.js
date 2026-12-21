@@ -1,9 +1,9 @@
 // v0.3 道路わき・街の小物（標識・カーブミラー・バス停・自販機・ポスト・自転車・看板類）と、道路の細部
-import { L } from './textures.js?v=0.9.15';
-import { rng } from './math.js?v=0.9.15';
-import { MODELS as MODELS_REF } from './carmodels.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { rng } from './math.js?v=0.9.16';
+import { MODELS as MODELS_REF } from './carmodels.js?v=0.9.16';
 
-const BACK = { SP30: 'BACK_RND', SP40: 'BACK_RND', SP50: 'BACK_RND', SP60: 'BACK_RND', NOENTRY: 'BACK_RND', BUSSTOP: 'BACK_RND', STOP: 'BACK_TRI', CURVE: 'BACK_DIA' };
+const BACK = { SP30: 'BACK_RND', SP40: 'BACK_RND', SP50: 'BACK_RND', SP60: 'BACK_RND', NOENTRY: 'BACK_RND', BUSSTOP: 'BACK_RND', STOP: 'BACK_TRI', CURVE: 'BACK_DIA', NOPARK: 'BACK_RND', NODIR: 'BACK_RND', PEDONLY: 'BACK_RND', JOKOSIGN: 'BACK_RND', SCHOOLWARN: 'BACK_DIA' };
 const WHITE = [0.95, 0.95, 0.93];
 const BYP_X = 1000;
 
@@ -194,6 +194,88 @@ function arrow(ctx, x, y, dir, col) { // dir: 0=上 -1=左 1=右
 export function installDyn(city) { // 動的テクスチャ（案内標識・校名など）の割り当て。全体で96枚
   if (city.newDyn) return; city.dyn = city.dyn || []; let k = 0;
   city.newDyn = draw => { if (k >= 96) return null; const lay = L['DYN' + k++]; city.dyn.push({ lay, draw }); return lay; };
+}
+// 教習街：明示指定された信号のない中間横断歩道（ゼブラ帯＋ダイヤマーク＋両側標識）。roadExtras の同ブロックの複製。
+export function midCrosswalks(city, defs) {
+  const okSide = p => !city.inDrive(p[0], p[2], 1.0) && ![...city.query(p[0], p[2], 0.6)].some(b => b.kind !== 'x' && p[0] > b.x0 - 0.6 && p[0] < b.x1 + 0.6 && p[2] > b.z0 - 0.6 && p[2] < b.z1 + 0.6);
+  if (!city.crosswalks) city.crosswalks = [];
+  let cw = 0;
+  for (const def of defs) {
+    const px = def.axis === 'ns' ? def.c : def.at, pz = def.axis === 'ns' ? def.at : def.c;
+    const e = city.edges.find(e => {
+      if (!(e.seg && e.seg.fwd === e && e.seg.road.axis === def.axis && e.seg.road.c === def.c)) return false;
+      const A = e.seg.A, B = e.seg.B, lo = def.axis === 'ns' ? Math.min(A.z, B.z) : Math.min(A.x, B.x), hi = def.axis === 'ns' ? Math.max(A.z, B.z) : Math.max(A.x, B.x);
+      return def.at >= lo && def.at <= hi;
+    });
+    if (!e) continue;
+    const sp = e.sp; if (sp.oneway) continue;
+    const s = (px - e.x0) * e.d[0] + (pz - e.z0) * e.d[1];
+    if (s < 8 || s > e.len - 8) continue;
+    const m = city.edgePt(e, s, 0);
+    const rev = e.rev != null ? city.edges[e.rev] : null, sr = rev ? (m[0] - rev.x0) * rev.d[0] + (m[2] - rev.z0) * rev.d[1] : 0; cw++;
+    city.crosswalks.push({ e: e.id, s, x: m[0], z: m[2] }); if (rev) city.crosswalks.push({ e: rev.id, s: sr, x: m[0], z: m[2] });
+    city.add(m[0], m[2], g => {
+      for (let o = -sp.hw + 0.4; o < sp.hw - 0.3; o += 0.9) city.band(g.d2, e, s - 2, s + 2, o, Math.min(o + 0.45, sp.hw - 0.3), { c: WHITE });
+      for (const [ee, ss] of [[e, s], [rev, sr]]) if (ee) {
+        const o = ee.base + ee.lw * 0.5;
+        for (const back of [30, 50]) { if (ss - back < 4) continue; const c = city.edgePt(ee, ss - back, o); const a = ee.d;
+          const V = [[3, 0], [0, 0.75], [-3, 0], [0, -0.75]].map(([u, w]) => [c[0] + a[0] * u + a[1] * w, c[2] + a[1] * u - a[0] * w]);
+          for (let q = 0; q < 4; q++) { const A = V[q], B = V[(q + 1) % 4], dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz), nx = -dz / l * 0.08, nz = dx / l * 0.08; g.d2.quadN([A[0] - nx, 0, A[1] - nz], [B[0] - nx, 0, B[1] - nz], [B[0] + nx, 0, B[1] + nz], [A[0] + nx, 0, A[1] + nz], [0, 1, 0], { c: WHITE }); } }
+      }
+    });
+    for (const sg of [1, -1]) { const p = city.edgePt(e, s + 2.6 * sg, sg * (sp.hw + 0.6)); if (!okSide(p)) continue; city.addBox(p[0] - 0.12, p[2] - 0.12, p[0] + 0.12, p[2] + 0.12, 'p'); city.add(p[0], p[2], g => city.signPole(g.det, p[0], p[2], sg > 0 ? e.d : [-e.d[0], -e.d[1]], L.CROSSW, 0.6, 0.6, 2.3)); }
+  }
+  city.stats.crosswalks = (city.stats.crosswalks || 0) + cw;
+}
+// 教習街：宣言テーブルから標識柱・飛び出し人形を配置する（K-d）。進行方向左側の路側。
+function kdEdge(city, def) {
+  const px = def.axis === 'ns' ? def.c : def.at, pz = def.axis === 'ns' ? def.at : def.c;
+  const e = city.edges.find(e => {
+    if (!(e.seg && e.seg.road.axis === def.axis && e.seg.road.c === def.c)) return false;
+    if ((def.axis === 'ns' ? e.d[1] : e.d[0]) !== def.dir) return false;
+    const A = e.seg.A, B = e.seg.B, lo = def.axis === 'ns' ? Math.min(A.z, B.z) : Math.min(A.x, B.x), hi = def.axis === 'ns' ? Math.max(A.z, B.z) : Math.max(A.x, B.x);
+    return def.at >= lo && def.at <= hi;
+  });
+  return e ? { e, s: (px - e.x0) * e.d[0] + (pz - e.z0) * e.d[1] } : null;
+}
+export function layoutSigns(city, defs) {
+  const okSide = p => !city.inDrive(p[0], p[2], 1.0) && ![...city.query(p[0], p[2], 0.6)].some(b => b.kind !== 'x' && p[0] > b.x0 - 0.6 && p[0] < b.x1 + 0.6 && p[2] > b.z0 - 0.6 && p[2] < b.z1 + 0.6);
+  const kinds = city.stats.kdSignKinds = city.stats.kdSignKinds || {};
+  let n = 0;
+  for (const def of defs) {
+    const r = kdEdge(city, def); if (!r) continue;
+    const { e, s } = r;
+    if (s < 4 || s > e.len - 4) continue;
+    const p = city.edgePt(e, s, e.sp.hw + 0.7);
+    if (!okSide(p)) continue;
+    city.addBox(p[0] - 0.12, p[2] - 0.12, p[0] + 0.12, p[2] + 0.12, 'p');
+    if (def.type === 'tobidashi') city.add(p[0], p[2], g => city.tobidashi(g.det, p[0], p[2], Math.atan2(-e.d[0], -e.d[1])));
+    else city.add(p[0], p[2], g => city.signPole(g.det, p[0], p[2], e.d, L[def.sign], def.w ?? 0.6, def.h ?? 0.6, def.y ?? 2.2));
+    const k = def.type === 'tobidashi' ? 'TOBIDASHI' : def.sign; kinds[k] = (kinds[k] || 0) + 1; n++;
+  }
+  city.stats.kdSigns = (city.stats.kdSigns || 0) + n;
+}
+// 教習街：路面文字（徐行・スクールゾーン）と、信号交差点手前の直進矢印を配置する（K-d）。
+export function layoutRoadPaint(city, defs) {
+  let n = 0;
+  for (const def of defs) {
+    const r = kdEdge(city, def); if (!r) continue;
+    const { e, s } = r;
+    if (s < 6 || s > e.len) continue;
+    const o = e.base + e.lanes * e.lw / 2, m = city.edgePt(e, s, o);
+    city.add(m[0], m[2], g => city.roadText(g.d2, e, s, L[def.lay], o, Math.min(2.2, e.lw * 0.85), 4.2)); n++;
+  }
+  city.stats.kdRoadTexts = (city.stats.kdRoadTexts || 0) + n;
+  let ar = 0;
+  for (const e of city.edges) {
+    if (!(e.ctrl === 'signal' && e.lanes >= 2 && e.straight) || e.len < 40) continue;
+    const o = e.base + (e.lanes - 0.5) * e.lw, s0 = e.len - 32, m = city.edgePt(e, s0, o), W = { c: [0.95, 0.95, 0.93], mat: 0 };
+    city.add(m[0], m[2], g => {
+      city.band(g.d2, e, s0, s0 + 3.6, o - 0.16, o + 0.16, W);
+      g.d2.tri(city.edgePt(e, s0 + 5.6, o), city.edgePt(e, s0 + 3.4, o - 0.75), city.edgePt(e, s0 + 3.4, o + 0.75), W, [0, 0], [0, 0], [0, 0], [0, 1, 0]);
+    }); ar++;
+  }
+  city.stats.kdArrows = (city.stats.kdArrows || 0) + ar;
 }
 export function roadExtras(city) {
   installDyn(city);
