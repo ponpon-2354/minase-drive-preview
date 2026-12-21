@@ -165,6 +165,14 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
 #cut.flash #cutFade{opacity:.9!important;background:#fff}
 #ldclear .panel{text-align:center}.ldclear{font-size:clamp(40px,9vw,72px);font-weight:900;color:#fff;letter-spacing:.12em;text-shadow:0 3px 0 #b5461a,0 6px 18px rgba(0,0,0,.7)}
 #ldclear .ldt{text-align:left}
+body:not(.ky) #khud{display:none}
+#khud{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 46px);background:rgba(10,14,20,.72);border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:5px 9px;font-size:13px;line-height:1.4;min-width:200px;max-width:46vw;text-shadow:0 1px 2px #000}
+body.pc #khud{top:max(10px,env(safe-area-inset-top))}
+#khud .sc{font-size:18px;font-weight:800;color:var(--amb)}#khud .sc.low{color:#ff6a5a}
+#kfeed{display:none;position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)) + 46px);text-align:center;font-weight:800;padding:6px 16px;border-radius:8px;color:#fff;max-width:80vw;text-shadow:0 1px 2px #000}
+#kfeed.on{display:block}#kfeed .kh{font-size:18px}#kfeed .ks{font-size:12px;font-weight:600;opacity:.9}
+#kfeed.bad{background:rgba(165,32,22,.9)}#kfeed.ok{background:rgba(18,105,58,.9)}#kfeed.note{background:rgba(52,56,66,.92)}
+#kclear .panel{text-align:center}#kclear .ldt{text-align:left}.kpass,.kfail{font-size:clamp(40px,9vw,72px);font-weight:900;letter-spacing:.12em}.kpass{color:#7fe08a}.kfail{color:#ff8a6a}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -180,11 +188,14 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
     <button id="mStart">市街地散策（GAME START）</button>
     <button id="mLD" class="ldb">長距離ドライブ（四季の観光旅行）</button>
     <button id="mLDCont" hidden>長距離ドライブのつづき</button>
+    <button id="mKyoshu">自動車教習（第1部・教習街）</button>
+    <button id="mKyoshu2">自動車教習（第2部・首都高）</button>
+    <button id="mKyoshuAll">自動車教習（通し受験・第1部＋第2部）</button>
     <button id="mVehicle">VEHICLE SELECT</button>
     <button id="mSettings">SETTINGS</button>
     <button id="mHow">HOW TO PLAY</button>
   </div>
-  <div class="note">開発版 v0.9.15（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋ミライース作り直し／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
+  <div class="note">開発版 v0.9.16（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋ミライース作り直し／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
 </div>
 
 <div id="select" class="scr">
@@ -215,7 +226,7 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
     <div class="row"><label for="sAeb">スマートアシスト</label><select id="sAeb"><option value="1">ON</option><option value="0">OFF</option></select></div>
     <div class="row"><label for="sAmb">環境音・夕方のチャイム</label><select id="sAmb"><option value="1">ON</option><option value="0">OFF</option></select></div>
     <div class="row"><label for="sAuto">性能自動調整</label><select id="sAuto"><option value="1">ON（重いと台数・解像度を下げる）</option><option value="0">OFF</option></select></div>
-    <div class="row"><label for="sDraw">描画距離</label><input type="range" id="sDraw" min="200" max="650" step="10"></div>
+    <div class="row"><label for="sDraw">描画距離</label><input type="range" id="sDraw" min="200" max="1100" step="10"></div>
     <div class="row"><label for="sDet">細部の表示距離</label><input type="range" id="sDet" min="120" max="500" step="10"></div>
     <div class="row"><label for="sRes">解像度</label><input type="range" id="sRes" min="0.5" max="1" step="0.05"></div>
     <div class="row"><label for="sBgm">BGM</label><select id="sBgm"><option value="auto">自動（場所・時間・天気）</option><option value="pop">Minase City Pop（昼の街）</option><option value="night">Midnight Bypass（夜）</option><option value="rain">Rainy Window（雨）</option><option value="euro">Minase Touge Beat（峠）</option><option value="country">Sunday Countryside（田園）</option><option value="off">OFF</option></select></div>
@@ -244,6 +255,7 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
     <p>街は「水瀬市」（架空・約4km四方）。中心市街地（駅前ロータリー・商店街・オフィス街・本町通り）、東の国道ロードサイド（片側3車線）とバイパス高架、西の工業団地、郊外住宅地、南の水瀬川と田園地帯、北の山にはトンネルのある峠道（みなせ峠）、南東には学園地区とニュータウンがあります。駐車場には自由に入って停められます。メニューの「ワープ」で各地へ移動できます。</p>
     <p><b>BGM</b>ボタン（キーボードは <kbd>M</kbd>）で曲を切り替え。「自動」では場所・時間・天気に合わせて選曲します。<b>長距離ドライブ</b>では季節ごとの曲（各10曲）をシャッフル再生し、BGMボタン／<kbd>M</kbd> で ON/OFF、<b>次の曲</b>ボタン・画面右上の曲名・<kbd>B</kbd> キーで次の曲へ。同乗者のセリフとラジオ風の案内は設定で ON/OFF できます。</p>
     <p>NPCの車は信号・一時停止・右折待ちを守り、駐車場にも出入りします。ぶつけないように走りましょう。</p>
+    <p class="small">首都高沿道の建物の一部は、国土交通省 Project PLATEAU の3D都市モデルデータをもとに作成しています。</p>
     <p class="small">位置・向き・色・時間・天候・設定は自動保存されます（ブラウザ内）。</p>
     <div class="btns"><button id="howBack" class="pri">もどる</button></div>
   </div>
@@ -268,6 +280,8 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
 
 <div id="ldset" class="scr"><div class="panel" id="ldsBody"></div></div>
 <div id="ldclear" class="scr"><div class="panel"><div id="ldcBody"></div><div class="btns"><button id="ldcTitle">タイトルへ</button><button id="ldcSame" class="pri">同じ季節でもう一度</button><button id="ldcOther">別の季節で</button></div></div></div>
+<div id="kstart" class="scr"><div class="panel"><div id="ksBody"></div><div class="btns"><button id="ksTitle">タイトルへ</button><button id="ksStart" class="pri">受験開始</button></div></div></div>
+<div id="kclear" class="scr"><div class="panel"><div id="kcBody"></div><div class="btns"><button id="kcTitle">タイトルへ</button><button id="kcNext" class="pri" style="display:none">第2部へ進む</button><button id="kcRetry" class="pri">再挑戦</button></div></div></div>
 <div id="cut"><div id="cutFade"></div><div class="bars t"></div><div class="bars b"></div><div id="cutTitle"></div><div id="cutInfo"></div><div id="cutSub"></div><button id="cutSkip">スキップ ▶▶</button></div>
 <div id="bench" class="scr"><div class="panel"><h2>性能測定の結果</h2><pre id="benchOut" style="white-space:pre-wrap;font-size:13px;user-select:text;-webkit-user-select:text"></pre><div class="btns"><button id="benchCopy" class="pri">結果をコピー</button><button id="benchClose">閉じる</button></div></div></div>
 <div id="hud">
@@ -281,6 +295,7 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
     <div class="r"><span>到着予想 <b id="ldEta"></b></span><span>連続運転 <b id="ldCont"></b></span></div>
     <div class="r"><span>疲労度</span><span id="ldFat"></span></div><div class="fat"><i id="ldFatBar"></i></div>
     <div class="r"><span>次の休憩</span><b id="ldNext"></b></div></div>
+  <div id="khud"></div><div id="kfeed"></div>
   <div id="iAeb">ブレーキ!</div>
   <div id="dbg"></div>
   <div id="toast"></div><div id="trainBan"></div><div id="ldMus"><div id="ldSong" title="次の曲（B キー）"></div><div class="mb" id="ldNextB" title="次の曲（B キー）">⏭</div><div class="mb" id="ldBgmB" title="BGM ON/OFF（M キー）">BGM</div></div><div id="ldSub"></div>
@@ -295,6 +310,6 @@ body.ld #ldhud{display:block}body.ld:not(.pc) #ldhud{left:calc(max(10px,env(safe
   <div class="tops"><div class="tb" id="tCam">視点</div><div class="tb" id="tLight">ライト</div><div class="tb" id="tAcc">ACC</div><div class="tb" id="tHorn">ホーン</div><div class="tb" id="tBgm">BGM</div><div class="tb" id="tMap">地図</div><div class="tb" id="tMenu">II</div></div>
 </div>
 
-<script type="module" src="src/main.js?v=0.9.15"></script>
+<script type="module" src="src/main.js?v=0.9.16"></script>
 </body>
 </html>
