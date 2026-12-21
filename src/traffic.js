@@ -1,8 +1,8 @@
 // NPC交通AI：道路ネットワーク（直線・曲線・高低差）追従、IDM車間制御、信号/一時停止、右折待ち、車線変更、
 // 駐車場の入出庫、駅前ロータリーの周回車両
-import { clamp, angDiff, bez, M4 } from './math.js?v=0.9.15';
-import { pickModel, pickColor, plateClass, MODELS, isCommercial } from './carmodels.js?v=0.9.15';
-import { PLATES } from './textures.js?v=0.9.15';
+import { clamp, angDiff, bez, M4 } from './math.js?v=0.9.16';
+import { pickModel, pickColor, plateClass, MODELS, isCommercial } from './carmodels.js?v=0.9.16';
+import { PLATES } from './textures.js?v=0.9.16';
 
 // 運転傾向：速度超過では表現せず、加速度・車間・発進の機敏さで差をつける（目標速度の上限は制限速度）
 const STYLES = [
@@ -179,7 +179,7 @@ export class Traffic {
       this.cand = C;
       this.zone = city.zoneClass ? city.zoneClass(px, pz) : 'center';
     }
-    const zt = ZONE_TARGET[this.zone === 'ind' ? 'sub' : this.zone] || 12;
+    const zt = (city.layout && city.layout.trafficTarget) || ZONE_TARGET[this.zone === 'ind' ? 'sub' : this.zone] || 12;
     this.zoneTarget = Math.round(zt * this.timeFactor(hour) * this.base);
     this.target = Math.max(1, Math.round(this.zoneTarget * Math.max(0.5, this.perfK)));
     const moving = this.cars.filter(c => c.st !== 'park' && !c.persist).length;

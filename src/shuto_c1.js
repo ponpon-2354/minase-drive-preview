@@ -1,11 +1,11 @@
 // 首都高 都心環状線（C1）区間の固有地物：江戸橋・日本橋 → 銀座の掘割 → 汐留 → 浜崎橋 → 芝公園 → 一ノ橋
 // 座標はすべて「路線に沿ったローカル系」：x=u（正が西行きの左）, y=路面からの高さ, z=進行方向。
 // 車道（|x|<10.75）の路面〜高さ5mには何も置かない。頭上物は y>=5.6。
-import { L } from './textures.js?v=0.9.15';
-import { kit, K } from './shuto_kit.js?v=0.9.15';
-import { rng } from './math.js?v=0.9.15';
-import { closedBranches } from './shuto_jct.js?v=0.9.15';
-import { groundAt, HOLE_U } from './shuto_ground.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { kit, K } from './shuto_kit.js?v=0.9.16';
+import { rng } from './math.js?v=0.9.16';
+import { closedBranches } from './shuto_jct.js?v=0.9.16';
+import { groundAt, HOLE_U } from './shuto_ground.js?v=0.9.16';
 
 
 // 汎用の街並み（shutokoFabric）を置かない範囲。ここは固有地物で埋める。side: 1=左, -1=右

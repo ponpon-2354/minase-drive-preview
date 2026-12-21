@@ -1,28 +1,37 @@
 // 首都高：高架脇（本線から 20〜70）の空きを、低いビルと家で埋める。
 // 他の地物をすべて組んだ後にチャンクの最後の命令として走り、すでに何か立っている所（g.s の頂点）には置かない。
-import { L } from './textures.js?v=0.9.15';
-import { rng } from './math.js?v=0.9.15';
-import { K } from './shuto_kit.js?v=0.9.15';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.15';
-import { plazaEdge } from './shuto_toll.js?v=0.9.15';
-import { underBridge, cutAt } from './shuto_west.js?v=0.9.15';
-import { reservedArakawa } from './shuto_arakawa.js?v=0.9.15';
-import { rampStreets } from './shuto_street.js?v=0.9.15';
-import { closedBranches } from './shuto_jct.js?v=0.9.15';
-import { keepOpen } from './shuto_town.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { rng } from './math.js?v=0.9.16';
+import { K } from './shuto_kit.js?v=0.9.16';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.16';
+import { plazaEdge } from './shuto_toll.js?v=0.9.16';
+import { underBridge, cutAt } from './shuto_west.js?v=0.9.16';
+import { reservedArakawa } from './shuto_arakawa.js?v=0.9.16';
+import { rampStreets } from './shuto_street.js?v=0.9.16';
+import { closedBranches } from './shuto_jct.js?v=0.9.16';
+import { keepOpen } from './shuto_town.js?v=0.9.16';
 
 const WALL = [[.9, .88, .82], [.76, .79, .81], [.92, .91, .88], [.76, .62, .52], [.68, .72, .76], [.82, .74, .62], [.58, .46, .4]];
 const ROOF = [[.3, .34, .42], [.55, .27, .2], [.25, .38, .33], [.46, .47, .48], [.62, .62, .6], [.4, .32, .27]];
 const CELL = 3;
 
-export function buildInfill(w) {
-  const decks = new Set(), dk = (x, z) => Math.floor(x / 16) * 100003 + Math.floor(z / 16);
-  for (const [, pts] of closedBranches(w)) for (let i = 0; i < pts.length - 1; i++) for (let t = 0; t <= 1; t += .2) {
-    const p = w.pos(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t);
-    for (const a of [-9, 0, 9]) for (const b of [-9, 0, 9]) decks.add(dk(p[0] + a, p[2] + b));
+// win = { s0, s1 }（任意）：走査する s の範囲。省略時は全域。ループ添字 j は全域と同じ（j = (s-40)/14。シードが j 由来のため）。
+// taken / jobs は窓をまたいで共有する（w._infill）。チャンクごとの命令は、そのチャンクのジョブ配列が初めて作られた窓で1回だけ登録し、
+// 後続の窓が同じ配列へ追加する。追加時にそのチャンクが構築済み（または構築中）なら dirty を立て、main の streamChunks が作り直す。
+export function buildInfill(w, win) {
+  const st = w._infill || (w._infill = { taken: new Set(), jobs: new Map(), decks: null });
+  const dk = (x, z) => Math.floor(x / 16) * 100003 + Math.floor(z / 16);
+  if (!st.decks) {
+    const decks = st.decks = new Set();
+    for (const [, pts] of closedBranches(w)) for (let i = 0; i < pts.length - 1; i++) for (let t = 0; t <= 1; t += .2) {
+      const p = w.pos(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t);
+      for (const a of [-9, 0, 9]) for (const b of [-9, 0, 9]) decks.add(dk(p[0] + a, p[2] + b));
+    }
   }
-  const taken = new Set(), jobs = new Map(), streets = rampStreets(w);
-  for (let s = 40, j = 0; s < w.ROUTE_LEN - 60; s += 14, j++) for (const sd of [1, -1]) for (let row = 0; row < 4; row++) {
+  const { decks, taken, jobs } = st, streets = rampStreets(w), fresh = [];
+  for (let j = win ? Math.max(0, Math.ceil((win.s0 - 40) / 14)) : 0; ; j++) {
+    const s = 40 + 14 * j; if (s >= w.ROUTE_LEN - 60 || (win && s >= win.s1)) break;
+    for (const sd of [1, -1]) for (let row = 0; row < 4; row++) {
     const km = s * 41.3 / 60000, R = rng((j * 977 + row * 31 + (sd > 0 ? 7 : 3)) >>> 0), u = sd * ((km > 28 && km < 32 ? 24.5 : 21) + row * 15 + R() * 2 + (R() - .5) * 7), p = w.pos(s + (R() - .5) * 11, u), x = p[0], z = p[2];
     if (w.inTunnelS(s) || reservedArakawa(s) || underBridge(s, 9) || plazaEdge(s, sd) > 11) continue;
     if (w.fac.some(f => f.side === sd && s > f.s - 260 && s < f.s + 480)) continue;
@@ -35,10 +44,11 @@ export function buildInfill(w) {
     if (R() < .16) continue; // R7：ところどころ空ける（粒度の変化）
     const k = Math.floor(x / 12) * 100003 + Math.floor(z / 12);
     if (taken.has(k)) continue; taken.add(k);
-    const ch = w.chunkAt(x, z); let a = jobs.get(ch); if (!a) jobs.set(ch, a = []);
+    const ch = w.chunkAt(x, z); let a = jobs.get(ch); if (!a) { jobs.set(ch, a = []); fresh.push(a); } else if (ch.m || ch.pend) ch.dirty = true;
     a.push({ x, z, s, km, h: w.at(s).h, sd, row, seed: (j * 4099 + row * 53 + sd + 2) >>> 0 });
+    }
   }
-  for (const list of jobs.values()) w.W.add(list[0].x, list[0].z, g => {
+  for (const list of fresh) w.W.add(list[0].x, list[0].z, g => {
     // すでにある立体の占有（地面から1より高く、足元が低いもの）
     const occ = new Set(), a = g.s.a, key = (i, j) => i * 100003 + j;
     let gy0 = 0; for (const q of list) gy0 += groundAt(q.s); gy0 /= list.length;

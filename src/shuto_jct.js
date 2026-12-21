@@ -1,10 +1,10 @@
 // 首都高のJCT・出入口の形。分岐道路は実形データ(shuto_branches.js)、出入口の左右と位置も実形から（西行き基準）。
 // 本線は1本の床版なので、右側の出口・合流は対向車線の外側に分かれる形で見え、手前の中央寄りに予告の門型を置く。
-import { L } from './textures.js?v=0.9.15';
-import { BRANCHES } from './shuto_branches.js?v=0.9.15';
-import { K } from './shuto_kit.js?v=0.9.15';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.15';
-import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { BRANCHES } from './shuto_branches.js?v=0.9.16';
+import { K } from './shuto_kit.js?v=0.9.16';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.16';
+import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.16';
 
 // [cum km, 種類(x=出口・分岐, e=入口・合流), 側(1=左, -1=右), 案内の文字]
 export const RAMPS = [
@@ -135,16 +135,24 @@ export function closedBranches(w) {
   return (w._branches = list.map(([half, pts]) => [half, pts]));
 }
 
-export function buildJct(w) {
+// 分岐の平均 s（窓への帰属に使う。kmid の元の値と同じ）
+export const jctMidS = pts => pts.reduce((a, q) => a + q[0], 0) / pts.length;
+// win = { s0, s1 }（任意）：分岐は平均 s、柱・名板・標識・ペイントは各項目の s がその窓にあるものだけ登録する（PERF-b2）。省略時は全域
+export function buildJct(w, win) {
+  const inW = s => !win || (s >= win.s0 && s < win.s1);
   const back = { c: [.45, .47, .48] }; // 標識の裏（東行きから鏡文字が見えないように）
   // ───────── 分岐・合流・立体交差する道路 ─────────
   const P = (s, u, dy) => w.pos(s, u, dy);
-  const list = closedBranches(w).map(([half, pts]) => [half, pts, pts.map(q => w.pos(...q))]);
+  const list = w._jctList || (w._jctList = closedBranches(w).map(([half, pts]) => [half, pts, pts.map(q => w.pos(...q))]));
   const asph = { c: [.95, .95, .95], mat: 7, lay: L.ASPHALT }, steel = { c: [.34, .48, .42] }, under = { c: [.5, .52, .5] }, PARAPET = { c: [.76, .76, .72] }, INNER = { c: [.66, .66, .63] };
   const at = (p, d) => [p[0], p[1] + d, p[2]];
   // R7 大3：複数層のJCTが灰色の帯に見えないよう、江戸橋・浜崎橋・谷町・西新宿の分岐桁は桁ごとに高欄と路面の誘導帯を塗り分ける（形は変えない）
   const JW = [[10.0, 10.9], [14.3, 15.3], [17.9, 18.7], [26.7, 27.4]], PAL = [[.95, .55, .15], [.25, .62, .86], [.35, .72, .35], [.86, .3, .3], [.9, .8, .25], [.62, .45, .85]];
+  // 実エッジ（上野線）と同じ路面（平面で重なり、高さも同じ）の枝は描かない。データ・橋脚の配置・周辺景観の生成は従来のまま（N1-b）
+  const hidden = (half, wp) => { const R = w.routes[1]; if (!R) return false; let n = 0; for (const q of wp) if (R.distTo(q[0], q[2]) < half + 12 && Math.abs(q[1] - R.Y[0]) < 2.5) n++; return n >= wp.length * .4; };
+  const hiddenK = w._jctHidden || (w._jctHidden = (() => { const o = new Set(); list.forEach(([half, , wp], k) => { if (hidden(half, wp)) o.add(k); }); return o; })());
   list.forEach(([half, pts, wp], k) => {
+    if (!inW(jctMidS(pts)) || hiddenK.has(k)) return;
     const kmid = pts.reduce((a, q) => a + q[0], 0) / pts.length * 41.3 / 60000, jc = JW.some(([a, b]) => kmid > a && kmid < b) ? PAL[k % PAL.length] : null;
     const parapet = jc ? { c: jc.map(v => v * .92) } : PARAPET, inner = jc ? { c: jc.map(v => v * .7 + .12) } : INNER;
     // 折れ目に隙間が出ないよう、頂点ごとに前後の向きを平均して左右の縁を決める
@@ -205,12 +213,13 @@ export function buildJct(w) {
   });
   // R7 大3：JCT名の大型板（遠くからJCTと分かる。左の路肩の外に立て、車道の上は高さ11m以上）
   for (const [km, lines, sc] of [[10.38, ['江戸橋JCT', 'C1 日本橋・銀座']], [14.55, ['浜崎橋JCT', '1 羽田線 ↖ ／ C1 芝公園']], [18.05, ['3 東名・渋谷'], .9], [26.9, ['西新宿JCT', '山手トンネル／4 中央道']]]) {
-    const s = K(km), lay = w.greenSign(lines, { bg: '#006b3c', scale: sc || 1.6 }), h = w.at(s).h;
+    const s = K(km); if (!inW(s)) continue;
+    const lay = w.greenSign(lines, { bg: '#006b3c', scale: sc || 1.6 }), h = w.at(s).h;
     w.add(s, g => { const p = P(s, 11.6, 0), a = P(s, 11.2), b = P(s, 1.6), y0 = 11.2, y1 = 15.6;
       g.s.box(p[0] - .2, p[1] - 2, p[2] - .2, p[0] + .2, p[1] + y0, p[2] + .2, { c: [.62, .64, .64] });
       g.s.panel(a[0], a[2], b[0], b[2], a[1] + y0, a[1] + y1, .1, [-Math.sin(h), 0, -Math.cos(h)], { c: [1, 1, 1], mat: 16, lay }); g.s.panel(a[0], a[2], b[0], b[2], a[1] + y0, a[1] + y1, 0, [Math.sin(h), 0, Math.cos(h)], back); });
   }
-  for (const p of branchPiers(w)) w.add(clamp(p.s, -140, w.ROUTE_LEN + 90), g => drawPier(g, p));
+  for (const p of branchPiers(w)) { if (hiddenK.has(p.own[0]) || !inW(clamp(p.s, -140, w.ROUTE_LEN + 90))) continue; w.add(clamp(p.s, -140, w.ROUTE_LEN + 90), g => drawPier(g, p)); }
   // ───────── 分岐予告（約300m手前の片持ち標識）と、路面の案内ペイント ─────────
   // 路面：分岐側の車線に色帯（JCT は緑、出口は青）と斜め矢印、もう一方の車線に直進矢印
   const white = { c: [.95, .95, .92] };
@@ -224,9 +233,9 @@ export function buildJct(w) {
     const s = K(km), tun = w.inTunnelS(s), lane = side > 0 ? 6.1 : 2.6, other = side > 0 ? 2.6 : 6.1;
     const band = { c: name.includes('出口') ? [.2, .42, .78] : [.16, .55, .34] };
     const from = Math.max(s - 230, lastPaint, 0); lastPaint = s - 40; // 分岐が続く所は塗りを重ねない
-    for (let t = from; t < s - 40; t += 8) w.add(t, g => { for (const d of [-1.45, 1.15]) g.d2.quadN(P(t, lane + d, .03), P(t, lane + d + .3, .03), P(t + 8, lane + d + .3, .03), P(t + 8, lane + d, .03), [0, 1, 0], band); });
-    for (let t = from + 10; t < s - 55; t += 60) w.add(t + 6, g => { arrow(g, t, lane, side * .9); arrow(g, t, other, 0); });
-    const q = s - 300; if (q < 20 || (w.gantryS || []).some(x => Math.abs(x - q) < 70) || RAMPS.some(([k]) => Math.abs(K(k) - 45 - q) < 70)) continue;
+    for (let t = from; t < s - 40; t += 8) if (inW(t)) w.add(t, g => { for (const d of [-1.45, 1.15]) g.d2.quadN(P(t, lane + d, .03), P(t, lane + d + .3, .03), P(t + 8, lane + d + .3, .03), P(t + 8, lane + d, .03), [0, 1, 0], band); });
+    for (let t = from + 10; t < s - 55; t += 60) if (inW(t + 6)) w.add(t + 6, g => { arrow(g, t, lane, side * .9); arrow(g, t, other, 0); });
+    const q = s - 300; if (q < 20 || (w.gantryS || []).some(x => Math.abs(x - q) < 70) || RAMPS.some(([k]) => Math.abs(K(k) - 45 - q) < 70) || !inW(q)) continue;
     const lay = w.greenSign([name, '300m ' + (side > 0 ? '↖' : '↗')], { bg: '#006b3c', scale: 1.15 });
     w.add(q, g => { const h = w.at(q).h, qtun = w.inTunnelS(q), y = qtun ? 4.85 : 5.6, top = qtun ? 6.1 : 9, p = P(q, side > 0 ? 10.55 : 0), a = P(q, side > 0 ? 10.4 : 7), b = P(q, side > 0 ? 4 : .2);
       g.s.box(p[0] - .12, p[1], p[2] - .12, p[0] + .12, p[1] + top, p[2] + .12, { c: [.62, .64, .64] });
@@ -235,18 +244,23 @@ export function buildJct(w) {
   // ───────── 本線側の導流帯と出口の案内（実形の位置と左右） ─────────
   for (const [km, kind, side, name] of RAMPS) {
     const s = K(km), tun = w.inTunnelS(s);
-    const lay = name ? w.greenSign([name, side > 0 ? '↖ 左' : '右 ↗'], { bg: '#006b3c', scale: 1.15 }) : null;
-    for (let t = s - 70; t < s + 30; t += 9) w.add(t, g => { // 白いゼブラ（左は路肩、右は中央寄り）
+    // 看板テクスチャ（dyn 層）の総数を全域実行と同じにするため、使わない項目（合流）でも自分の s の窓で作る。同内容は greenSign が使い回す
+    let lay0; const getLay = () => lay0 !== undefined ? lay0 : (lay0 = name ? w.greenSign([name, side > 0 ? '↖ 左' : '右 ↗'], { bg: '#006b3c', scale: 1.15 }) : null);
+    if (inW(s)) getLay();
+    for (let t = s - 70; t < s + 30; t += 9) if (inW(t)) w.add(t, g => { // 白いゼブラ（左は路肩、右は中央寄り）
       const a = side > 0 ? 8.1 : .5, b = side > 0 ? 8.1 + 1.6 * clamp((t - s + 80) / 80, .15, 1) : .5 + .3;
       g.d2.quadN(P(t, a, .025), P(t, b, .025), P(t + 4, b, .025), P(t + 3, a, .025), [0, 1, 0], { c: [.93, .93, .9] });
     });
     if (kind !== 'x') { // 合流は黄色の注意板
+      if (!inW(s - 60)) continue;
       const m = w.greenSign(['合流注意'], { bg: '#a87e05', scale: 1.7 });
       w.add(s - 60, g => { const x = side > 0 ? 10.9 : .12, p = P(s - 60, x, 0), a = side > 0 ? 12.4 : 1.1, b = side > 0 ? 10.4 : -.9, h = w.at(s - 60).h, y = side > 0 ? 2.2 : tun ? 4.85 : 5.8; // トンネル内は天井(6.2)の下に収める
         g.s.box(p[0] - .09, p[1], p[2] - .09, p[0] + .09, p[1] + y, p[2] + .09, { c: [.62, .64, .64] }); const q = P(s - 60, a), r = P(s - 60, b);
         g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + (tun ? 1.2 : 1.3), .08, [-Math.sin(h), 0, -Math.cos(h)], { c: [1, 1, 1], mat: 16, lay: m }); g.s.panel(q[0], q[2], r[0], r[2], p[1] + y, p[1] + y + (tun ? 1.2 : 1.3), 0, [Math.sin(h), 0, Math.cos(h)], back); });
       continue;
     }
+    if (!inW(s - 45)) continue;
+    const lay = getLay();
     if (side > 0) w.add(s - 45, g => { const h = w.at(s - 45).h, y = tun ? 4.85 : 5.6, top = tun ? 6.1 : 9.4, p = P(s - 45, 10.55), a = P(s - 45, 10.4), b = P(s - 45, 3.4);
       g.s.box(p[0] - .12, p[1], p[2] - .12, p[0] + .12, p[1] + top, p[2] + .12, { c: [.62, .64, .64] });
       g.s.panel(a[0], a[2], b[0], b[2], a[1] + y, a[1] + top, .1, [-Math.sin(h), 0, -Math.cos(h)], { c: [1, 1, 1], mat: 16, lay }); g.s.panel(a[0], a[2], b[0], b[2], a[1] + y, a[1] + top, 0, [Math.sin(h), 0, Math.cos(h)], back); });

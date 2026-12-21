@@ -1,8 +1,8 @@
 // 箱崎PAのビル外観：JCTの左側を外壁と屋根で閉じた建物にする。ランプが建物に出入りする所は壁に開口を空ける。
 // 本線に沿う (s,u) で張るのでカーブでも車道に出ない（|u|>=14.5）。形は簡略（実物の外形は要確認）。
-import { L } from './textures.js?v=0.9.15';
-import { groundAt } from './shuto_ground.js?v=0.9.15';
-import { deckHit } from './shuto_pier.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { groundAt } from './shuto_ground.js?v=0.9.16';
+import { deckHit } from './shuto_pier.js?v=0.9.16';
 
 const K = km => km * 60000 / 41.3, U0 = 14.5, U1 = 66, S0 = -45, S1 = 85, MID = K(9.7);
 export const inHakozaki = (s, u) => s > MID + S0 - 8 && s < MID + S1 + 8 && u > U0 - 3 && u < U1 + 8;
@@ -10,7 +10,9 @@ export const inHakozaki = (s, u) => s > MID + S0 - 8 && s < MID + S1 + 8 && u > 
 export function buildHakozaki(w) {
   const ry = w.roadY(MID), gy = groundAt(MID) - 1, TOP = ry + 30;
   const P = (s, u, y) => { const p = w.pos(MID + s, u); return [p[0], y, p[2]]; };
-  const open = (s, u, y0, y1) => { const p = w.pos(MID + s, u); return deckHit(w, p[0], p[2], 2.6, y0, y1); };
+  const FR = w.routes[2]; // N2-b: 実エッジの深川線がビルを貫く所も開口にする（桁の高さ範囲に掛かる所だけ）
+  const fukHit = (x, z, y0, y1) => FR && y0 < FR.Y[0] + 4 && y1 > FR.Y[0] - .9 && FR.distTo(x, z) < 10.5 + 2.6;
+  const open = (s, u, y0, y1) => { const p = w.pos(MID + s, u); return deckHit(w, p[0], p[2], 2.6, y0, y1) || fukHit(p[0], p[2], y0, y1); };
   const wallC = { c: [.8, .79, .74] }, band = { c: [.62, .64, .62] }, glass = { c: [.9, .93, .95], lay: L.OFFICE2 }, dark = { c: [.12, .13, .15], mat: 18 };
   // 高さの帯：[下端, 上端, 材]。路面+8〜16 の正面は吹き抜けの駐車階（中の床と車は facility 側）
   const rows = [[gy, ry - 4, wallC], [ry - 4, ry - 3, band], [ry - 3, ry + 3, glass], [ry + 3, ry + 4, band], [ry + 4, ry + 8, glass], [ry + 8, ry + 9, band], [ry + 9, ry + 15, dark], [ry + 15, ry + 16, band], [ry + 16, ry + 22, wallC], [ry + 22, ry + 23, band], [ry + 23, ry + 29, wallC], [ry + 29, TOP + 1.2, band]];

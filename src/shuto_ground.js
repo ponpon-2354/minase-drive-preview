@@ -2,8 +2,8 @@
 //   地面：groundAt(s)（東部の低地は平ら。山の手だけ緩く上がり、渋谷は谷）
 //   水面：世界座標の川筋（地面をその形に切り抜き、護岸を立てる。水面は地面の1.6下）
 //   掘割：路面が地面より低い区間だけ、地面を車道幅で切り抜いて擁壁を立てる
-import { L } from './textures.js?v=0.9.15';
-import { shibuyaDip } from './shuto_shibuya.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { shibuyaDip } from './shuto_shibuya.js?v=0.9.16';
 
 const K = km => km * 60000 / 41.3;
 // [s, 地面の絶対高さ]
@@ -97,7 +97,9 @@ export function loopOutline(w, n, grow = 0) {
 }
 
 // 地面の格子。add(x, z, fn(gb)) へ、川・掘割・大橋の覆いを切り抜いた板を渡す
-function mesh(w, CELL, FAR, dy, add) {
+// PERF-b2：格子表（最近傍の帰属 s）と穴の bins は w 上に1度だけ全域で作る。win = { s0, s1 } があれば、帰属 s が [s0, s1) の格子だけを排出する
+function meshTables(w, CELL, FAR) {
+  const tk = '_mesh' + CELL + '_' + FAR; if (w[tk]) return w[tk];
   const near = new Map(), key = (i, j) => i * 100003 + j, n = Math.ceil(FAR / CELL) + 1;
   for (let s = -150; s <= w.ROUTE_LEN + 100; s += 25) {
     const a = w.at(s), ci = Math.round(a.x / CELL), cj = Math.round(a.z / CELL);
@@ -112,8 +114,13 @@ function mesh(w, CELL, FAR, dy, add) {
     for (let i = Math.floor(Math.min(...xs) / CELL); i <= Math.floor(Math.max(...xs) / CELL); i++)
       for (let j = Math.floor(Math.min(...zs) / CELL); j <= Math.floor(Math.max(...zs) / CELL); j++) { const k = key(i, j); let a = bins.get(k); if (!a) bins.set(k, a = []); a.push(h); }
   }
+  return (w[tk] = { near, bins });
+}
+function mesh(w, CELL, FAR, dy, add, win) {
+  const key = (i, j) => i * 100003 + j, { near, bins } = meshTables(w, CELL, FAR);
   for (const c of near.values()) {
     if (c.d > FAR) continue;
+    if (win && !(c.s >= win.s0 && c.s < win.s1)) continue;
     const { i, j } = c, q = [near.get(key(i + 1, j)), near.get(key(i, j + 1)), near.get(key(i + 1, j + 1))]; if (q.some(v => !v)) continue;
     const y00 = groundAt(c.s), y10 = groundAt(q[0].s), y01 = groundAt(q[1].s), y11 = groundAt(q[2].s), x0 = i * CELL, z0 = j * CELL;
     const Y = (x, z) => { const u = (x - x0) / CELL, v = (z - z0) / CELL; return (y00 * (1 - u) + y10 * u) * (1 - v) + (y01 * (1 - u) + y11 * u) * v + dy; };
@@ -135,12 +142,15 @@ function mesh(w, CELL, FAR, dy, add) {
   }
 }
 
-export function buildGround(w) {
-  mesh(w, 46, 600, 0, (x, z, fn) => w.W.add(x, z, g => fn(g.s)));
+// win = { s0, s1 }（任意）：格子は帰属 s、川は r.s、掘割は区間の s がその窓にあるものだけ登録する。省略時は全域
+export function buildGround(w, win) {
+  const inW = s => !win || (s >= win.s0 && s < win.s1);
+  mesh(w, 46, 600, 0, (x, z, fn) => w.W.add(x, z, g => fn(g.s)), win);
   // 水面と護岸
   const R = rivers(w), rects = R.map(r => rect(r));
   const stone = { c: [.66, .65, .6], lay: L.ROCK }, cap = { c: [.8, .79, .74] }, wave = { c: [.7, .85, .95], lay: L.WATER, mat: 21 };
   R.forEach((r, idx) => {
+    if (!inW(r.s)) return;
     const y = groundAt(r.s) - WATER_DROP, g0 = y + WATER_DROP, c = rect(r);
     const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), n = Math.max(1, Math.ceil(len / 40));
     const lp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
@@ -167,7 +177,8 @@ export function buildGround(w) {
   });
   // 掘割：両側の擁壁（天端は地面の高さ）と手すり、路肩の外の底
   const wallC = i => ({ c: i % 2 ? [.76, .73, .65] : [.72, .69, .61] }), rail = { c: [.25, .36, .3] };
-  for (let s = 0, i = 0; s < w.ROUTE_LEN - 20; s += 8, i++) {
+  for (let i = win ? Math.max(0, Math.ceil(win.s0 / 8)) : 0; ; i++) {
+    const s = i * 8; if (s >= w.ROUTE_LEN - 20 || (win && s >= win.s1)) break;
     const e = s + 8; if (!trenchAt(w, s + 4)) continue;
     const covered = w.inTunnelS(s + 4);
     w.add(s + 4, g => {
@@ -191,10 +202,12 @@ export function buildGround(w) {
   }
 }
 // 読み込み前のチャンク用の粗い地面と水面
-export function farGround(w, farT) {
+export function farGround(w, farT, win) {
+  const inW = s => !win || (s >= win.s0 && s < win.s1);
   const gbAt = (x, z) => { const ch = w.chunkAt(x, z); let gb = farT.get(ch); if (!gb) farT.set(ch, gb = new w.GB()); return gb; };
-  mesh(w, 138, 600, -.35, (x, z, fn) => fn(gbAt(x, z)));
+  mesh(w, 138, 600, -.35, (x, z, fn) => fn(gbAt(x, z)), win);
   for (const r of rivers(w)) {
+    if (!inW(r.s)) continue;
     const c = rect(r), y = groundAt(r.s) - WATER_DROP, len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]), n = Math.max(1, Math.ceil(len / 120));
     const lp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
     for (let i = 0; i < n; i++) {

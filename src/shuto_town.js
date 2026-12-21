@@ -1,13 +1,13 @@
 // 首都高：沿道の帯の外側に広がる市街地（地面の区画色＋低い建物の面）。
 // 世界座標の格子で置くので、カーブの内側や路線が近づく所でも重ならない。
-import { L } from './textures.js?v=0.9.15';
-import { rng } from './math.js?v=0.9.15';
-import { K } from './shuto_kit.js?v=0.9.15';
-import { underBridge, KANPACHI } from './shuto_west.js?v=0.9.15';
-import { RAIL_KM } from './shuto_shibuya.js?v=0.9.15';
-import { closedBranches } from './shuto_jct.js?v=0.9.15';
-import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.15';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.15';
+import { L } from './textures.js?v=0.9.16';
+import { rng } from './math.js?v=0.9.16';
+import { K } from './shuto_kit.js?v=0.9.16';
+import { underBridge, KANPACHI } from './shuto_west.js?v=0.9.16';
+import { RAIL_KM } from './shuto_shibuya.js?v=0.9.16';
+import { closedBranches } from './shuto_jct.js?v=0.9.16';
+import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.16';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.16';
 
 const CELL = 46, NEAR = 62, FAR = 560;
 // 川・公園・墓地など建物を置かない帯 [km0, km1, 側(0=両側), 離れの上限, 緑にする]
@@ -36,27 +36,41 @@ export function keepOpen(w, s, u, x, z) {
 // 地上の高さ（本線の高さとは無関係）
 export const surfaceY = (w, s) => groundAt(s);
 
-export function buildTown(w) {
-  const key = (i, j) => i * 100003 + j, cells = new Map();
-  // 格子ごとに一番近い路線の位置（s と左右の離れ u）
+// 格子ごとに一番近い路線の位置（s と左右の離れ u）。全域を w 上に1度だけ作って使い回す（PERF-b2：窓ごとに排出だけを帰属 s で絞る。
+// 路線が折り返して離れた s が空間的に近い所でも最近傍の帰属がずれない）
+function townCells(w) {
+  if (w._townCells) return w._townCells;
+  const cells = new Map();
   for (let s = 0; s <= w.ROUTE_LEN; s += 25) {
     const a = w.at(s), ci = Math.floor(a.x / CELL), cj = Math.floor(a.z / CELL), n = Math.ceil(FAR / CELL);
     for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) {
       const dx = (i + .5) * CELL - a.x, dz = (j + .5) * CELL - a.z, d = Math.hypot(dx, dz); if (d > FAR) continue;
-      const k = key(i, j), c = cells.get(k);
+      const k = i * 100003 + j, c = cells.get(k);
       if (!c || d < c.d) cells.set(k, { i, j, d, s, u: dx * Math.cos(a.h) - dz * Math.sin(a.h) >= 0 ? d : -d });
     }
   }
-  // 分岐道路の真下には建物を置かない
+  return (w._townCells = cells);
+}
+// 分岐道路の真下の格子（全域・1度だけ）
+function townDeck(w) {
+  if (w._townDeck) return w._townDeck;
   const deck = new Set();
   for (const [, pts] of closedBranches(w)) for (let i = 0; i < pts.length - 1; i++) for (let t = 0; t <= 1; t += .25) {
     const p = w.pos(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t);
     deck.add(key(Math.floor(p[0] / CELL), Math.floor(p[2] / CELL)));
   }
+  return (w._townDeck = deck);
+}
+const key = (i, j) => i * 100003 + j;
+
+// win = { s0, s1 }（任意）：帰属 s（c.s）が [s0, s1) の格子だけを排出する。省略時は全域（従来どおり）
+export function buildTown(w, win) {
+  const cells = townCells(w), deck = townDeck(w);
   const spots = SPOTS.map(([km, u, dz, r]) => { const p = w.pos(K(km) + dz, u); return [p[0], p[2], r]; });
   const river = w.at(K(8.46)); // 両国橋より上流の隅田川（shuto_ryogoku.js と同じ置き方）
   const across = [[KANPACHI[0], 16], [1.98, 12], [RAIL_KM, 44]].map(([km, half]) => [w.at(K(km)), half]); // 環八・C2・渋谷の線路の通り道（本線と直角の直線）
   for (const c of cells.values()) {
+    if (win && !(c.s >= win.s0 && c.s < win.s1)) continue;
     if (c.d < NEAR - 20) continue;
     const x = (c.i + .5) * CELL, z = (c.j + .5) * CELL, km = c.s * 41.3 / 60000, side = c.u >= 0 ? 1 : -1;
     const road = across.some(([a, half]) => Math.hypot(x - a.x, z - a.z) < FAR && Math.abs((x - a.x) * Math.sin(a.h) + (z - a.z) * Math.cos(a.h)) < half + CELL / 2);

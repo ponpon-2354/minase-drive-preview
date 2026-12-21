@@ -1,10 +1,10 @@
 // テクスチャ配列（256x256 レイヤー）をCanvasで手続き生成。アルファ = 夜間発光マスク
-import { rng } from './math.js?v=0.9.15';
+import { rng } from './math.js?v=0.9.16';
 export const TS = 256;
 export const L = {};
 const layers = []; // {name, draw(ctx, img)}
 const names = ['WHITE', 'OFFICE', 'OFFICE2', 'APT', 'HOUSE', 'SHOP', 'SHUTTER', 'ASPHALT', 'SIDEWALK', 'GRASS', 'PADDY', 'WATER',
-  'ROOF', 'KAWARA', 'METAL', 'PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'MANSION', 'HOTEL', 'FIELD', 'TRAINWIN', 'SEAT', 'GLOW', 'TREE', 'ONEWAY', 'NOENTRY', 'RAIL', 'ROCK', 'TUNNELWALL', 'FOREST', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'MANHOLE', 'GRATE', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'HOUSE_DARK', 'CLOUD', 'LAUNDRY', 'BIKE_RACK', 'WATERPAD', 'CROP', 'TEAROW', 'TACTILE', 'POSTER'];
+  'ROOF', 'KAWARA', 'METAL', 'PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'MANSION', 'HOTEL', 'FIELD', 'TRAINWIN', 'SEAT', 'GLOW', 'TREE', 'ONEWAY', 'NOENTRY', 'RAIL', 'ROCK', 'TUNNELWALL', 'FOREST', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'MANHOLE', 'GRATE', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'HOUSE_DARK', 'CLOUD', 'LAUNDRY', 'BIKE_RACK', 'WATERPAD', 'CROP', 'TEAROW', 'TACTILE', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN'];
 names.forEach((n, i) => L[n] = i);
 
 export const FONT = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
@@ -96,7 +96,7 @@ export const PLATES = { k580: 4, k480: 1, w500: 4, w300: 2, w400: 1, w100: 1, g5
 const EXTRA = [];
 for (const [cls, n] of Object.entries(PLATES)) for (let k = 0; k < n; k++) EXTRA.push(['PL', cls, k]);
 EXTRA.push(['PLME']);
-export const DYN_N = 214; // 0〜207 コースの看板、208〜213 ムービー
+export const DYN_COURSE = 376, DYN_N = 382; // 0〜243 コースの看板、244〜249 ムービー（N10-b：羽田線の標識で232→244へ各12枠増。N8-b s2：中央環状線の標識で各4枠増。N7c-b：3号渋谷線・用賀延伸の標識で各4枠増。N7-b：2号目黒線の標識で各4枠増。N6-b：5号池袋線の標識で各4枠増。N5-b：都心環状線の標識で各4枠増。N4-b：台場線の標識追加でコース用が208枠では足りず、各4枠増やした。末尾に足すだけなので他の層番号は動かない） N10d-b：4号新宿線の標識で各8枠増。N10e-b：6号三郷線の標識で各4枠増。N10f-b：S1川口線の標識で各4枠増。N10g-b：池袋線延伸・埼玉大宮線の標識で各4枠増。 N10i-b：葛西予告2・高谷終端2・辰巳Rev2の新規標識6枚分で各8枠増（末尾追加のみ）。 N10j-b：C2堀切〜葛西の標識7枚（枝内3・堀切2・葛西Rev2）分で各8枠増（末尾追加のみ）。 N10k-b S2：7号小松川線 keiyo の標識＋小松川JCT予告4枚分で各8枠増（末尾追加のみ。西行き実測 281 が従来枠280を超過）。 N10n-b：S2埼玉新都心線の標識6枚（omiya予告2・s2本線2・終端2。西実測297が従来枠296を超過）分で各8枠増（末尾追加のみ）。 N10m-b：八重洲線の標識6枚（神田橋予告2・本線内2・終端2）分で各8枠増（末尾追加のみ）。 N10p-b：東京湾アクアラインの標識7枚分で各8枠増（末尾追加のみ）。 N10q-b：東関東自動車道の標識7枚分で各8枠増（末尾追加のみ）。 N10r-b：京葉道路の標識7枚分で各8枠増（末尾追加のみ）。 N10u2-b：湾岸線延伸（大黒）の標識分で各8枠増（末尾追加のみ）。 N10u-b S1：K5大黒線の標識（本線4・終端2・生麦予告2）分で各8枠増（末尾追加のみ）。 N10v-b：K7横浜北線の標識10枚分で各8枠増（末尾追加のみ）。 N10w-b：K2三ツ沢線の標識8枚（K1予告2・K1 Rev予告2・K2本線2・終端2）分で各8枠増（末尾追加のみ）。 N10y-b：羽田線南側セグメント・八潮連結路の標識分で各8枠増（末尾追加のみ）。 N10z-b：湾岸分岐線の標識6枚分で各8枠増（末尾追加のみ）。
 for (let k = 0; k < DYN_N; k++) EXTRA.push(['DYN', k]);
 const EX0 = names.length + SIGNS.length;
 EXTRA.forEach((e, i) => { if (e[0] === 'PL') L['PL_' + e[1] + '_' + e[2]] = EX0 + i; else if (e[0] === 'PLME') L.PLATE_ME = EX0 + i; else L['DYN' + e[1]] = EX0 + i; });
@@ -285,7 +285,7 @@ function drawLayer(i, ctx) {
     case 'TREE': fill(70, 110, 50, 0); for (let k = 0; k < 400; k++) { const c = 40 + R() * 60; px(img, R() * 250 | 0, R() * 250 | 0, 4 + R() * 10 | 0, 4 + R() * 8 | 0, c * 0.6, c + 30, c * 0.4, 0); } break;
     default: fill(255, 255, 255, 0);
   }
-  const TEXT = ['PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'ONEWAY', 'NOENTRY', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'POSTER'];
+  const TEXT = ['PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'ONEWAY', 'NOENTRY', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN'];
   if (i < names.length && !TEXT.includes(n)) return img.data; // ピクセル系はCanvasを経由しない（α=0でRGBが失われるため）
   ctx.putImageData(img, 0, 0);
   // 文字・図形系
@@ -361,6 +361,34 @@ function drawLayer(i, ctx) {
     ctx.fillStyle = '#1b4fa0'; ctx.fillRect(0, 0, TS, TS); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(128, 18); ctx.lineTo(238, 230); ctx.lineTo(18, 230); ctx.fill();
     ctx.fillStyle = '#1b4fa0'; for (let k = 0; k < 4; k++) ctx.fillRect(60 + k * 36, 190, 18, 34);
     ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(128, 82, 14, 0, 7); ctx.fill(); ctx.fillRect(120, 96, 16, 50); ctx.fillRect(110, 140, 12, 44); ctx.fillRect(136, 140, 12, 44);
+  } else if (n === 'NOPARK') { // 駐車禁止：赤い円環＋青い地＋赤い斜め帯
+    ctx.clearRect(0, 0, TS, TS);
+    ctx.fillStyle = '#d71f26'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, 7); ctx.fill();
+    ctx.fillStyle = '#1b4fa0'; ctx.beginPath(); ctx.arc(128, 128, 100, 0, 7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(128, 128, 100, 0, 7); ctx.clip();
+    ctx.translate(128, 128); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#d71f26'; ctx.fillRect(-110, -13, 220, 26); ctx.restore();
+  } else if (n === 'NODIR') { // 指定方向外進行禁止：青い円盤＋白い直進矢印と左向き矢印
+    ctx.clearRect(0, 0, TS, TS);
+    ctx.fillStyle = '#1b4fa0'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(96, 110, 16, 100); ctx.beginPath(); ctx.moveTo(104, 50); ctx.lineTo(70, 112); ctx.lineTo(138, 112); ctx.fill(); // 直進
+    ctx.fillRect(152, 110, 16, 100); ctx.fillRect(138, 110, 30, 16); // 左向きの柄
+    ctx.beginPath(); ctx.moveTo(190, 70); ctx.lineTo(190, 130); ctx.lineTo(150, 100); ctx.fill();
+  } else if (n === 'PEDONLY') { // 歩行者専用：青い円盤＋白い歩行者
+    ctx.clearRect(0, 0, TS, TS);
+    ctx.fillStyle = '#1b4fa0'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(128, 62, 22, 0, 7); ctx.fill(); ctx.fillRect(114, 88, 28, 80);
+    ctx.fillRect(98, 164, 22, 66); ctx.fillRect(136, 164, 22, 66); ctx.fillRect(86, 94, 24, 14); ctx.fillRect(146, 94, 24, 14);
+  } else if (n === 'JOKOSIGN') { // 徐行：赤い円環＋白地＋「徐行」
+    ctx.clearRect(0, 0, TS, TS);
+    ctx.fillStyle = '#d71f26'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, 7); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(128, 128, 98, 0, 7); ctx.fill();
+    T('徐行', 128, 132, 88, '#1a1a1a', 900);
+  } else if (n === 'SCHOOLWARN') { // 学校・幼稚園・保育所等あり：黄色い菱形＋黒縁＋子ども2人
+    ctx.clearRect(0, 0, TS, TS); ctx.fillStyle = '#f2c500'; ctx.beginPath(); ctx.moveTo(128, 8); ctx.lineTo(248, 128); ctx.lineTo(128, 248); ctx.lineTo(8, 128); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.fillStyle = '#111';
+    for (const x of [100, 156]) { ctx.beginPath(); ctx.arc(x, 82, 14, 0, 7); ctx.fill(); ctx.fillRect(x - 11, 98, 22, 50); ctx.fillRect(x - 11, 146, 9, 44); ctx.fillRect(x + 2, 146, 9, 44); }
   } else if (n === 'POSTER') { // 掲示板（架空の地域行事ポスター）
     ctx.fillStyle = '#3c5a3a'; ctx.fillRect(0, 0, TS, TS);
     const cols = ['#f6d36b', '#f2a3a3', '#a6d0f2', '#fff', '#c9e6a6', '#f6c38b'];

@@ -1,10 +1,10 @@
 // 首都高の橋脚の配置（本線・分岐共通）。柱は、本線の車道・他の分岐の車道・料金所広場・PA車線に立てない。
 // 真下が使えない所は、門型（両側の柱と横梁）や逆L型（片側の柱と横梁）にする。
 // 配置は {s, cols:[[x, z, 半幅, 下端, 上端]], beam:[[x,y,z],[x,y,z]], yaw} の列。描くのは drawPier。
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.15';
-import { closedBranches } from './shuto_jct.js?v=0.9.15';
-import { plazaEdge } from './shuto_toll.js?v=0.9.15';
-import { rampStreets } from './shuto_street.js?v=0.9.15';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.16';
+import { closedBranches } from './shuto_jct.js?v=0.9.16';
+import { plazaEdge } from './shuto_toll.js?v=0.9.16';
+import { rampStreets } from './shuto_street.js?v=0.9.16';
 
 const CELL = 40, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const CLEAR = 4.0, DEPTH = 1.15; // 下の車道に要る高さと、分岐の桁の厚み
@@ -55,7 +55,11 @@ function beamOK(w, A, B, y0, y1, own) {
 }
 
 // ───────── 本線の橋脚（30間隔） ─────────
-export function mainPiers(w) {
+// 橋脚の配置は背骨だけを相手にする（遅延計算で、実行時には project が多エッジになっているため。N1-b）
+function onSpine(w, f) { const p = w.spineOnly; w.spineOnly = true; try { return f(); } finally { w.spineOnly = p; } }
+export function mainPiers(w) { return w._mainPiers || onSpine(w, () => mainPiers0(w)); }
+export function branchPiers(w) { return w._branchPiers || onSpine(w, () => branchPiers0(w)); }
+function mainPiers0(w) {
   if (w._mainPiers) return w._mainPiers;
   const out = [];
   for (let sp0 = 30; sp0 <= w.ROUTE_LEN; sp0 += 30) {
@@ -81,7 +85,7 @@ export function mainPiers(w) {
 }
 
 // ───────── 分岐の橋脚 ─────────
-export function branchPiers(w) {
+function branchPiers0(w) {
   if (w._branchPiers) return w._branchPiers;
   const out = [];
   closedBranches(w).forEach(([half, pts], k) => {
