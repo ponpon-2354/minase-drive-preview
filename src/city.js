@@ -1,12 +1,12 @@
 // 架空都市「水瀬市」：道路ネットワーク・信号・街区・建物・駐車場・チャンク管理
 // v0.2：約4km四方（x,z = -2000〜2000）。中心市街地（1km四方）＋郊外・工業団地・ロードサイド・河川・田園・山間部
-import { GB, hex } from './geo.js?v=0.9.15';
-import { L, plateUV, PLATES } from './textures.js?v=0.9.15';
-import { rng, clamp } from './math.js?v=0.9.15';
-import { buildHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.15';
-import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.15';
-import { buildWorld } from './world.js?v=0.9.15';
-import { installProps } from './props.js?v=0.9.15';
+import { GB, hex } from './geo.js?v=0.9.16';
+import { L, plateUV, PLATES } from './textures.js?v=0.9.16';
+import { rng, clamp } from './math.js?v=0.9.16';
+import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.16';
+import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.16';
+import { buildWorld } from './world.js?v=0.9.16';
+import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.16';
 
 export const LINES = [-500, -375, -250, -125, 0, 125, 250, 375, 500];
 export const XL = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
@@ -80,18 +80,28 @@ function subPoly(pts, s0, s1) {
 }
 
 export class City {
-  constructor() {
+  constructor(opts = {}) {
+    const layout = this.layout = opts.layout || null;
     this.nodes = []; this.nmap = new Map(); this.edges = []; this.emap = new Map(); this.lots = []; this.aabbs = []; this.hash = new Map(); this.walls = []; this.whash = new Map();
     this.chunks = []; this.sigHeads = []; this.mm = { blds: [], lots: [], lanes: [], polys: [], water: [], green: [] };
     this.stats = { buildings: 0, houses: 0, parked: 0, lotsAI: 0 };
     this.surfaces = []; this.tunnels = []; this.loops = []; this.driveways = []; this.dhash = new Map();
     for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) this.chunks.push({ cx, cz, x: CX0 + cx * CH + CH / 2, z: CZ0 + cz * CH + CH / 2, cmds: [], m: null });
     this.global = new GB(); this.globalDecal = new GB();
-    this.buildNetwork();
+    this.buildNetwork(layout);
+    if (layout) { this.flatStub(layout); this.finalizeNetwork(); this.buildRoads(); if (layout.crosswalks && layout.crosswalks.length) midCrosswalks(this, layout.crosswalks); if (layout.signs && layout.signs.length) layoutSigns(this, layout.signs); if (layout.roadPaint && layout.roadPaint.length) layoutRoadPaint(this, layout.roadPaint); this.genKyoshuBlocks(layout); return; } // 特注街（教習モード）：平地・建物なし
     buildWorld(this, 'pre');   // 山道・地形（道路ジオメトリより先に必要）
     this.buildRoads();
     for (let bz = 0; bz < 8; bz++) for (let bx = 0; bx < 8; bx++) this.genBlock(bx, bz);
     buildWorld(this, 'post');  // 郊外・河川・鉄道など
+  }
+  // 特注街用：buildWorld が通常与えるもののうち他コードが参照する最小限（平地）
+  flatStub(layout) {
+    this.terrainY = (x, z) => 0; this.bridges = []; this.zoneName = (x, z) => layout.name;
+    this.zoneClass = () => 'res'; this.inTunnelXZ = () => false; this.coveredXZ = () => false; this.mtnRoadAt = () => null;
+    this.crosswalks = []; this.pois = [];
+    this.mountains = new GB(); this.trainGeo = new GB(); this.farTerrain = new Map();
+    for (let x = -480; x < 480; x += 240) for (let z = -480; z < 480; z += 240) this.global.flat(x, z, x + 240, z + 240, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20); // 地面は250m前後のタイルに分割（深度誤差対策・world.js と同じ）
   }
   // ---------- チャンク ----------
   chunkAt(x, z) {
@@ -204,9 +214,11 @@ export class City {
     return DNAME[DMAP[bz][bx]];
   }
   // ---------- 道路ネットワーク ----------
-  buildNetwork() {
+  buildNetwork(layout) {
     const roads = this.roads = [];
     const R = (axis, c, a, b, kind) => roads.push({ axis, c, a, b, sp: mkSpec(kind, axis, c) });
+    if (layout) { for (const r of layout.roads) R(r.axis, r.c, r.a, r.b, r.kind); }
+    else {
     for (const c of LINES) { R('ns', c, -500, 500, coreKind('ns', c)); R('ew', c, -500, 500, coreKind('ew', c)); }
     for (const x of XL) {
       R('ns', x, -1000, -500, x === 0 ? 'art' : Math.abs(x) === 500 ? 'ring' : x === BYP_X ? 'byp' : 'out');
@@ -218,6 +230,7 @@ export class City {
     for (const z of [-500, 500]) { R('ew', z, -2000, -500, 'out'); R('ew', z, 500, 2000, 'out'); }
     R('ew', 0, -2000, -500, 'art'); R('ew', 0, 500, 2000, 'nat');
     for (const z of [1000, 1500, 2000]) if (z === 1500) R('ew', z, -2000, 0, 'out'); else R('ew', z, -2000, 2000, 'out');
+    }
     const gradeSep = (ns, ew) => ns.c === BYP_X && ew.c === 0;
     // 交差点
     const node = (x, z) => {
@@ -233,7 +246,7 @@ export class City {
     }
     // 曲線道路：端点のノードをつくり（直線道路の途中なら、その道路を分割する）、ノードの道路リストに登録
     const curveSegs = [];
-    for (const cd of CURVES) {
+    for (const cd of (layout ? [] : CURVES)) {
       const sp = mkSpec(cd.kind, cd.axis, 0), road = { axis: cd.axis, c: 0, a: 0, b: 0, sp, curve: true, name: cd.name };
       const ends = [cd.pts[0], cd.pts[cd.pts.length - 1]].map(([x, z]) => {
         const n = node(x, z);
@@ -274,12 +287,19 @@ export class City {
   finalizeNetwork() {
     for (const s of this.pendingSegs) { this.extraNb.get(s.A).add(s.B); this.extraNb.get(s.B).add(s.A); this.segs.push(s); }
     this.finishNodes();
+    if (this.layout && this.layout.ctrlOverrides) for (const n of this.nodes) { const o = this.layout.ctrlOverrides[n.x + ',' + n.z]; if (o) n.ctrl = o; }
     for (const s of this.segs) {
       const { A, B, road } = s, sp = road.sp;
       const full = s.full || this.straightFull(A, B, road);
       const e1 = this.mkEdge(A, B, sp, road.axis, full, s);
       s.fwd = e1;
       if (!sp.oneway) { const e2 = this.mkEdge(B, A, sp, road.axis, full.slice().reverse(), s); e1.rev = e2.id; e2.rev = e1.id; }
+    }
+    if (this.layout && this.layout.limOverrides) for (const o of this.layout.limOverrides) for (const e of this.edges) {
+      const A = this.nodes[e.from], B = this.nodes[e.to], r = e.seg.road;
+      if (r.axis !== o.axis || r.c !== o.c) continue;
+      const lo = o.axis === 'ns' ? Math.min(A.z, B.z) : Math.min(A.x, B.x), hi = o.axis === 'ns' ? Math.max(A.z, B.z) : Math.max(A.x, B.x);
+      if (lo >= o.a && hi <= o.b) e.lim = o.lim;
     }
   }
   straightFull(A, B, road) {
@@ -573,6 +593,56 @@ export class City {
       case 'D': this.genRoadside(B, bz === 3 ? 's' : 'n'); break;
       default: this.genFacility(B, t, sideOf());
     }
+  }
+  // 教習街の街区生成（layout.blocks 宣言ベース）
+  genKyoshuBlocks(layout) {
+    if (!layout.blocks) return;
+    const ax = a => { const m = new Map(); for (const r of this.roads) if (r.axis === a && !r.curve && !m.has(r.c)) m.set(r.c, r.sp); return [...m].sort((p, q) => p[0] - q[0]); };
+    const nsR = ax('ns'), ewR = ax('ew');
+    const rect = (i, j) => ({ x0: nsR[i][0] + nsR[i][1].ext, x1: nsR[i + 1][0] - nsR[i + 1][1].ext, z0: ewR[j][0] + ewR[j][1].ext, z1: ewR[j + 1][0] - ewR[j + 1][1].ext });
+    const resv = [];
+    for (const bc of (layout.blindCorners || [])) {
+      const { x, z, size: S, inset: I } = bc;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+        const ix = sx < 0 ? nsR.findIndex(r => r[0] === x) - 1 : nsR.findIndex(r => r[0] === x), jz = sz < 0 ? ewR.findIndex(r => r[0] === z) - 1 : ewR.findIndex(r => r[0] === z);
+        if (ix < 0 || jz < 0 || ix > nsR.length - 2 || jz > ewR.length - 2) continue;
+        const r = rect(ix, jz), cx = sx < 0 ? r.x1 : r.x0, cz = sz < 0 ? r.z1 : r.z0;
+        const ax0 = cx + sx * I, az0 = cz + sz * I, ax1 = ax0 + sx * S, az1 = az0 + sz * S;
+        resv.push({ x0: Math.min(ax0, ax1), x1: Math.max(ax0, ax1), z0: Math.min(az0, az1), z1: Math.max(az0, az1), h: bc.h });
+      }
+    }
+    const hit = pr => resv.some(q => pr.x0 < q.x1 + 1.5 && pr.x1 > q.x0 - 1.5 && pr.z0 < q.z1 + 1.5 && pr.z1 > q.z0 - 1.5);
+    const check = pr => hit(pr) ? 'skip' : 'ok';
+    let nb = 0;
+    for (let i = 0; i < nsR.length - 1; i++) for (let j = 0; j < ewR.length - 1; j++) {
+      const t = layout.blocks[i + ',' + j]; if (!t) continue;
+      const r = rect(i, j), R = rng(i * 131 + j * 977 + 5), B = { ...r, bx: i, bz: j, R, t };
+      const resG = t === 'res';
+      this.add((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, g => g.s.flat(r.x0 - 0.01, r.z0 - 0.01, r.x1 + 0.01, r.z1 + 0.01, -0.003, { c: resG ? [0.8, 0.78, 0.7] : [0.85, 0.85, 0.83], lay: resG ? L.FIELD : L.ROOF, mat: 0 }, resG ? 6 : 10));
+      if (t === 'res') {
+        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z0 + 26 }, 'n', R, { check });
+        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z1 - 26, z1: r.z1 }, 's', R, { check });
+        this.fillParcels({ x0: r.x0, x1: r.x0 + 26, z0: r.z0 + 26, z1: r.z1 - 26 }, 'w', R, { check });
+        this.fillParcels({ x0: r.x1 - 26, x1: r.x1, z0: r.z0 + 26, z1: r.z1 - 26 }, 'e', R, { check });
+        if ((layout.parkBlocks || []).includes(i + ',' + j)) this.kidsPark({ x0: r.x0 + 32, x1: r.x1 - 32, z0: r.z0 + 32, z1: r.z1 - 32 }, 'n', R);
+      } else if (t === 'apt') this.genApt(B);
+      else if (t === 'office') this.genOffice(B);
+      else if (t === 'shop') { B.rd = mkSpec('art', 'ns', 0); this.genShotengai(B, 'e'); }
+      else if (t === 'school') this.genFacility(B, 'E', 'n');
+      nb++;
+    }
+    this.stats.keBlocks = nb;
+    const R2 = rng(4242);
+    for (const q of resv) {
+      const col = PAL_WALL[Math.floor(R2() * PAL_WALL.length)], cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, h = q.h;
+      this.addBox(q.x0, q.z0, q.x1, q.z1);
+      this.mm.blds.push({ x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1, h });
+      this.add(cx, cz, g => {
+        g.s.box(q.x0, 0, q.z0, q.x1, h, q.z1, { c: col, mat: 3, side: { lay: L.APT, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
+        g.s.box(q.x0 - 0.2, h, q.z0 - 0.2, q.x1 + 0.2, h + 0.3, q.z1 + 0.2, { c: [0.7, 0.7, 0.68], mat: 3, top: { lay: L.ROOF, tw: 6 } });
+      });
+    }
+    this.stats.keCorners = resv.length;
   }
   // 住宅街：街区内に生活道路（幅4m）を2本通し、戸建て中心に配置
   genRes(B) {
@@ -944,8 +1014,9 @@ export class City {
   // 店舗の駐車車両が見えている時刻か（段階ごとに 21:00/21:40/22:20 に帰り、7:30/8:30/9:30 に来る）
   shopCarsOn(nb, hour) { return hour >= 7.5 + nb && hour < 21 + nb * 0.67; }
   bakeCar(gb, m, c, x, z, yaw, y = 0) {
-    const cls = plateClass(m), i = (Math.abs(x * 13.7 + z * 7.3) | 0) % (8 * (PLATES[cls] || 1));
-    gb.setXf(x, y, z, yaw); buildHull(m, gb, { paint: c.rgb, lod: 2, plateUV: plateUV(cls, i) }); gb.clearXf();
+    const cls = plateClass(m), i = (Math.abs(x * 13.7 + z * 7.3) | 0) % (8 * (PLATES[cls] || 1)), t0 = performance.now();
+    gb.setXf(x, y, z, yaw); bakeHull(m, gb, c.rgb, plateUV(cls, i)); gb.clearXf(); // stage-perf：車種ごとの LOD2 雛形を写す（buildHull 直接と同じ頂点配列）
+    const st = this.stats || (this.stats = {}); st.bakes = (st.bakes || 0) + 1; st.bakeMs = (st.bakeMs || 0) + performance.now() - t0; // 計測のみ（駐車車両の焼き込み回数と時間）
   }
 
   genApt(B) {
@@ -995,7 +1066,7 @@ export class City {
       u += w + 0.4;
     }
     // アーケード風の連続庇と柱
-    const rd = RS.ns[side === 'e' ? B.bx + 1 : B.bx];
+    const rd = B.rd || RS.ns[side === 'e' ? B.bx + 1 : B.bx];
     const a = f.W(0, -rd.sw + 0.2), b = f.W(f.F, 0);
     this.add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, g => {
       g.s.box(Math.min(a[0], b[0]), 3.3, Math.min(a[1], b[1]), Math.max(a[0], b[0]), 3.45, Math.max(a[1], b[1]), { c: [0.85, 0.85, 0.8] });
