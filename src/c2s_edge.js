@@ -2,13 +2,13 @@
 // 中心線データは c2s_center.js（gen_c2s_center.py 生成）。始端（edge s=0）は湾岸線（routes[11]）s=10637 の中心線上、
 // 終端は背骨 s=35744（大橋接触点）。両端とも他エッジに接続するので drawEdgeEnd は置かない。
 // 接続相手：大橋側＝背骨（nearRi 既定0）、大井側＝湾岸線（nearRi2=11）。
-import { Route } from './route.js?v=0.9.16';
-import { L } from './textures.js?v=0.9.16';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.16';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { WANGAN_OI_S } from './wangan_edge.js?v=0.9.16';
-import { C2S_X, C2S_Z, C2S_Y, C2S_STEP, C2S_N, C2S_CONN_S } from './c2s_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { L } from './textures.js?v=0.9.17';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { WANGAN_OI_S } from './wangan_edge.js?v=0.9.17';
+import { C2S_X, C2S_Z, C2S_Y, C2S_STEP, C2S_N, C2S_CONN_S } from './c2s_center.js?v=0.9.17';
 
 export { C2S_STEP, C2S_N, C2S_CONN_S };
 export const C2S_EDGE_ID = 'c2s', C2S_ROUTE_INDEX = 13;

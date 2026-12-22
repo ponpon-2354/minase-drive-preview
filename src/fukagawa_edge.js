@@ -1,11 +1,11 @@
 // N2-b: 9号深川線エッジ（routes[2]）の構築（データのみ。描画・LongDrive 対応は次セッション N2-c）。
 // 中心線データは fukagawa_center.js（gen_fukagawa_center.py が n2a_fukagawa_blended.npy から生成）。
 // 縦断は暫定で一定高さ（接続点 y=11.93）、地面も暫定の一定高さ（fukagawaGround）。
-import { Route } from './route.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.16';
-import { drawPlateauTatsumi } from './plateau_draw.js?v=0.9.16';
-import { FUKAGAWA_X, FUKAGAWA_Z, FUKAGAWA_STEP, FUKAGAWA_Y, FUKAGAWA_N } from './fukagawa_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
+import { drawPlateauTatsumi } from './plateau_draw.js?v=0.9.17';
+import { FUKAGAWA_X, FUKAGAWA_Z, FUKAGAWA_STEP, FUKAGAWA_Y, FUKAGAWA_N } from './fukagawa_center.js?v=0.9.17';
 
 export { FUKAGAWA_STEP, FUKAGAWA_N };
 export const FUKAGAWA_EDGE_ID = 'fukagawa', FUKAGAWA_ROUTE_INDEX = 2;

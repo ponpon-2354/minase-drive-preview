@@ -1,10 +1,10 @@
 // N10s-b: 大師JCTのループランプ2本（routes[36]=ランプC K6→K1、routes[37]=ランプD K1→K6）。
 // 中心線は daishi_ramp_center.js（実ランプ形状）。両端とも他エッジへ接続するため drawEdgeEnd・標識は付けない。
-import { Route } from './route.js?v=0.9.16';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.16';
-import { RAMPC_X, RAMPC_Z, RAMPC_STEP, RAMPC_N, RAMPC_Y0, RAMPC_Y1, RAMPD_X, RAMPD_Z, RAMPD_STEP, RAMPD_N, RAMPD_Y0, RAMPD_Y1 } from './daishi_ramp_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
+import { RAMPC_X, RAMPC_Z, RAMPC_STEP, RAMPC_N, RAMPC_Y0, RAMPC_Y1, RAMPD_X, RAMPD_Z, RAMPD_STEP, RAMPD_N, RAMPD_Y0, RAMPD_Y1 } from './daishi_ramp_center.js?v=0.9.17';
 
 export { RAMPC_STEP, RAMPC_N, RAMPD_STEP, RAMPD_N };
 export const RAMPC_ROUTE_INDEX = 36, RAMPD_ROUTE_INDEX = 37;
