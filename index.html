@@ -108,13 +108,16 @@ body.whl #bDR{left:calc(var(--sl) + 160px);bottom:calc(var(--sb) + 82px);width:5
 #bA .eco{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:11px;color:#bff5cf;pointer-events:none}
 #bA .eco2{position:absolute;bottom:38%;left:6px;right:6px;border-top:1px dashed rgba(255,255,255,.45);pointer-events:none}
 #bA.keep{border-color:#5fe08a;box-shadow:0 0 12px rgba(95,224,138,.8)}
-/* 修正100：速度キープまでの進み具合（上端のバーが1.0秒で満ちる）と作動時の点滅 */
+/* 修正100：速度キープまでの進み具合（上端のバーが0.5秒で満ちる。修正128で1.0→0.5秒）と作動時の点滅 */
 #bA .kpw{position:absolute;top:30px;left:8px;right:8px;height:7px;border-radius:4px;background:rgba(255,255,255,.18);opacity:0;transition:opacity .15s;pointer-events:none}
 #bA .kp{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:4px;background:#5fe08a}
 #bA .kpt{position:absolute;top:40px;left:0;right:0;text-align:center;font-size:10px;color:#cfe;opacity:0;pointer-events:none}
 #bA.arm .kpw,#bA.arm .kpt{opacity:1}#bA.accing .kpt{opacity:1;color:#ffd37a}#bA.accing .kp{width:0!important}
 #bA.keep .kpw{opacity:1}#bA.keep .kp{width:100%!important}
 #bA.flash{animation:kflash .7s ease-out}
+/* 修正128：速度キープ専用ボタン（アクセルの左隣・下端そろえ。トグル式、ON中は緑） */
+#bKeep{right:calc(var(--sr) + 94px);bottom:var(--sb);width:72px;height:72px;font-size:14px;text-align:center;line-height:1.15}
+#bKeep.on{background:rgba(80,200,90,.55);border-color:#5fe08a;box-shadow:0 0 12px rgba(95,224,138,.8)}
 @keyframes kflash{0%{background:rgba(95,224,138,.85)}100%{background:rgba(0,0,0,.35)}}
 /* 修正99-1：左右のウインカーは同じ高さ（左のブレーキ列とアクセルの高いほうの上） */
 #tWL,#tWR{width:52px;height:46px;font-size:20px;bottom:calc(var(--sb) + max(168px, min(42vh,200px) + 12px))}
@@ -195,7 +198,7 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
     <button id="mSettings">SETTINGS</button>
     <button id="mHow">HOW TO PLAY</button>
   </div>
-  <div class="note">開発版 v0.9.16（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋ミライース作り直し／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
+  <div class="note">開発版 v0.9.17（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋ミライース作り直し／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
 </div>
 
 <div id="select" class="scr">
@@ -249,7 +252,7 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
   <div class="panel howto">
     <h2>HOW TO PLAY</h2>
     <p><b>長距離ドライブ</b>：タイトルの「長距離ドライブ」で季節・人数・同乗者・座席を決めて出発。現実の45分がゲーム内の24時間、400kmを約5時間で走ります。連続運転が4時間に近づいたら、PA・SA・道の駅の減速車線から入口へ入ると45分の休憩（ムービーはスキップ可）。目的地に着くと到着ムービーとクリア画面。</p>
-    <p><b>スマホ</b>：左下 ◀ ▶ でハンドル、その上に <b>ブレーキ</b> と <b>D/R</b>（前進/後退、停止中に切替）。右下の <b>アクセル</b> は縦にスライド：下の緑の部分は<b>エコ運転</b>、上へずらすほど加速。指を1.0秒止めると<b>速度キープ</b>（ブレーキかスライドで解除）。ペダルを離すとクリープでゆっくり進み、ブレーキで止まり続けます。</p>
+    <p><b>スマホ</b>：左下 ◀ ▶ でハンドル、その上に <b>ブレーキ</b> と <b>D/R</b>（前進/後退、停止中に切替）。右下の <b>アクセル</b> は縦にスライド：下の緑の部分は<b>エコ運転</b>、上へずらすほど加速。指を0.5秒止めるか、アクセル左の <b>キープ</b> ボタンで<b>速度キープ</b>（ブレーキかスライドで解除、キープボタンをもう一度押しても解除）。ペダルを離すとクリープでゆっくり進み、ブレーキで止まり続けます。</p>
     <p>上のボタン：<b>視点</b>（後方→運転席→ボンネット）、<b>ライト</b>（自動/ON/OFF）、<b>ホーン</b>、<b>BGM</b>、<b>地図</b>、<b>II</b> メニュー。<b>◁ ▷</b> ウインカーは画面の左右の端。</p>
     <p><b>キーボード</b>：<kbd>↑</kbd><kbd>W</kbd> アクセル　<kbd>↓</kbd><kbd>S</kbd> ブレーキ　<kbd>←</kbd><kbd>→</kbd> ハンドル　<kbd>C</kbd> 視点　<kbd>L</kbd> ライト　<kbd>Q</kbd><kbd>E</kbd> ウインカー　<kbd>R</kbd> 前進/後退　<kbd>K</kbd> 速度キープ　<kbd>H</kbd> ホーン　<kbd>Esc</kbd> メニュー</p>
     <p>街は「水瀬市」（架空・約4km四方）。中心市街地（駅前ロータリー・商店街・オフィス街・本町通り）、東の国道ロードサイド（片側3車線）とバイパス高架、西の工業団地、郊外住宅地、南の水瀬川と田園地帯、北の山にはトンネルのある峠道（みなせ峠）、南東には学園地区とニュータウンがあります。駐車場には自由に入って停められます。メニューの「ワープ」で各地へ移動できます。</p>
@@ -306,10 +309,11 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
   <div class="tb" id="bL">◀</div><div class="tb" id="bR">▶</div>
   <div class="tb" id="bB">ブレーキ</div><div class="tb" id="bDR">D</div>
   <div class="tb" id="bA"><i class="lv" id="bAlv"></i><span>アクセル</span><i class="kpw"><i class="kp" id="bAkp"></i></i><span class="kpt">指を止めるとキープ</span><i class="eco2"></i><span class="eco">ECO</span></div>
+  <div class="tb" id="bKeep">キープ</div>
   <div class="tb" id="wheel"><svg id="wheelImg" viewBox="-50 -50 100 100" width="100%" height="100%"><circle r="44" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="9"/><circle r="44" fill="none" stroke="rgba(0,0,0,.35)" stroke-width="2"/><path d="M-40,6 L-12,12 L-8,30 L8,30 L12,12 L40,6" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="8" stroke-linejoin="round"/><circle r="11" fill="rgba(255,255,255,.75)"/><rect x="-4" y="-50" width="8" height="12" rx="2" fill="#ffb63a"/></svg></div><div class="tb" id="tWL">◁</div><div class="tb" id="tWR">▷</div>
   <div class="tops"><div class="tb" id="tCam">視点</div><div class="tb" id="tLight">ライト</div><div class="tb" id="tAcc">ACC</div><div class="tb" id="tHorn">ホーン</div><div class="tb" id="tBgm">BGM</div><div class="tb" id="tMap">地図</div><div class="tb" id="tMenu">II</div></div>
 </div>
 
-<script type="module" src="src/main.js?v=0.9.16"></script>
+<script type="module" src="src/main.js?v=0.9.17"></script>
 </body>
 </html>
