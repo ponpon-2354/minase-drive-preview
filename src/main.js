@@ -1,30 +1,31 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.16';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.16';
-import { GB } from './geo.js?v=0.9.16';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.16';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.16';
-import { Player, SmartAssist } from './player.js?v=0.9.16';
-import { Traffic } from './traffic.js?v=0.9.16';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.16';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.16';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.16';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.16';
-import { districtCoverage } from './districts.js?v=0.9.16';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.16';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.16';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.16';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.16';
-import { Cutscene } from './cutscene.js?v=0.9.16';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.16';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.16';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.16';
-import { LDMusic } from './ld_music.js?v=0.9.16';
-import { ambienceSeason } from './ld_world.js?v=0.9.16';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.16';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.16';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.16';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.16';
+import { Renderer } from './renderer.js?v=0.9.17';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.17';
+import { GB } from './geo.js?v=0.9.17';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.17';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.17';
+import { Player, SmartAssist } from './player.js?v=0.9.17';
+import { Traffic } from './traffic.js?v=0.9.17';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.17';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.17';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.17';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.17';
+import { districtCoverage } from './districts.js?v=0.9.17';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.17';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.17';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.17';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.17';
+import { Cutscene } from './cutscene.js?v=0.9.17';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.17';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.17';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.17';
+import { LDMusic } from './ld_music.js?v=0.9.17';
+import { ambienceSeason } from './ld_world.js?v=0.9.17';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.17';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.17';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.17';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.17';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.17';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -100,7 +101,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.16', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.17', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -192,7 +193,7 @@ async function boot() {
     { let nx = null; try { nx = JSON.parse(sessionStorage.getItem('ldNext') || 'null'); sessionStorage.removeItem('ldNext'); } catch (e) { /* none */ } // クリア画面の「同じ季節でもう一度」「別の季節で」
       if (nx && nx.cfg) { if (nx.same) startLD(nx.cfg, null); else openLDSet({ ...nx.cfg, otherSeason: true }); } }
     console.log('city stats', city.stats, 'lotsAI', city.stats.lotsAI, 'aabbs', city.aabbs.length, 'variations', VARIATIONS);
-    if (DEV) window.G = { M4, meshes, auditGround: (st = 5) => auditGround(city, st), auditLaneBlock: (st = 2) => auditLaneBlock(city, st), perf: (p, r) => { perfK = p; resK = r; S.auto = false; }, perfV: () => [perfK, resK], trains: t => trains(t ?? T), T: () => T, peds: () => peds, car, odo, hist: () => loop.hist, prof: () => streamChunks.prof, models: MODELS, get player() { return player; }, get traffic() { return traffic; }, get city() { return city; }, get LD() { return LD; }, get ldMusic() { return ldMusic; }, get sa() { return sa; }, get kJudge() { return KY ? KY.judge : null; }, get kUI() { return KY ? KY.ui : null; }, get snd() { return snd; }, get S() { return S; }, get wink() { return wink; }, get saTargets() { return sa.targets; }, setWink, warpTo: (x, z, yaw) => { if (LD) return; player.reset(x, z, yaw); clearAround(x, z); lastPos = null; }, LDP, get cut() { return cut; }, startLD: (cfg, sv) => startLD(cfg, sv), cutTest: (kind, season, n, type = 'SA') => { const ps = [{ ch: driverChar(driver, season), role: 'driver', name: 'あなた' }, { ch: { sex: 1, age: '30', outfit: 'casual', seed: 21 }, role: 'p1', name: '30代女性' }, { ch: { sex: 0, age: n === 3 ? 'child' : '60', outfit: n === 3 ? 'kids' : 'coat', seed: 28 }, role: 'p2', name: n === 3 ? '男の子' : '60代男性' }].slice(0, n);
+    if (DEV) window.G = { M4, meshes, auditGround: (st = 5) => auditGround(city, st), auditLaneBlock: (st = 2) => auditLaneBlock(city, st), perf: (p, r) => { perfK = p; resK = r; S.auto = false; }, perfV: () => [perfK, resK], trains: t => trains(t ?? T), fumikiri: t => fumikiriState(t ?? T), T: () => T, peds: () => peds, car, odo, hist: () => loop.hist, prof: () => streamChunks.prof, models: MODELS, get player() { return player; }, get traffic() { return traffic; }, get city() { return city; }, get LD() { return LD; }, get ldMusic() { return ldMusic; }, get sa() { return sa; }, get kJudge() { return KY ? KY.judge : null; }, get kUI() { return KY ? KY.ui : null; }, get snd() { return snd; }, get S() { return S; }, get wink() { return wink; }, get saTargets() { return sa.targets; }, setWink, warpTo: (x, z, yaw) => { if (LD) return; player.reset(x, z, yaw); clearAround(x, z); lastPos = null; }, LDP, get cut() { return cut; }, startLD: (cfg, sv) => startLD(cfg, sv), cutTest: (kind, season, n, type = 'SA') => { const ps = [{ ch: driverChar(driver, season), role: 'driver', name: 'あなた' }, { ch: { sex: 1, age: '30', outfit: 'casual', seed: 21 }, role: 'p1', name: '30代女性' }, { ch: { sex: 0, age: n === 3 ? 'child' : '60', outfit: n === 3 ? 'kids' : 'coat', seed: 28 }, role: 'p2', name: n === 3 ? '男の子' : '60代男性' }].slice(0, n);
       startMovie(kind, { season, party: ps, fac: { id: 'x', type, name: { SA: 'テストSA', PA: 'テストPA', MICHI: '道の駅 テスト' }[type] }, from: 600, to: 645 }, () => { state = 'title'; show('title'); }); }, ldTo: (s, u = 6.1) => { const q = LD.poseAtS(s, u); if (LD.world.lazyReg) LD.world.regEnsure(q.x, q.z); player.reset(q.x, q.z, q.yaw, q.y + 1); lastPos = null; cam.mode = -1; LD.lastPos = null; }, ldset: p => openLDSet(p), setMin: m => { gameMin = m; }, S, R, setCam: m => { camMode = m; markToggles(); }, setTime: h => { gameMin = h * 60; }, setWeather: w => { S.weather = w; weather = w; }, tp: (x, z, yaw) => player.reset(x, z, yaw, 1000), warp: i => LD ? null : doWarp(i), nav: () => nav, gSpd: () => gSpd, state: () => state, bootT: () => bootT, lazy: () => ({ left: npcLazy.q.filter(k => !(k[1] ? npcLod : npcMesh)[k[0]]).length, busy: npcLazy.busy, worker: !!npcLazy.worker, dead: npcLazy.dead, err: npcLazy.err, bg: npcLazy.bg, bgMs: Math.round(npcLazy.bgMs), main: npcLazy.main, sync: npcLazy.sync, syncMs: Math.round(npcLazy.syncMs), doneAt: npcLazy.tDone ? Math.round(npcLazy.tDone - npcLazy.t0) : null }), npcGeo, sel: () => openSelect('title'), stats: () => ({ fps: tick.fps, ms: loop.ms, draws: R.stats.draws, tris: R.stats.tris, npc: traffic.cars.length, target: traffic.target, parked: traffic.stats.parkedNow, chunks: city.chunks.filter(c => c.m).length, npcNear300: npcDraw.near300, npcDrawn300: npcDraw.drawn300 }), cityStats: () => ({ ...city.stats, dockSlots: city.lots.filter(l => l.truck).reduce((t, l) => t + l.slots.length, 0), dockFree: city.lots.filter(l => l.truck).reduce((t, l) => t + l.slots.filter(q => q.occ !== 'static').length, 0), dockLotsOnRoad: city.lots.filter(l => l.truck && l.edge).length }), coverage: () => districtCoverage(city) };
     requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('err').textContent = 'エラー: ' + e.message + '（再読み込みしてください）'; }
@@ -313,22 +314,23 @@ function initUI() {
   //  ・作動までの進み具合はアクセルの上端のバーで表示。作動時はボタンが点滅し、HUDに「キープ中 ◯◯km/h」
   // 修正120：加速の意思がある間は作動しない（指を上へ動かしている間・上がり続けている間は保持カウントを進めず、止まってから数え始める）。
   //  キープ中にスライダーをさらに押し上げると、キープを解いてスライダーの開度で加速（上書き）。指が止まって速度が落ち着けば、その速度で保持し直す
-  { const el = $('bA'), lv = $('bAlv'), kp = $('bAkp'), kpt = el.querySelector('.kpt'); let pid = null, y0 = 0, tStill = 0, yLast = 0, upT = -1e9;
-    const setY = e => { const r = el.getBoundingClientRect(), f = clamp(1 - (e.clientY - r.top) / r.height, 0, 1); touch.thrV = f < 0.38 ? 0.2 + f / 0.38 * 0.15 : 0.35 + (f - 0.38) / 0.62 * 0.65; lv.style.height = (f * 100).toFixed(0) + '%'; return f; };
+  { const el = $('bA'), lv = $('bAlv'), kp = $('bAkp'), kpt = el.querySelector('.kpt'); let pid = null, y0 = 0, tStill = 0, yLast = 0, upT = -1e9, thrT = 0; // 修正128：thrRaw＝指位置の目標開度、thrV＝平滑化後の実効開度（accelHold が毎フレーム更新）
+    const setY = e => { const r = el.getBoundingClientRect(), f = clamp(1 - (e.clientY - r.top) / r.height, 0, 1); touch.thrRaw = f < 0.38 ? 0.2 + f / 0.38 * 0.15 : 0.35 + (f - 0.38) / 0.62 * 0.65; lv.style.height = (f * 100).toFixed(0) + '%'; return f; };
     const tol = () => Math.max(14, el.getBoundingClientRect().height * 0.08);
-    el.addEventListener('pointerdown', e => { e.preventDefault(); snd.init(); pid = e.pointerId; try { el.setPointerCapture(pid); } catch (_) { } touch.thr = true; el.classList.add('on'); if (player.cruiseV != null) { player.cruiseV = null; toast('速度キープを解除', 900); } y0 = yLast = e.clientY; tStill = performance.now(); setY(e); });
+    el.addEventListener('pointerdown', e => { e.preventDefault(); snd.init(); pid = e.pointerId; try { el.setPointerCapture(pid); } catch (_) { } touch.thr = true; el.classList.add('on'); if (player.cruiseV != null) { player.cruiseV = null; toast('速度キープを解除', 900); } y0 = yLast = e.clientY; tStill = performance.now(); setY(e); touch.thrV = touch.thrRaw; thrT = tStill; });
     el.addEventListener('pointermove', e => { if (e.pointerId !== pid) return; const now = performance.now();
       if (e.clientY < yLast - 1) { upT = now; tStill = now; if (player.cruiseV != null && e.clientY < y0 - 6) { player.cruiseV = null; toast('加速（速度キープを上書き）', 900); y0 = e.clientY; } } // 上へ動かしている＝加速の意思
       yLast = e.clientY;
       if (Math.abs(e.clientY - y0) > tol()) { y0 = e.clientY; tStill = now; if (player.cruiseV != null) { player.cruiseV = null; toast('速度キープを解除', 900); } } setY(e); });
-    const off = e => { if (e.pointerId !== pid) return; pid = null; touch.thr = false; touch.thrV = 0; el.classList.remove('on'); lv.style.height = '0'; kp.style.width = '0'; el.classList.remove('arm'); };
+    const off = e => { if (e.pointerId !== pid) return; pid = null; touch.thr = false; touch.thrRaw = 0; touch.thrV = 0; el.classList.remove('on'); lv.style.height = '0'; kp.style.width = '0'; el.classList.remove('arm'); };
     el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
     accelHold = () => {
       const now = performance.now(), ok = keepCond();
+      if (pid != null) { const dt = clamp((now - thrT) / 1000, 0, 0.1), diff = (touch.thrRaw || 0) - (touch.thrV || 0); if (Math.abs(diff) > 0.02) touch.thrV = (touch.thrV || 0) + diff * (1 - Math.exp(-(5 + 30 * Math.min(1, Math.abs(diff) / 0.5)) * dt)); } thrT = now; // 修正128：デッドバンド±0.02＋差分に応じた指数追従（小さいずれはゆっくり、大きい操作はほぼ即応）
       if (pid == null || player.cruiseV != null) { kp.style.width = '0'; el.classList.remove('arm'); el.classList.remove('accing'); return; }
       const accing = now - upT < 250 || keepCond.why === 'acc'; el.classList.toggle('accing', accing); if (kpt) kpt.textContent = accing ? '加速中はキープしません' : '指を止めるとキープ';
       if (!ok || now - upT < 250) tStill = now; // 加速中（指を上げている・速度が変化中）・ブレーキ中は待ち時間を数え直す（バーは進まない）
-      const prog = clamp((now - tStill) / 1000, 0, 1);
+      const prog = clamp((now - tStill) / 500, 0, 1); // 修正128：1.0→0.5秒
       kp.style.width = (prog * 100).toFixed(0) + '%'; el.classList.toggle('arm', prog > 0.05);
       if (prog >= 1) engageKeep(); }; }
   // 修正119：ハンドル操作。ハンドルをドラッグで回した角度（±WMAX）→ 入力 steer（±1）。前輪の切れ角は player の車速感応（修正89）で決まる。
@@ -341,10 +343,11 @@ function initUI() {
     wh.addEventListener('pointerup', off); wh.addEventListener('pointercancel', off); wh.addEventListener('lostpointercapture', off);
     wheel.update = dt => { if (wid == null && wheel.ang) { const k = 3 + Math.abs(player.kmh) / 15; wheel.ang *= Math.exp(-k * dt); if (Math.abs(wheel.ang) < 0.005) wheel.ang = 0; } touch.wheel = -wheel.ang / WMAX; img.style.transform = `rotate(${wheel.ang.toFixed(3)}rad)`; };
     wheel.held = () => wid != null; }
-  // キーボードのKキーも同じ条件（速度が安定してから入る）。押した時点で条件を満たしていれば1.0秒後に作動
-  keyHold = () => { if (!keyKeepT) return; const now = performance.now(); if (player.cruiseV != null || player.gear !== 'D') { keyKeepT = 0; return; } if (!keepCond()) { keyKeepT = now; return; } if (now - keyKeepT >= 1000) { keyKeepT = 0; engageKeep(); } else if (now - keyKeepT > 8000) keyKeepT = 0; };
+  // キーボードのKキーも同じ条件（速度が安定してから入る）。押した時点で条件を満たしていれば0.5秒後に作動（修正128：タッチと揃えて1.0→0.5秒）
+  keyHold = () => { if (!keyKeepT) return; const now = performance.now(); if (player.cruiseV != null || player.gear !== 'D') { keyKeepT = 0; return; } if (!keepCond()) { keyKeepT = now; return; } if (now - keyKeepT >= 500) { keyKeepT = 0; engageKeep(); } else if (now - keyKeepT > 8000) keyKeepT = 0; };
   const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); snd.init(); f(); });
-  tap('tBgm', cycleBgm); tap('ldNextB', ldNext); tap('ldBgmB', cycleBgm); $('ldSong').addEventListener('pointerdown', e => { e.preventDefault(); snd.init(); ldNext(); }); tap('tCam', cycleCam); tap('tLight', cycleLight); tap('tAcc', toggleACC); tap('tWL', () => setWink(-1)); tap('tWR', () => setWink(1)); tap('bDR', toggleRev); tap('tMenu', pause); tap('tMap', openMap);
+  tap('tBgm', cycleBgm); tap('ldNextB', ldNext); tap('ldBgmB', cycleBgm); $('ldSong').addEventListener('pointerdown', e => { e.preventDefault(); snd.init(); ldNext(); }); tap('tCam', cycleCam); tap('tLight', cycleLight); tap('tAcc', toggleACC); tap('bKeep', () => { if (state !== 'drive') return; if (player.cruiseV != null) { player.cruiseV = null; toast('速度キープを解除', 900); return; } if (keepCond()) { engageKeep(); return; } toast(player.gear !== 'D' ? 'Dレンジで使えます' : player.kmh <= 5 ? '5km/h以上でキープできます' : player.input.brk >= 0.05 ? 'ブレーキ中はキープできません' : '速度が安定したらキープできます', 1400); }); // 修正128：速度キープ専用ボタン（トグル）
+  tap('tWL', () => setWink(-1)); tap('tWR', () => setWink(1)); tap('bDR', toggleRev); tap('tMenu', pause); tap('tMap', openMap);
   $('mm').style.pointerEvents = 'auto'; $('mm').addEventListener('pointerdown', e => { e.preventDefault(); mmZoom = (mmZoom + 1) % 3; toast('ミニマップ：' + ['標準', '広域', '詳細'][mmZoom], 900); });
   $('mapClose').onclick = closeMap; $('mapClear').onclick = () => { nav.clear(); toast('目的地を消しました'); };
   addEventListener('keydown', e => {
@@ -904,6 +907,15 @@ function trains(T) {
   }
   return out;
 }
+function drawFumikiri(r, T) {
+  const f = city.fumikiri, st = fumikiriState(T);
+  if (Math.hypot(player.x - FK.X, player.z - FK.ZC) > 450) return;
+  for (const g of f.gates) r.draw(meshes.fkArm, M4.trs(g.x, 0.9, g.z, g.sz < 0 ? -Math.PI / 2 : Math.PI / 2, 0, (1 - st.arm) * 1.45)); // 北側の桿は +z 向き、南側は −z 向き。roll で立てる
+  const sig = [st.lampA ? 1 : 0, st.lampB ? 1 : 0, 0];
+  for (const h of f.heads) r.draw(meshes.fkHead, M4.trs(h.x + h.face * 0.09, 2.9, h.z, h.face < 0 ? 0 : Math.PI), null, null, sig);
+  r.gl.uniform3fv(r.u.uSig, [0, 0, 0]);
+  for (let k = 0; k < FK.CARS; k++) { const c = carCenterZ(st, k); if (carVisible(c)) r.draw(meshes.fkCar, M4.trs(FK.X, 0, c, Math.PI / 2)); }
+}
 function trainInfo(T) { // デバッグ表示用：上下線それぞれ次の到着までの秒数
   const tr = trains(T), f = d => { const a = tr.filter(t => t.dir === d); return a.some(t => t.stopped) ? '停車中' : `あと${Math.min(...a.map(t => t.next)).toFixed(0)}秒`; };
   return `列車 東行き ${f(1)}／西行き ${f(-1)}`;
@@ -971,6 +983,8 @@ function drawWorld(env, planes, pM, lightsOn) {
   // 修正95：駅の近く（駅から600m以内）では描画距離に関係なく上下線とも描く
   const nearSta = Math.hypot(cam.p[0] - 100, cam.p[2] + 445) < 600;
   if (!LD) for (const t of trains(T)) if (nearSta || Math.abs(t.x - cam.p[0]) < S.draw + 200) r.draw(meshes.train, M4.trs(t.x, 0, t.z, t.yaw, 0, 0));
+  // 踏切（K-k）：桿の回転・赤色灯の交互点滅・列車。時刻 T の純関数（fumikiriState）
+  if (KY && !KY.ld && city.fumikiri && meshes.fkArm) drawFumikiri(r, T);
   // NPC車両
   const lightsNpc = env.night > 0.35 || rainK > 0.5 ? 1 : 0;
   const mtx = new Float32Array(16);
@@ -1052,6 +1066,7 @@ function hud(env, lightsOn, blink) {
   $('spd').classList.toggle('eco', !!player.ecoNow && player.gear === 'D'); $('spd').classList.toggle('rev', player.gear === 'R');
   $('iEco').classList.toggle('on', !!player.ecoNow && player.gear === 'D'); $('iIS').classList.toggle('on', !player.engineOn);
   $('iKeep').classList.toggle('on', player.cruiseV != null); if (player.cruiseV != null) $('iKeep').textContent = player.accOn && Number.isFinite(player.accV) && player.accV < player.cruiseV - 0.3 ? '追従中' : `キープ中 ${Math.round(player.cruiseV * 3.6)}km/h`;
+  { const kb = $('bKeep'), on = player.cruiseV != null, tx = on ? (player.accOn && Number.isFinite(player.accV) && player.accV < player.cruiseV - 0.3 ? '追従中' : `キープ中 ${Math.round(player.cruiseV * 3.6)}`) : 'キープ'; kb.classList.toggle('on', on); if (kb.textContent !== tx) kb.textContent = tx; } // 修正128
   $('iLim').classList.toggle('on', !!S.lim); $('iLim').textContent = S.lim ? (player.limitV ? `LIM ${Math.round(player.limitV * 3.6)}` : 'LIM ―') : 'LIM';
   $('iAc').classList.toggle('on', !!S.ac); $('bA').classList.toggle('keep', player.cruiseV != null);
   $('iWL').classList.toggle('on', wink < 0 && blink); $('iWR').classList.toggle('on', wink > 0 && blink);
@@ -1123,11 +1138,12 @@ async function startKyoshu2() {
 function startKyoshu() {
   if (cut) { cut.finish(); cut = null; }
   for (const c of city.chunks) { if (c.m) city.freeChunk(c, R); c.pend = null; if (c.far) { R.free(c.far); c.far = null; } if (c.farT) { R.free(c.farT); c.farT = null; } }
-  for (const k of ['global', 'gdecal', 'mtn']) if (meshes[k]) R.free(meshes[k]);
+  for (const k of ['global', 'gdecal', 'mtn', 'fkArm', 'fkHead', 'fkCar']) if (meshes[k]) { R.free(meshes[k]); meshes[k] = null; }
   city = new City({ layout: KYOSHU_LAYOUT });
   traffic = new Traffic(city, rng(Date.now() & 0xffff)); peds = new Peds(city, rng(77)); traffic.peds = peds;
   nav = installNav(city, { $, toast, get player() { return player; } });
   meshes.global = R.mesh(city.global.build()); meshes.gdecal = R.mesh(city.globalDecal.build()); meshes.mtn = R.mesh(city.mountains.build());
+  { const fg = buildFumikiriGeo(); meshes.fkArm = R.mesh(fg.arm.build()); meshes.fkHead = R.mesh(fg.head.build()); meshes.fkCar = R.mesh(fg.car.build()); } // 踏切の動的部品（K-k）：桿・警報灯・車両
   const start = KYOSHU_LAYOUT.start; KY = { city, start, judge: new KyoshuJudge(city, KYOSHU_LAYOUT) };
   if (kyThrough) KY.through = true;
   player.city = city; player.reset(start.x, start.z, start.yaw, 1); player.cruiseV = null; lastPos = null; gSpd = 0; cam.mode = -1;
@@ -1136,7 +1152,7 @@ function startKyoshu() {
   KY.ui = new KyoshuUI({ $, snd, player: () => player, onFinish: () => finishKyoshu() }); KY.ui.bind(KY.judge, KYOSHU_LAYOUT); KY.ui.renderIntro(); document.body.classList.add('ky');
   state = 'kstart'; show('kstart'); setHud(false);
 }
-function beginKyoshu() { state = 'drive'; show(null); setHud(true); markToggles(); toast(KY && KY.ld ? '自動車教習　第2部（首都高）　課題は4件・70点以上で合格です' : '自動車教習　第1部（教習街）　課題は12件・70点以上で合格です', 2600); }
+function beginKyoshu() { state = 'drive'; show(null); setHud(true); markToggles(); toast(KY && KY.ld ? '自動車教習　第2部（首都高）　課題は4件・70点以上で合格です' : '自動車教習　第1部（教習街）　課題は13件・70点以上で合格です', 2600); }
 function finishKyoshu() {
   if (!KY || !KY.ui) return;
   const sc = KY.judge.score();

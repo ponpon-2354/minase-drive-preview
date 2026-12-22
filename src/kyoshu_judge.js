@@ -1,6 +1,7 @@
 // 自動車教習モードの判定器の土台（K-f）。
 // 新しい kind の判定は K-g 以降で cp.kind ごとに足す。土台は通過イベントと loc / 停止 / 合図ログだけを提供する。
 // 未知の kind（将来の railway など）は node 型として扱い、通過イベントだけ出す。
+import { fumikiriState, FK } from './fumikiri.js?v=0.9.17';
 const STOP_V = 0.3, STOP_HOLD = 0.5, FRONT = 1.7;
 const EV_MAX = 2000, WINK_MAX = 500;
 const NODE_REACH = 25;
@@ -59,6 +60,16 @@ export class KyoshuJudge {
             if (Math.abs(along - def.at) < 1e-6) zones.push({ e: cw.e, s: cw.s });
           }
           cp.zones = zones; if (!zones.length) cp.broken = true;
+        } else if (def.kind === 'fumikiri') { // 踏切（K-k）：道路 axis/c 上の両方向 edge から、線路帯（x=at±半幅）の入口・出口・停止線を edge ローカル s で解決
+          const zones = [], at = def.at, H = FK.HALF;
+          for (const e of city.edges) {
+            const r = e.seg && e.seg.road; if (!r || r.axis !== def.axis || r.c !== def.c) continue;
+            const A = city.nodes[e.from], B = city.nodes[e.to];
+            if (!(at >= Math.min(A.x, B.x) && at <= Math.max(A.x, B.x))) continue;
+            const sg = e.d[0] >= 0 ? 1 : -1, sOf = x => (x - e.x0) * sg, s0 = sg > 0 ? sOf(at - H) : sOf(at + H), s1 = sg > 0 ? sOf(at + H) : sOf(at - H);
+            zones.push({ e: e.id, s0, s1, sc: sOf(at), sL: s0 - FK.STOP_GAP });
+          }
+          cp.zones = zones; if (zones.length < 2) cp.broken = true;
         } else if (def.kind === 'speed') {
           const zones = [];
           for (const e of city.edges) {
@@ -177,6 +188,11 @@ export class KyoshuJudge {
           if (cp.state === 'pending' && loc && loc.e === z.e && Math.abs(loc.s - z.s) < 20) { cp.state = 'reached'; this._ev({ type: 'cp', cp: cp.id, phase: 'reach' }); }
           if (cp.state === 'reached' && ((loc && loc.e === z.e && loc.s > z.s + 3) || (trans && prevLoc && prevLoc.e === z.e))) { cp.state = 'passed'; this._ev({ type: 'cp', cp: cp.id, phase: 'pass' }); break; }
         }
+      } else if (kind === 'fumikiri') {
+        for (const z of cp.zones) {
+          if (cp.state === 'pending' && loc && loc.e === z.e && z.s0 - loc.s > 0 && z.s0 - loc.s < 25) { cp.state = 'reached'; cp.zone = z.e; this._ev({ type: 'cp', cp: cp.id, phase: 'reach' }); }
+          if (cp.state === 'reached' && cp.zone === z.e && loc && loc.e === z.e && loc.s - FRONT > z.s1) { cp.state = 'passed'; this._ev({ type: 'cp', cp: cp.id, phase: 'pass' }); break; }
+        }
       } else if (kind === 'speed') {
         for (const z of cp.zones) {
           const inZ = loc && loc.e === z.e && loc.s >= z.s0 && loc.s <= z.s1;
@@ -218,6 +234,7 @@ export class KyoshuJudge {
       this._kgApproach(loc, e);
       this._kgOneway(dt, loc, vx);
       this._kgReverse(dt, loc, vx);
+      this._kgFumikiri(dt, loc, vx);
     }
     this._kgStart(w, vx);
     this._kgParked(w, cars, kmh);
@@ -232,6 +249,37 @@ export class KyoshuJudge {
     if (ev.result === 'stopped' && ev.dStop >= -0.3) return;
     if (ev.result === 'stopped' && ev.dStop >= -4.0) this.addRecord('一時不停止', 10, '停止線を越えて停止（小）', cp.id);
     else this.addRecord('一時不停止', 20, ev.result === 'rolled' ? '停止せずに通過（大）' : '停止線を大きく越えて停止（大）', cp.id);
+  }
+
+  // 4.14 踏切（K-k）。入口＝自車前端が線路帯に入る瞬間。警報中なら −40（不停止は二重に付けない）。警報なしなら停止線での一時停止を判定（一時不停止と同区分）。
+  // 停止検出は stopTrk と同じ定数（STOP_V / STOP_HOLD / FRONT）と dStop の定義（停止線までの距離・前端基準）を使う専用トラッカー。
+  // 既存 stopTrk は edge 終端の停止線（stop/signal 制御）専用で、edge 途中に停止線がある踏切は別トラッカーにして既存の挙動を一切変えない。
+  _kgFumikiri(dt, loc, vx) {
+    const K = this._kg; if (!K.fk) K.fk = new Map();
+    for (const cp of this.cps) {
+      if (cp.broken || cp.kind !== 'fumikiri') continue;
+      for (const z of cp.zones) {
+        const key = cp.id + ':' + z.e;
+        if (z.e !== loc.e) { K.fk.delete(key); continue; }
+        let k = K.fk.get(key); if (!k) K.fk.set(key, k = { still: 0, stopped: false, dStop: null, entered: false });
+        const front = loc.s + FRONT, dStop = z.sL - front;
+        if (!k.entered) {
+          if (front < z.s0) {
+            if (dStop < 15) { // 停止線の手前15mから停止を監視（stopTrk と同じ形）
+              if (vx < STOP_V) { k.still += dt; if (k.still >= STOP_HOLD && !k.stopped) { k.stopped = true; k.dStop = dStop; } } else k.still = 0;
+            }
+          } else {
+            k.entered = true;
+            const fk = this.city.fumikiri, st = (fk && fk.state ? fk.state : fumikiriState)(this.t);
+            if (st.alarm) this.addRecord('警報中の踏切進入', 40, '警報中に踏切へ進入', cp.id);
+            else if (k.stopped && k.dStop >= -0.3) { /* 停止線の手前で一時停止＝正常 */ }
+            else if (k.stopped && k.dStop >= -4.0) this.addRecord('踏切不停止', 10, '停止線を越えて停止（小）', cp.id);
+            else this.addRecord('踏切不停止', 20, k.stopped ? '停止線を大きく越えて停止（大）' : '停止せずに通過（大）', cp.id);
+            this._ev({ type: 'fumikiri', e: z.e, alarm: st.alarm, result: k.stopped ? 'stopped' : 'rolled', dStop: k.dStop });
+          }
+        } else if (front < z.sL - 1) { K.fk.delete(key); } // 下がって出直した：再判定
+      }
+    }
   }
 
   // 4.2 信号：接近状態の維持

@@ -76,6 +76,9 @@ export const KYOSHU_LAYOUT = {
     // 飛び出し注意（スクールゾーン内）
     { type: 'tobidashi', axis: 'ew', c: 120, at: 34, dir: 1 },
     { type: 'tobidashi', axis: 'ew', c: 120, at: 86, dir: -1 },
+    // 踏切あり警戒（K-k、踏切の約40m手前に両方向）
+    { axis: 'ew', c: 240, at: 138, dir: 1, sign: 'FUMIKIRIWARN', w: 0.7, h: 0.7, y: 2.2 },
+    { axis: 'ew', c: 240, at: 222, dir: -1, sign: 'FUMIKIRIWARN', w: 0.7, h: 0.7, y: 2.2 },
   ],
   // 路面文字の宣言配置（K-d）。at は文字の奥端（進行方向側の端）。
   roadPaint: [
@@ -91,6 +94,9 @@ export const KYOSHU_LAYOUT = {
     // スクールゾーン（EW z=120 区間内両方向）
     { axis: 'ew', c: 120, at: 26, dir: 1, lay: 'SCHOOLZ' },
     { axis: 'ew', c: 120, at: 94, dir: -1, lay: 'SCHOOLZ' },
+    // 踏切の「止まれ」（停止線の手前、K-k）。停止線は線路帯の手前3m（x=173.5 / 186.5）
+    { axis: 'ew', c: 240, at: 170, dir: 1, lay: 'TOMARE' },
+    { axis: 'ew', c: 240, at: 190, dir: -1, lay: 'TOMARE' },
   ],
   blocks: {   // キーは "i,j"（i=x方向の区間番号 0..3 西→東、j=z方向 0..3 南→北）
     '0,0': 'res',    '1,0': 'res', '2,0': 'res',    '3,0': 'res',
@@ -100,9 +106,11 @@ export const KYOSHU_LAYOUT = {
   },
   parkBlocks: ['2,0'],   // 内側に児童遊園を置く住宅街区
   blindCorners: [{ x: 120, z: 120, size: 18, inset: 0.5, h: 8.4 }],  // 見通しの悪い交差点の角建物
+  // 踏切（K-k）：EW z=240 の x=180 に NS 方向の支線を敷く（南 z≈430〜北 z≈124 の車止め）。周期・描画は src/fumikiri.js。
+  fumikiri: { x: 180, z: 240, halfWidth: 3.5, zSouth: 430, zNorth: 124 },
   // 課題チェックポイント（K-f）。kind: stop=一時停止 / signal=信号 / slow=徐行 / crosswalk=横断歩道 /
   // priority=優先関係 / speed=区間速度。node は交差点座標 'x,z'、crosswalk は横断歩道の宣言座標、
-  // speed は制限区間。判定器（kyoshu_judge.js）が解決して通過イベントを出す。将来の踏切は kind:'railway' を足す。
+  // speed は制限区間。判定器（kyoshu_judge.js）が解決して通過イベントを出す。踏切は kind:'fumikiri'（K-k）。
   checkpoints: [
     { id: 'stop-blind', kind: 'stop', node: '120,120', note: '一時停止（見通しの悪い交差点）' },
     { id: 'slow-blind', kind: 'slow', node: '120,120', note: '徐行（見通しの悪い交差点）' },
@@ -116,5 +124,6 @@ export const KYOSHU_LAYOUT = {
     { id: 'prio-w', kind: 'priority', node: '-240,0', note: '優先交差点（西）' },
     { id: 'prio-e', kind: 'priority', node: '240,0', note: '優先交差点（東）' },
     { id: 'speed-school', kind: 'speed', axis: 'ew', c: 120, a: 0, b: 120, note: 'スクールゾーン制限30区間' },
+    { id: 'fumikiri-s', kind: 'fumikiri', axis: 'ew', c: 240, at: 180, note: '踏切（一時停止）' }, // K-k
   ],
 };
