@@ -1,10 +1,10 @@
 // N10w-b: 金港JCT K2ランプ3本（routes[55]=P K1上り→K2、[56]=Q K2→K1上り、[57]=R K2→K1下り）。
 // 中心線は k2_ramp_center.js（Y 配列込み）。両端とも他エッジへ接続するため drawEdgeEnd・標識は付けない。
-import { Route } from './route.js?v=0.9.16';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.16';
-import { K2RP_X, K2RP_Z, K2RP_Y, K2RP_STEP, K2RP_N, K2RQ_X, K2RQ_Z, K2RQ_Y, K2RQ_STEP, K2RQ_N, K2RR_X, K2RR_Z, K2RR_Y, K2RR_STEP, K2RR_N } from './k2_ramp_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
+import { K2RP_X, K2RP_Z, K2RP_Y, K2RP_STEP, K2RP_N, K2RQ_X, K2RQ_Z, K2RQ_Y, K2RQ_STEP, K2RQ_N, K2RR_X, K2RR_Z, K2RR_Y, K2RR_STEP, K2RR_N } from './k2_ramp_center.js?v=0.9.17';
 
 export { K2RP_STEP, K2RP_N, K2RQ_STEP, K2RQ_N, K2RR_STEP, K2RR_N };
 export const K2RP_ROUTE_INDEX = 55, K2RQ_ROUTE_INDEX = 56, K2RR_ROUTE_INDEX = 57;

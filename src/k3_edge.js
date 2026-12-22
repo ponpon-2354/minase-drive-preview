@@ -1,13 +1,13 @@
 // N10t-b: K3神奈川3号狩場線エッジ（routes[38]。石川町JCT〜狩場JCT）の構築・路面・トンネル・標識。
 // 中心線は k3_center.js（統括生成）。縦断は Y=11.93 一定（暫定）。K1終端（石川町）から本線直通。
-import { Route } from './route.js?v=0.9.16';
-import { L } from './textures.js?v=0.9.16';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.16';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.16';
-import { K1_LEN } from './k1_edge.js?v=0.9.16';
-import { K3_X, K3_Z, K3_Y, K3_STEP, K3_N } from './k3_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { L } from './textures.js?v=0.9.17';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.17';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
+import { K1_LEN } from './k1_edge.js?v=0.9.17';
+import { K3_X, K3_Z, K3_Y, K3_STEP, K3_N } from './k3_center.js?v=0.9.17';
 
 export { K3_STEP, K3_N };
 export const K3_EDGE_ID = 'k3', K3_ROUTE_INDEX = 38, K3_HOST_ROUTE = 35, K3_JOIN_S = K1_LEN;

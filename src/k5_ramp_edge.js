@@ -1,11 +1,11 @@
 // N10u-b S1: 生麦JCTのランプ3本（routes[41]=E K1下り→K5、[42]=F K5→K1上り、[43]=G K5上り→K1下りループ）。
 // 中心線は k5_ramp_center.js（実ランプ形状。Y は配列で与えられ、F・G は K1 を平面交差する部分でバンプ+7の立体分離済み）。
 // 両端とも他エッジへ接続するため drawEdgeEnd・標識は付けない（大師ランプ前例）。
-import { Route } from './route.js?v=0.9.16';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.16';
-import { groundAt } from './shuto_ground.js?v=0.9.16';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.16';
-import { K5RE_X, K5RE_Z, K5RE_Y, K5RE_STEP, K5RE_N, K5RF_X, K5RF_Z, K5RF_Y, K5RF_STEP, K5RF_N, K5RG_X, K5RG_Z, K5RG_Y, K5RG_STEP, K5RG_N, K5RH_X, K5RH_Z, K5RH_Y, K5RH_STEP, K5RH_N, K5RI_X, K5RI_Z, K5RI_Y, K5RI_STEP, K5RI_N, K5RJ_X, K5RJ_Z, K5RJ_Y, K5RJ_STEP, K5RJ_N, K5RK_X, K5RK_Z, K5RK_Y, K5RK_STEP, K5RK_N } from './k5_ramp_center.js?v=0.9.16';
+import { Route } from './route.js?v=0.9.17';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.17';
+import { groundAt } from './shuto_ground.js?v=0.9.17';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
+import { K5RE_X, K5RE_Z, K5RE_Y, K5RE_STEP, K5RE_N, K5RF_X, K5RF_Z, K5RF_Y, K5RF_STEP, K5RF_N, K5RG_X, K5RG_Z, K5RG_Y, K5RG_STEP, K5RG_N, K5RH_X, K5RH_Z, K5RH_Y, K5RH_STEP, K5RH_N, K5RI_X, K5RI_Z, K5RI_Y, K5RI_STEP, K5RI_N, K5RJ_X, K5RJ_Z, K5RJ_Y, K5RJ_STEP, K5RJ_N, K5RK_X, K5RK_Z, K5RK_Y, K5RK_STEP, K5RK_N } from './k5_ramp_center.js?v=0.9.17';
 
 export { K5RE_STEP, K5RE_N, K5RF_STEP, K5RF_N, K5RG_STEP, K5RG_N, K5RH_STEP, K5RH_N, K5RI_STEP, K5RI_N, K5RJ_STEP, K5RJ_N, K5RK_STEP, K5RK_N };
 export const K5RE_ROUTE_INDEX = 41, K5RF_ROUTE_INDEX = 42, K5RG_ROUTE_INDEX = 43;
