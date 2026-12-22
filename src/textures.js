@@ -1,10 +1,10 @@
 // テクスチャ配列（256x256 レイヤー）をCanvasで手続き生成。アルファ = 夜間発光マスク
-import { rng } from './math.js?v=0.9.16';
+import { rng } from './math.js?v=0.9.17';
 export const TS = 256;
 export const L = {};
 const layers = []; // {name, draw(ctx, img)}
 const names = ['WHITE', 'OFFICE', 'OFFICE2', 'APT', 'HOUSE', 'SHOP', 'SHUTTER', 'ASPHALT', 'SIDEWALK', 'GRASS', 'PADDY', 'WATER',
-  'ROOF', 'KAWARA', 'METAL', 'PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'MANSION', 'HOTEL', 'FIELD', 'TRAINWIN', 'SEAT', 'GLOW', 'TREE', 'ONEWAY', 'NOENTRY', 'RAIL', 'ROCK', 'TUNNELWALL', 'FOREST', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'MANHOLE', 'GRATE', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'HOUSE_DARK', 'CLOUD', 'LAUNDRY', 'BIKE_RACK', 'WATERPAD', 'CROP', 'TEAROW', 'TACTILE', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN'];
+  'ROOF', 'KAWARA', 'METAL', 'PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'MANSION', 'HOTEL', 'FIELD', 'TRAINWIN', 'SEAT', 'GLOW', 'TREE', 'ONEWAY', 'NOENTRY', 'RAIL', 'ROCK', 'TUNNELWALL', 'FOREST', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'MANHOLE', 'GRATE', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'HOUSE_DARK', 'CLOUD', 'LAUNDRY', 'BIKE_RACK', 'WATERPAD', 'CROP', 'TEAROW', 'TACTILE', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN', 'FUMIKIRIWARN'];
 names.forEach((n, i) => L[n] = i);
 
 export const FONT = "'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Noto Sans CJK JP','Yu Gothic','Meiryo',sans-serif";
@@ -285,7 +285,7 @@ function drawLayer(i, ctx) {
     case 'TREE': fill(70, 110, 50, 0); for (let k = 0; k < 400; k++) { const c = 40 + R() * 60; px(img, R() * 250 | 0, R() * 250 | 0, 4 + R() * 10 | 0, 4 + R() * 8 | 0, c * 0.6, c + 30, c * 0.4, 0); } break;
     default: fill(255, 255, 255, 0);
   }
-  const TEXT = ['PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'ONEWAY', 'NOENTRY', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN'];
+  const TEXT = ['PLATE_K', 'PLATE_W', 'STOP', 'SP30', 'SP40', 'SP50', 'SP60', 'GUIDE', 'METER', 'PANEL', 'PARK_P', 'ONEWAY', 'NOENTRY', 'CURVE', 'BACK_RND', 'BACK_TRI', 'BACK_DIA', 'TOMARE', 'JOKO', 'SCHOOLZ', 'BUSSTOP', 'TOBIDASHI', 'NOBORI', 'CROSSW', 'POSTER', 'NOPARK', 'NODIR', 'PEDONLY', 'JOKOSIGN', 'SCHOOLWARN', 'FUMIKIRIWARN'];
   if (i < names.length && !TEXT.includes(n)) return img.data; // ピクセル系はCanvasを経由しない（α=0でRGBが失われるため）
   ctx.putImageData(img, 0, 0);
   // 文字・図形系
@@ -389,6 +389,12 @@ function drawLayer(i, ctx) {
     ctx.strokeStyle = '#111'; ctx.lineWidth = 8; ctx.stroke();
     ctx.fillStyle = '#111';
     for (const x of [100, 156]) { ctx.beginPath(); ctx.arc(x, 82, 14, 0, 7); ctx.fill(); ctx.fillRect(x - 11, 98, 22, 50); ctx.fillRect(x - 11, 146, 9, 44); ctx.fillRect(x + 2, 146, 9, 44); }
+  } else if (n === 'FUMIKIRIWARN') { // 踏切あり：黄色い菱形＋黒縁＋黒の十字（踏切の標識）
+    ctx.clearRect(0, 0, TS, TS); ctx.fillStyle = '#f2c500'; ctx.beginPath(); ctx.moveTo(128, 8); ctx.lineTo(248, 128); ctx.lineTo(128, 248); ctx.lineTo(8, 128); ctx.fill();
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 8; ctx.stroke();
+    ctx.save(); ctx.translate(128, 128); ctx.fillStyle = '#111';
+    for (const a of [Math.PI / 4, -Math.PI / 4]) { ctx.save(); ctx.rotate(a); ctx.fillRect(-70, -11, 140, 22); ctx.restore(); }
+    ctx.fillRect(-4, 20, 8, 56); ctx.fillRect(-30, 70, 60, 8); ctx.restore();
   } else if (n === 'POSTER') { // 掲示板（架空の地域行事ポスター）
     ctx.fillStyle = '#3c5a3a'; ctx.fillRect(0, 0, TS, TS);
     const cols = ['#f6d36b', '#f2a3a3', '#a6d0f2', '#fff', '#c9e6a6', '#f6c38b'];
