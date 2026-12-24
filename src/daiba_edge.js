@@ -3,11 +3,11 @@
 // 縦断は点ごとの高さ DAIBA_Y（コネクタ y=11.28 → 橋区間 y=43 平坦 → 有明 y=11.28）。地面は暫定の一定高さ（daibaGround）。
 // 有明JCTで湾岸線（routes[11]）へ合流（設計コネクタ DAIBA_CONN_S 以降）。
 // 描画は当面 drawEdgeDeck＋案内標識のみ（レインボーブリッジの主塔・ケーブル・水面は次セッション）。
-import { Route } from './route.js?v=0.9.17';
-import { L } from './textures.js?v=0.9.17';
-import { groundAt } from './shuto_ground.js?v=0.9.17';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
-import { DAIBA_X, DAIBA_Z, DAIBA_Y, DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y, DAIBA_CONN_S } from './daiba_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { L } from './textures.js?v=0.9.18';
+import { groundAt } from './shuto_ground.js?v=0.9.18';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
+import { DAIBA_X, DAIBA_Z, DAIBA_Y, DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y, DAIBA_CONN_S } from './daiba_center.js?v=0.9.18';
 
 export { DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y };
 export const DAIBA_EDGE_ID = 'daiba', DAIBA_ROUTE_INDEX = 4;

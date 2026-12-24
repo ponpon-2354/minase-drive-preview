@@ -1,8 +1,9 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.17';
-import { clamp } from './math.js?v=0.9.17';
-import { L } from './textures.js?v=0.9.17';
+import { GB, hex } from './geo.js?v=0.9.18';
+import { clamp } from './math.js?v=0.9.18';
+import { L } from './textures.js?v=0.9.18';
+import { F38G } from './miraf38_data.js?v=0.9.18';
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
   W: ['ホワイト', '#eeeeec'], PW: ['パールホワイト', '#e9e6dc'], S: ['シルバー', '#b4b8bc'], BK: ['ブラック', '#151517'],
@@ -1407,192 +1408,32 @@ function buildMiraHeadlights(gb, rows) {
       for (let i = i0; i < i1; i++) { const A0 = onDome(a[i], 0.0015), A1 = onDome(a[i + 1], 0.0015), B0 = onDome(b[i], 0.0015), B1 = onDome(b[i + 1], 0.0015); T3(A0, A1, B1, cl, cl, cl, 2); T3(A0, B1, B0, cl, cl, cl, 2); } }
   }
 }
+// ---- ミライース F38（2026-12-24 千葉確定モデル。試作生成器 mira_genF38.js の出力を変換して取り込み） ----
+// 生成器は実行時生成に約54秒かかるため、頂点データは量子化して miraf38_data.js に同梱する。
+// 変換（minase-gemini-poly/convert_f38.mjs）：2色生成の差分で塗装面を判定してゲームの tint（mat 1）へ寄せ、
+// ガラス（生成器 mat 2）は glass グループへ分離、ヘッドライトの明るい反射面は mat 2（発光）、
+// テールの赤レンズは mat 4 へ写像済み。寸法は生成器の実測どおり全長3.395×全幅1.475×全高1.500、
+// ホイール中心 (±0.6475, 0.2775, ±1.23)、タイヤ径 0.555。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
+let _f38 = null;
+function f38Data() {
+  if (_f38) return _f38;
+  const dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
+  _f38 = {};
+  for (const k of Object.keys(F38G)) { const g = F38G[k]; _f38[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
+  return _f38;
+}
+function f38Push(gb, grp, mirrorX = false) {
+  const { n, d, m } = f38Data()[grp], sx = mirrorX ? -1 : 1;
+  const V = i => { const q = i * 9; return [[sx * d[q] / 4000, d[q + 1] / 4000, d[q + 2] / 4000], [sx * d[q + 3] / 32767, d[q + 4] / 32767, d[q + 5] / 32767], [d[q + 6] / 1000, d[q + 7] / 1000, d[q + 8] / 1000], m[i]]; };
+  for (let t = 0; t < n; t += 3) {
+    const a = V(t), b = V(t + 1), c = V(t + 2);
+    for (const v of (mirrorX ? [a, c, b] : [a, b, c])) gb.vert(v[0], v[1], v[2], [0, 0], v[3], 0);
+  }
+}
 export function buildMira(gb, glassGB, opt = {}) {
-  const i0body = gb.a.length;
-  const paint = opt.paint ? { c: opt.paint, mat: 0 } : { c: [1, 1, 1], mat: 1 };
-  const black = { c: [0.05, 0.05, 0.06] }, frame = { c: [0.11, 0.115, 0.125] }, under = { c: [0.08, 0.08, 0.09] }, dglass = { c: [0.12, 0.15, 0.19] };
-  // v0.5.1 高ポリ化：断面の間に補間断面（Catmull-Rom）を入れ、各断面の輪郭も辺の中点を外側へ少し膨らませて2分割（車体の面数 約4倍）
-  const lerpSec = (i, t) => { const g = k => MIRA_SEC[Math.max(0, Math.min(MIRA_SEC.length - 1, k))]; const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2), t2 = t * t, t3 = t2 * t; return b.map((_, j) => j === 0 ? b[0] + (c[0] - b[0]) * t : 0.5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3)); };
-  const subP = P => { const o = [P[0]]; for (let b = 0; b < P.length - 1; b++) { const A = P[b], B = P[b + 1], mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1; let nx = dy / l, ny = -dx / l; if (nx * mx + ny * (my - 0.75) < 0) { nx = -nx; ny = -ny; } const k = b === 0 ? 0 : Math.min(0.025 * l, 0.0035); o.push([Math.max(0, mx + nx * k), my + ny * k], B); } return o; };
-  // 修正101：面取りの分割を増やしてカクつきを減らす。断面の間の補間は4分割（以前は2分割）。
-  //  自車は断面の輪郭も2回分割（角の丸みが4段）、NPCのミライースは1回分割（遠方LODは従来どおり）
-  const sub = opt.player ? (P => subP(subP(P))) : subP, bandSh = opt.player ? 2 : 1, NS = opt.player ? 4 : 3;
-  const rows = [];
-  for (let i = 0; i < MIRA_SEC.length - 1; i++) for (let q = 0; q < NS; q++) { const m = q ? lerpSec(i, q / NS) : MIRA_SEC[i]; rows.push({ z: m[0], P: sub(miraSection(m)) }); }
-  rows.push({ z: MIRA_SEC[MIRA_SEC.length - 1][0], P: sub(miraSection(MIRA_SEC[MIRA_SEC.length - 1])) });
-  for (let r = 0; r < rows.length - 1; r++) rows[r].zm = (rows[r].z + rows[r + 1].z) / 2; rows[rows.length - 1].zm = 9;
-  if (opt.rowsOut) opt.rowsOut.push(...rows); // 修正124：干渉チェック用（work-shots/tests/pen_check.mjs）に外板の断面列を渡す
-  for (let r = 0; r < rows.length - 1; r++) {
-    const z0 = rows[r].z, z1 = rows[r + 1].z, zm = rows[r].zm, A = rows[r].P, B = rows[r + 1].P;
-    const hint = [0, 0.75, (z0 + z1) / 2];
-    for (let sb = 0; sb < A.length - 1; sb++) {
-      const k = miraBand(sb >> bandSh, zm, (sb & ((1 << bandSh) - 1)) / (1 << bandSh));
-      for (const s of [1, -1]) {
-        const V = (q, z) => [s * q[0], q[1], warpZ(q[0], z)];
-        const p0 = V(A[sb], z0), p1 = V(A[sb + 1], z0), p2 = V(B[sb + 1], z1), p3 = V(B[sb], z1);
-        if (k === 'glass' && glassGB) { glassGB.tri(p0, p1, p2, { c: [0.3, 0.36, 0.42] }, [0, 0], [0, 0], [0, 0], hint); glassGB.tri(p0, p2, p3, { c: [0.3, 0.36, 0.42] }, [0, 0], [0, 0], [0, 0], hint); continue; }
-        const o = k === 'paint' ? paint : k === 'black' ? black : k === 'frame' ? frame : k === 'under' ? under : dglass;
-        gb.tri(p0, p1, p2, o, [0, 0], [0, 0], [0, 0], hint); gb.tri(p0, p2, p3, o, [0, 0], [0, 0], [0, 0], hint);
-      }
-    }
-  }
-  for (const row of [rows[0], rows[rows.length - 1]]) {
-    const P = row.P, z = row.z, c = [0, (P[0][1] + P[P.length - 1][1]) / 2, z], hint = [0, c[1], z - Math.sign(z)]; // 修正101：中心を断面の内側に（以前は y=0.6 固定で、前端では断面より上に三角形が飛び出していた）
-    const zz = x => warpZ(x, z), cc = [0, c[1], zz(0)];
-    for (let b = 0; b < P.length - 1; b++) for (const s of [1, -1]) gb.tri(cc, [s * P[b][0], P[b][1], zz(s * P[b][0])], [s * P[b + 1][0], P[b + 1][1], zz(s * P[b + 1][0])], paint, [0, 0], [0, 0], [0, 0], hint);
-  }
-  smoothNormals(gb, i0body, gb.a.length, 0.91); // 外板の陰影を保ち、ボンネットのファセットを読ませる
-  const ZR = -1.6975;
-  const S = miraSurface(rows);
-  gb.patchK = opt.player ? 1 : 2.4;
-  // 面ごとの貼り付け（d：表面からの浮き）
-  const onF = d => (x, y) => [x, y, S.frontZ(x, y) + d];
-  const onR = d => (x, y) => [x, y, S.rearZ(x, y) - d];
-  const onS = (s, d) => (z, y) => [s * (S.sideX(y, z) + d), y, z];
-  const onT = d => (x, z) => [x, S.topY(x, z) + d, warpZ(x, z)];
-  const HF = [0, 0.5, 1.0], HRr = [0, 0.7, -1.0];
-  const shade = k => ({ c: paint.c.map(v => v * k), mat: paint.mat }); // ボディ色の濃淡（面の折れ・見切り線）
-  const FP = (poly, d, o) => surfPatch(gb, poly, onF(d), o, HF);
-  const RP = (poly, d, o) => surfPatch(gb, poly, onR(d), o, HRr);
-  const both = f => { for (const s of [1, -1]) f(s, pts => pts.map(([x, y]) => [s * x, y])); };
-  const dk = { c: [0.025, 0.025, 0.03] };
-  const EMB = { rim: { c: [0.86, 0.88, 0.90] }, face: { c: [0.66, 0.69, 0.73] }, mark: { c: [0.96, 0.97, 0.99] } }; // 銀（前後共通）
-  // ---- フロント（三面図）：ライト間の細いグリル、銀の楕円エンブレム、台形の開口2段（横桟）、ナンバー、バンパー両端の折れ面 ----
-  FP([[-0.365, 0.737], [0.365, 0.737], [0.348, 0.749], [-0.348, 0.749]], 0.004, { c: [0.14, 0.15, 0.17] });
-  FP([[-0.15, 0.728], [0.15, 0.728], [0.072, 0.612], [-0.072, 0.612]], 0.003, shade(0.90)); // エンブレムの台座（V字の面）
-  FP(ellipse(0, 0.672, 0.068, 0.047), 0.0075, EMB.rim);
-  FP(ellipse(0, 0.672, 0.056, 0.037), 0.0105, EMB.face);
-  ribbon(gb, [[-0.032, 0.690], [-0.020, 0.654], [0.018, 0.656], [0.036, 0.674], [0.012, 0.689], [-0.032, 0.690]], 0.007, onF(0.0125), EMB.mark, HF);
-  FP([[-0.345, 0.592], [0.345, 0.592], [0.400, 0.476], [-0.400, 0.476]], 0.0045, dk); // 上の開口
-  FP([[-0.372, 0.531], [0.372, 0.531], [0.378, 0.545], [-0.378, 0.545]], 0.008, shade(0.92));
-  FP([[-0.390, 0.340], [0.390, 0.340], [0.325, 0.222], [-0.325, 0.222]], 0.0045, dk); // 下の開口
-  FP([[-0.360, 0.275], [0.360, 0.275], [0.366, 0.287], [-0.366, 0.287]], 0.008, shade(0.92));
-  both((s, m) => {
-    FP(m([[0.372, 0.610], [0.470, 0.614], [0.565, 0.585], [0.455, 0.400], [0.375, 0.400], [0.462, 0.476], [0.405, 0.590]]), 0.003, shade(0.88)); // 開口の脇の折れ面
-    FP(m([[0.398, 0.342], [0.600, 0.428], [0.602, 0.392], [0.425, 0.300]]), 0.004, shade(1.10)); // バンパー下角の明るい面
-    FP(m([[0.428, 0.296], [0.602, 0.388], [0.575, 0.290], [0.465, 0.252]]), 0.004, shade(0.84));
-    surfPatch(gb, [[s * 0.50, 1.06], [s * 0.455, 1.47], [s * 0.385, 1.47]], onT(0.004), shade(0.88), [0, 0.5, 1.3]); // ボンネットの折れ（細長い三角の面）
-  });
-  { // ナンバー（平らな板。四隅と中央で表面の最も前の位置より少し手前）
-    const y0 = 0.232, y1 = 0.400, w = 0.165; let z = 0; for (const x of [-w, 0, w]) for (let k = 0; k <= 6; k++) z = Math.max(z, S.frontZ(x, y0 + (y1 - y0) * k / 6)); z += 0.014;
-    gb.box(-w + 0.008, y0 + 0.008, z - 0.035, w - 0.008, y1 - 0.008, z - 0.002, { c: [0.1, 0.1, 0.11] });
-    gb.quadN([-w, y0, z], [w, y0, z], [w, y1, z], [-w, y1, z], [0, 0, 1], { c: [1, 1, 1], lay: opt.player ? L.PLATE_ME : L.PLATE_K, mat: opt.player ? 0 : 19 });
-  }
-  // ヘッドライト：修正123で車体表面に沿う造形に作り直し（buildMiraHeadlights。自車・NPC共通、発光面は mat 2）
-  buildMiraHeadlights(gb, rows);
-  // ---- リア（三面図）：縦長のC字コンビランプ（側面へ回り込む）、ハイマウント、ワイパー、エンブレム、バックドアの見切り、ナンバー ----
-  const red = { c: [0.60, 0.025, 0.045], mat: 4 }, redDeep = { c: [0.36, 0.018, 0.03], mat: 4 };
-  const TW = miraWrap(S.inside, 0.2, -1.3, -1, 0.68, 43); // 高さ 0.68〜1.10
-  both((s, m) => {
-    // 輪郭は（u：背面の中央からの弧長, y）。u≈0.66 より外は角を回って側面になる
-    const onT3 = d => (u, y) => { const p = TW.S(u, y), n = TW.N(u, y); return [s * (p[0] + n[0] * d), y + n[1] * d, p[2] + n[2] * d]; };
-    const k0 = gb.patchK; gb.patchK = Math.min(k0, 1.5);
-    const TP = (poly, d, o) => surfPatch(gb, poly, onT3(d), o, [0, 0.85, -1.2], 0.034);
-    const OUT = [[0.500, 1.004], [0.545, 1.030], [0.675, 1.038], [0.770, 0.990], [0.800, 0.935], [0.748, 0.775], [0.690, 0.728], [0.512, 0.750], [0.498, 0.790]];
-    TP(OUT, 0.0036, { c: [0.07, 0.03, 0.035] }); // 細い黒縁（外板に面一）
-    TP([[0.508, 0.998], [0.550, 1.018], [0.672, 1.025], [0.760, 0.982], [0.787, 0.933], [0.737, 0.781], [0.686, 0.740], [0.518, 0.760], [0.508, 0.792]], 0.0060, red);
-    TP([[0.690, 0.990], [0.755, 0.968], [0.776, 0.932], [0.730, 0.790], [0.690, 0.757], [0.668, 0.790], [0.680, 0.960]], 0.0092, redDeep); // 側面側の暗い面
-    // C字の内側（内寄りに開く）：上がアンバー（ウインカー）、中が銀、下が白（バック灯）
-    TP([[0.507, 0.972], [0.628, 0.972], [0.650, 0.950], [0.640, 0.800], [0.616, 0.782], [0.507, 0.790]], 0.0084, { c: [0.72, 0.70, 0.70] });
-    TP([[0.512, 0.900], [0.632, 0.900], [0.634, 0.948], [0.618, 0.962], [0.512, 0.962]], 0.0104, { c: [0.85, 0.60, 0.18], mat: s > 0 ? 10 : 11 });
-    TP([[0.512, 0.846], [0.630, 0.846], [0.631, 0.892], [0.512, 0.892]], 0.0104, { c: [0.50, 0.52, 0.56] });
-    TP([[0.512, 0.800], [0.626, 0.800], [0.628, 0.838], [0.512, 0.838]], 0.0104, { c: [0.90, 0.90, 0.92], mat: 20 });
-    // ランプ上端の黒い三角（リアガラスの縁につながる）
-    TP([[0.512, 1.015], [0.570, 1.066], [0.640, 1.062], [0.690, 1.036], [0.675, 1.032], [0.546, 1.025]], 0.0040, { c: [0.13, 0.06, 0.065] });
-    gb.patchK = k0;
-    ribbon(gb, [[s * 0.500, 0.745], [s * 0.455, 0.545], [0, 0.535]], 0.008, onR(0.004), shade(0.62), HRr); // バックドアの見切り
-    RP(m([[0.205, 0.452], [0.640, 0.478], [0.640, 0.462], [0.205, 0.436]]), 0.004, shade(0.82)); // バンパーの折れ
-    RP(m([[0.200, 0.436], [0.285, 0.260], [0.262, 0.256], [0.178, 0.432]]), 0.0035, shade(0.74)); // ナンバーまわりの台形の凹み
-    RP(m([[0.292, 0.268], [0.590, 0.360], [0.585, 0.268]]), 0.004, shade(0.90));
-  });
-  ribbon(gb, [[-0.47, 0.553], [0.47, 0.553]], 0.007, onR(0.0045), shade(1.16), HRr);
-  ribbon(gb, [[-0.495, 1.008], [-0.25, 1.016], [0, 1.019], [0.25, 1.016], [0.495, 1.008]], 0.016, onR(0.0045), shade(1.18), HRr); // ガラス下の稜線
-  RP([[-0.065, 0.790], [0.065, 0.790], [0.060, 0.720], [-0.060, 0.720]], 0.0035, shade(0.88)); // ハンドルのくぼみ
-  ribbon(gb, [[-0.063, 0.755], [0.063, 0.755]], 0.006, onR(0.005), shade(0.66), HRr);
-  RP(ellipse(0, 0.895, 0.058, 0.040), 0.006, EMB.rim);
-  RP(ellipse(0, 0.895, 0.045, 0.029), 0.008, EMB.face);
-  ribbon(gb, [[0.026, 0.910], [0.016, 0.882], [-0.015, 0.884], [-0.028, 0.896], [-0.010, 0.909], [0.026, 0.910]], 0.005, onR(0.0095), EMB.mark, HRr);
-  RP([[-0.478, 0.892], [-0.345, 0.892], [-0.335, 0.914], [-0.468, 0.914]], 0.005, { c: [0.74, 0.76, 0.79] }); // 右側の小型銀バッジ
-  { // ナンバー（平らな板。四隅と中央で表面の最も後ろの位置より少し後ろ）
-    const y0 = 0.268, y1 = 0.433, w = 0.165; let z = 0; for (const x of [-w, 0, w]) for (let k = 0; k <= 6; k++) z = Math.min(z, S.rearZ(x, y0 + (y1 - y0) * k / 6)); z -= 0.012;
-    gb.box(-w + 0.008, y0 + 0.008, z + 0.002, w - 0.008, y1 - 0.008, z + 0.03, { c: [0.1, 0.1, 0.11] });
-    gb.quadN([-w, y0, z], [w, y0, z], [w, y1, z], [-w, y1, z], [0, 0, -1], { c: [1, 1, 1], lay: opt.player ? L.PLATE_ME : L.PLATE_K, mat: opt.player ? 0 : 19 }, [[1, 1], [0, 1], [0, 0], [1, 0]]);
-  }
-  { // リアガラスの細い黒縁（幅 約3cm）。外板の上面に (x, z) で貼る。下の角は斜めに落とす
-    const onG = (x, z) => [x, S.topY(x, z) + (z < -1.66 ? 0.008 : 0.0055), z], H = [0, 0.8, -1.3];
-    const ex = z => interp(MIRA_RGW, z) - 0.003, Z = [-1.676, -1.660, -1.645, -1.615, -1.583, -1.55, -1.515, -1.492];
-    const rim = poly => surfPatch(gb, poly, onG, frame, H, 0.045);
-    for (const s of [1, -1]) {
-      for (let i = 0; i < Z.length - 1; i++) rim([[s * ex(Z[i]), Z[i]], [s * ex(Z[i + 1]), Z[i + 1]], [s * (ex(Z[i + 1]) - 0.030), Z[i + 1]], [s * (ex(Z[i]) - 0.030), Z[i]]]);
-      rim([[s * (ex(-1.676) - 0.030), -1.676], [s * (ex(-1.645) - 0.030), -1.645], [s * (ex(-1.668) - 0.080), -1.668]]); // 下の角
-    }
-    const xb = ex(-1.687), xt = ex(-1.479);
-    rim([[-ex(-1.676), -1.676], [-xb, -1.687], [xb, -1.687], [ex(-1.676), -1.676], [ex(-1.676) - 0.07, -1.671], [-ex(-1.676) + 0.07, -1.671]]);
-    rim([[-ex(-1.492), -1.492], [ex(-1.492), -1.492], [xt, -1.477], [-xt, -1.477]]);
-  }
-  { // ワイパー（リアガラス下端に沿う）
-    const w = (x, y) => [x, y, S.rearZ(x, y) - 0.014];
-    gb.beam(w(0.02, 1.100), w(-0.15, 1.115), 0.006, black); gb.beam(w(-0.15, 1.115), w(-0.30, 1.124), 0.006, black); gb.beam([0.02, 1.100, S.rearZ(0.02, 1.100) + 0.004], w(0.02, 1.100), 0.011, black);
-  }
-  { // ルーフスポイラー：屋根の面をそのまま後ろへ延ばし、下面はリアガラス上端に食い込ませて一体にする（棚状の隙間を作らない）
-    const XS = [-0.478, -0.458, -0.40, -0.2, 0, 0.2, 0.40, 0.458, 0.478];
-    const sec = x => { const e = clamp((Math.abs(x) - 0.40) / 0.078, 0, 1), zt = -1.532 + 0.030 * e * e;
-      return [[x, S.topY(x, -1.38) - 0.003, -1.38], [x, S.topY(x, -1.455) + 0.004, -1.455], [x, 1.436 - 0.004 * e, zt], [x, 1.400 + 0.004 * e, zt + 0.006], [x, S.topY(x, -1.502) - 0.012, -1.502]]; };
-    const cen = [0, 1.40, -1.45], i0 = gb.a.length;
-    for (let i = 0; i < XS.length - 1; i++) { const A = sec(XS[i]), B = sec(XS[i + 1]);
-      for (let j = 0; j < 4; j++) { const o = j === 3 ? shade(0.86) : paint; gb.tri(A[j], A[j + 1], B[j + 1], o, [0, 0], [0, 0], [0, 0], cen); gb.tri(A[j], B[j + 1], B[j], o, [0, 0], [0, 0], [0, 0], cen); } }
-    for (const x of [XS[0], XS[XS.length - 1]]) { const A = sec(x), h = [x * 0.5, 1.41, -1.47]; for (let j = 1; j < 4; j++) gb.tri(A[0], A[j], A[j + 1], paint, [0, 0], [0, 0], [0, 0], h); }
-    smoothNormals(gb, i0, gb.a.length, 0.93);
-    // ハイマウントストップ：後面に埋め込む（細い黒縁＋赤）
-    const face = (hw, y0, y1, d, o) => { const z = y => -1.532 + (1.436 - y) / 0.036 * 0.006 - d; gb.quadN([-hw, y0, z(y0)], [hw, y0, z(y0)], [hw, y1, z(y1)], [-hw, y1, z(y1)], [0, 0, -1], o); };
-    face(0.100, 1.403, 1.433, 0.0015, { c: [0.10, 0.04, 0.045] }); face(0.090, 1.407, 1.429, 0.003, { c: [0.8, 0.05, 0.05], mat: 4 });
-  }
-  gb.cylX(-0.4, 0.24, ZR + 0.07, 0.03, 0.01, 6, { c: [0.25, 0.25, 0.25] });
-  // ---- ホイールアーチ：タイヤまわりの黒いホイールハウス（外板の表面に沿わせ、タイヤの外面より内側） ----
-  for (const zc of [MIRA._zf, MIRA._zr]) for (const s of [1, -1]) {
-    const r = 0.345, cy = MIRA.r, a0 = Math.asin((0.19 - cy) / r), N = 20;
-    const P = (a, k) => { const z = zc + Math.cos(a) * r * k, y = cy + Math.sin(a) * r * k; return [s * Math.min(S.sideX(y, z) + 0.004, 0.7432), y, z]; };
-    for (let i = 0; i < N; i++) {
-      const a = a0 + (Math.PI - 2 * a0) * i / N, b = a0 + (Math.PI - 2 * a0) * (i + 1) / N;
-      for (const [k0, k1] of [[0.5, 0.67], [0.67, 0.84], [0.84, 1]]) { gb.tri(P(a, k0), P(a, k1), P(b, k1), black, [0, 0], [0, 0], [0, 0], [0, cy, zc]); gb.tri(P(a, k0), P(b, k1), P(b, k0), black, [0, 0], [0, 0], [0, 0], [0, cy, zc]); }
-      gb.tri(P(0, 0), P(a, 0.5), P(b, 0.5), black, [0, 0], [0, 0], [0, 0], [0, cy, zc]);
-    }
-    gb.tri(P(0, 0), P(a0, 0.5), P(a0, 1), black, [0, 0], [0, 0], [0, 0], [0, cy, zc]); gb.tri(P(0, 0), P(Math.PI - a0, 1), P(Math.PI - a0, 0.5), black, [0, 0], [0, 0], [0, 0], [0, cy, zc]);
-  }
-  // ---- 側面：面の折れ、ドアの見切り、ドアハンドル、サイドミラー、サイドターンランプ ----
-  for (const s of [1, -1]) {
-    const H = [0, 0.7, 0], SP = (poly, d, o) => surfPatch(gb, poly, onS(s, d), o, H, 0.07), SL = (pts, w, d, o) => ribbon(gb, pts, w, onS(s, d), o, H);
-    SL([[1.30, 0.834], [0.75, 0.850], [-0.20, 0.897], [-1.00, 0.937], [-1.47, 0.957]], 0.020, 0.0035, shade(1.13)); // ショルダーの稜線
-    SP([[0.66, 0.432], [-0.10, 0.462], [-0.76, 0.482], [-0.56, 0.402], [-0.10, 0.405]], 0.0035, shade(0.86)); // ドア下部のくさび形の陰
-    SP([[-0.58, 0.485], [-1.00, 0.800], [-1.50, 0.775], [-1.655, 0.610], [-1.50, 0.690], [-1.06, 0.690], [-0.76, 0.484]], 0.0035, shade(1.08)); // 後輪の上から上がる張り出し
-    SL([[0.66, 0.919], [0.30, 0.938], [-0.05, 0.955], [-0.39, 0.972]], 0.012, 0.0045, black); // 前の窓の下端モール
-    SL([[-0.39, 0.972], [-0.65, 0.984], [-0.97, 1.006], [-1.08, 1.042], [-1.15, 1.106], [-1.215, 1.194]], 0.016, 0.0045, black); // 後ろの窓の下端（後端で跳ね上がる）
-    SL([[-1.215, 1.194], [-1.185, 1.255], [-1.12, 1.318]], 0.016, 0.0045, black);
-    SL([[0.795, 0.52], [0.79, 0.885]], 0.007, 0.0045, shade(0.60)); // 前ドア前端
-    SL([[-0.318, 0.30], [-0.318, 0.945]], 0.007, 0.0045, shade(0.60)); // Bピラー下
-    SL([[-1.205, 0.965], [-1.215, 0.74], [-1.02, 0.60], [-0.90, 0.46], [-0.88, 0.30]], 0.007, 0.0045, shade(0.60)); // リアドア後端（アーチの前を回る）
-    SL([[0.795, 0.52], [0.68, 0.30], [-0.88, 0.30]], 0.007, 0.0045, shade(0.60)); // ドア下端
-    // グリップ式のドアハンドル（メッキ）。ベルトラインのすぐ下、外板に載せる
-    for (const [z, y] of [[-0.13, 0.862], [-1.01, 0.905]]) {
-      const x = S.sideX(y, z);
-      SP(ellipse(z + 0.02, y - 0.004, 0.065, 0.036, 14), 0.0045, shade(0.72));
-      gb.box(Math.min(s * (x - 0.012), s * (x + 0.026)), y - 0.011, z - 0.088, Math.max(s * (x - 0.012), s * (x + 0.026)), y + 0.017, z + 0.088, { c: [0.80, 0.82, 0.85] });
-    }
-    // サイドミラー：三角部の台座と脚、前が丸くすぼまるボディ色のハウジング、後面の鏡
-    {
-      const sec = (x, y0, y1, zb, zf) => [[s * x, y0 + 0.025, zb], [s * x, y1 - 0.012, zb], [s * x, y1, zf - 0.05], [s * x, y1 - 0.035, zf], [s * x, y0 + 0.03, zf - 0.005], [s * x, y0, zf - 0.04]];
-      const A = sec(0.728, 0.975, 1.095, 0.605, 0.735), B = sec(0.838, 0.985, 1.098, 0.595, 0.725), C = sec(0.875, 1.005, 1.078, 0.600, 0.695);
-      const cen = [s * 0.795, 1.04, 0.66];
-      for (const [P, Q] of [[A, B], [B, C]]) for (let i = 0; i < 6; i++) { const j = (i + 1) % 6, o = i === 4 || i === 5 ? shade(0.8) : paint; gb.tri(P[i], P[j], Q[j], o, [0, 0], [0, 0], [0, 0], cen); gb.tri(P[i], Q[j], Q[i], o, [0, 0], [0, 0], [0, 0], cen); }
-      for (const P of [A, C]) for (let i = 1; i < 5; i++) gb.tri(P[0], P[i], P[i + 1], paint, [0, 0], [0, 0], [0, 0], cen);
-      gb.quadN([s * 0.736, 1.005, 0.5945], [s * 0.831, 1.010, 0.5885], [s * 0.831, 1.080, 0.5885], [s * 0.736, 1.078, 0.5945], [0, 0, -1], { c: [0.50, 0.56, 0.66] });
-      gb.beam([s * (S.sideX(0.945, 0.69) - 0.008), 0.945, 0.69], [s * 0.750, 0.995, 0.665], 0.018, black);
-    }
-    // フェンダーのサイドターンランプ（前輪アーチの後ろ上）
-    SP([[0.945, 0.752], [0.850, 0.755], [0.850, 0.778], [0.945, 0.775]], 0.0055, { c: [1, 0.55, 0.05], mat: s > 0 ? 10 : 11 });
-  }
-  // 屋根のアンテナ（三面図どおり、根元の台座から後ろへ寝かせる）
-  { const x = -0.30, z = -0.02, y = S.topY(x, z); gb.box(x - 0.018, y - 0.01, z - 0.04, x + 0.018, y + 0.016, z + 0.03, black); gb.beam([x, y + 0.008, z - 0.01], [x, y + 0.135, z - 0.21], 0.006, black); }
+  f38Push(gb, 'body');
+  if (glassGB) f38Push(glassGB, 'glass'); else f38Push(gb, 'glass');
+  if (!opt.player) f38Push(gb, 'wheels');
 }
 // アルミ調ホイール（8本スポーク）
 export function miraWheel(gb, side) {
@@ -1607,7 +1448,6 @@ export function miraWheel(gb, side) {
 // NPC用のミライース（同じ車体・塗装はtint）
 export function buildMiraNPC(gb) {
   buildMira(gb, null);
-  for (const s of [1, -1]) { const g = new GB(); miraWheel(g, s); const a = g.a; for (const z of [MIRA._zf, MIRA._zr]) for (let i = 0; i < a.length; i += 13) gb.a.push(a[i] + s * 0.6665, a[i + 1] + MIRA.r, a[i + 2] + z, ...a.slice(i + 3, i + 13)); }
   gb.flat(-0.64, -1.5, 0.64, 1.5, 0.05, { c: [0.05, 0.05, 0.055], mat: 5 });
 }
 
@@ -1617,7 +1457,7 @@ export function buildPlayerCar() {
   const body = new GB(), glass = new GB(), interior = new GB(), wheelG = new GB(), wheelR = new GB(), steer = new GB(), needle = new GB();
   buildMira(body, glass, { player: true });
   body.flat(-0.64, -1.5, 0.64, 1.5, 0.05, { c: [0.05, 0.05, 0.055], mat: 5 });
-  miraWheel(wheelG, 1); miraWheel(wheelR, -1);
+  f38Push(wheelG, 'wheelF'); f38Push(wheelR, 'wheelF', true);
   const Wh = p.W / 2, belt = p.belt, zW = p.L / 2 - p.ws;
   const trim = { c: [0.16, 0.16, 0.17] }, beige = { c: [0.3, 0.3, 0.31] };
   // 内装：ダッシュボード
@@ -1682,7 +1522,7 @@ export function buildPlayerCar() {
   steer.beam([0, 0, 0.02], [0, 0, 0.35], 0.03, { c: [0.1, 0.1, 0.1] });
   needle.box(-0.003, 0, -0.002, 0.003, 0.055, 0.002, { c: [1, 0.3, 0.1], mat: 5 });
   const meterGlow = new GB(); meterGlow.quadN([dx - 0.07, belt - 0.095, zW - 0.653], [dx + 0.07, belt - 0.095, zW - 0.653], [dx + 0.07, belt + 0.045, zW - 0.653], [dx - 0.07, belt + 0.045, zW - 0.653], [0, 0, -1], { c: [0.2, 1, 0.45], mat: 8 }); // エコ運転中のグリーン照明
-  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, -0.51], /* 修正113・114：旧 [dx, 1.16, -0.42]（座面より前に浮いていた） */ wheelPos: [[-0.6665, p._zf, 1], [0.6665, p._zf, 1], [-0.6665, p._zr, 0], [0.6665, p._zr, 0]], steerPos: [dx, 0.85, -0.15], meterGlow, meterPos: [dx, belt - 0.025, zW - 0.656] }; // 修正114：旧 steerPos [dx, belt-0.19, zW-0.76]、meterPos [dx, belt+0.03, zW-0.656]
+  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, -0.51], /* 修正113・114：旧 [dx, 1.16, -0.42]（座面より前に浮いていた） */ wheelPos: [[-0.6475, 1.23, 1], [0.6475, 1.23, 1], [-0.6475, -1.23, 0], [0.6475, -1.23, 0]], steerPos: [dx, 0.85, -0.15], meterGlow, meterPos: [dx, belt - 0.025, zW - 0.656] }; // 修正114：旧 steerPos [dx, belt-0.19, zW-0.76]、meterPos [dx, belt+0.03, zW-0.656]
 }
 
 // v0.5.1 セミトレーラー：トラクタ（けん引車）は buildHull に車長 tL で作り、トレーラー（バン型・後3軸）は別メッシュ。描画時に連結角を付けて並べる

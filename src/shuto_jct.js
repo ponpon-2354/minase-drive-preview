@@ -1,10 +1,10 @@
 // 首都高のJCT・出入口の形。分岐道路は実形データ(shuto_branches.js)、出入口の左右と位置も実形から（西行き基準）。
 // 本線は1本の床版なので、右側の出口・合流は対向車線の外側に分かれる形で見え、手前の中央寄りに予告の門型を置く。
-import { L } from './textures.js?v=0.9.17';
-import { BRANCHES } from './shuto_branches.js?v=0.9.17';
-import { K } from './shuto_kit.js?v=0.9.17';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.17';
-import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.17';
+import { L } from './textures.js?v=0.9.18';
+import { BRANCHES } from './shuto_branches.js?v=0.9.18';
+import { K } from './shuto_kit.js?v=0.9.18';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.18';
+import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.18';
 
 // [cum km, 種類(x=出口・分岐, e=入口・合流), 側(1=左, -1=右), 案内の文字]
 export const RAMPS = [

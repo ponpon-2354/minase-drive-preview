@@ -1,11 +1,11 @@
 // N10j-b: C2中央環状線・堀切〜葛西エッジ（routes[20]）。始点＝c2e 終端 D（堀切）、終点＝湾岸線東の葛西ノード点（枝 s=5294.7）へ接線合流。
 // 中心線は c2kasai_center.js（生成物）。終点は他エッジへ接続するため終端処理（drawEdgeEnd）は付けない。
-import { Route } from './route.js?v=0.9.17';
-import { C2K_X, C2K_Z, C2K_STEP, C2K_N, C2K_CONN_S, C2K_KASAI_S } from './c2kasai_center.js?v=0.9.17';
-import { c2eGround, C2E_LEN } from './c2e_edge.js?v=0.9.17';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.17';
-import { WANGAN_EAST_KASAI_S } from './wangan_east_edge.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { C2K_X, C2K_Z, C2K_STEP, C2K_N, C2K_CONN_S, C2K_KASAI_S } from './c2kasai_center.js?v=0.9.18';
+import { c2eGround, C2E_LEN } from './c2e_edge.js?v=0.9.18';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.18';
+import { WANGAN_EAST_KASAI_S } from './wangan_east_edge.js?v=0.9.18';
 
 export { C2K_STEP, C2K_N };
 export const C2K_EDGE_ID = 'c2kasai', C2K_ROUTE_INDEX = 20;

@@ -1,7 +1,7 @@
 // 首都高の本線料金所：車線の間にブース島とブースを置き、大屋根を架ける。外側は料金所広場へ広がる。
 // ブース島には当たり判定の壁を置く（先端は尖らせて横へ滑る）。食い込み検査では料金所の前後を除外して別枠で数える。
-import { L } from './textures.js?v=0.9.17';
-import { kit, K } from './shuto_kit.js?v=0.9.17';
+import { L } from './textures.js?v=0.9.18';
+import { kit, K } from './shuto_kit.js?v=0.9.18';
 
 // side: 1=西行き側(u>0), -1=東行き側(u<0)。isl=島の中心の|u|, edge=広場の端の|u|
 export const TOLLS = [

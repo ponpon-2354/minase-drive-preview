@@ -1,9 +1,9 @@
 // N10e-b s2: 6号三郷線（小菅→三郷JCT）エッジ（routes[15]）。中心線データは misato_center.js（gen_misato_center.py 生成）。
 // 始端（edge s=0）は c2e（routes[10]）edge s=MISATO_JOIN_S の合流ノードA。終端は暫定ノードで未接続（drawEdgeEnd で閉じる）。
-import { Route } from './route.js?v=0.9.17';
-import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.17';
-import { c2eGround } from './c2e_edge.js?v=0.9.17';
-import { MISATO_X, MISATO_Z, MISATO_Y, MISATO_STEP, MISATO_N } from './misato_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.18';
+import { c2eGround } from './c2e_edge.js?v=0.9.18';
+import { MISATO_X, MISATO_Z, MISATO_Y, MISATO_STEP, MISATO_N } from './misato_center.js?v=0.9.18';
 
 export { MISATO_STEP, MISATO_N };
 export const MISATO_EDGE_ID = 'misato', MISATO_ROUTE_INDEX = 15;

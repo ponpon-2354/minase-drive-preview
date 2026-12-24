@@ -1,14 +1,14 @@
 // N10w-b: K2神奈川2号三ツ沢線エッジ（routes[54]。金港JCT〜三ツ沢JCT）の構築・路面・トンネル・標識。
 // 中心線は k2_center.js（統括生成）。縦断は Y=11.93 一定（暫定）。始端は K1（routes[35]）上の金港ゴア点（game s=19111.6）。
 // ランプ3本（P/Q/R）は k2_ramp_edge.js（routes[55〜57]）。トンネルは南軽井沢・三ツ沢の2区間。
-import { Route } from './route.js?v=0.9.17';
-import { L } from './textures.js?v=0.9.17';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.17';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.17';
-import { groundAt } from './shuto_ground.js?v=0.9.17';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
-import { K2_X, K2_Z, K2_Y, K2_STEP, K2_N } from './k2_center.js?v=0.9.17';
-import { K2_GORE_P_S } from './k2_ramp_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { L } from './textures.js?v=0.9.18';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.18';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.18';
+import { groundAt } from './shuto_ground.js?v=0.9.18';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.18';
+import { K2_X, K2_Z, K2_Y, K2_STEP, K2_N } from './k2_center.js?v=0.9.18';
+import { K2_GORE_P_S } from './k2_ramp_center.js?v=0.9.18';
 
 export { K2_STEP, K2_N };
 export const K2_EDGE_ID = 'k2', K2_ROUTE_INDEX = 54, K2_HOST_ROUTE = 35, K2_JOIN_S = 19111.6;

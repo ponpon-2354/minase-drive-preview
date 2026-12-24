@@ -6,10 +6,10 @@
 //   旧・大井コネクタ曲線は独立ランプ「八潮連結路」routes[60] として、湾岸線 dir-1 → 羽田線 dir-1 を担う。
 // 縦断（HANEDA_Y）は暫定設計（11.15→11.28 を smoothstep、以後平坦）。地面は暫定の一定高さ（hanedaGround）。
 // 両端（背骨・湾岸線）とも接続済みなので終端描画（drawEdgeEnd）は置かない。
-import { Route } from './route.js?v=0.9.17';
-import { groundAt } from './shuto_ground.js?v=0.9.17';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
-import { HANEDA_X, HANEDA_Z, HANEDA_Y, HANEDA_N, HANEDA_STEP } from './haneda_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { groundAt } from './shuto_ground.js?v=0.9.18';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
+import { HANEDA_X, HANEDA_Z, HANEDA_Y, HANEDA_N, HANEDA_STEP } from './haneda_center.js?v=0.9.18';
 
 export { HANEDA_STEP, HANEDA_N };
 export const HANEDA_EDGE_ID = 'haneda', HANEDA_ROUTE_INDEX = 12;

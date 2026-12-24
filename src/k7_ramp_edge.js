@@ -1,10 +1,10 @@
 // N10v-b: 生麦JCT K7ランプ5本（routes[49]=L K1下り→K7、[50]=M1 K1上り→K7、[51]=M2 K1上り→K5方面、[52]=N K7→K1上り、[53]=O K7→K1下りループ）。
 // 中心線は k7_ramp_center.js。両端とも他エッジへ接続するため drawEdgeEnd・標識は付けない。
-import { Route } from './route.js?v=0.9.17';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.17';
-import { groundAt } from './shuto_ground.js?v=0.9.17';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.17';
-import { K7RL_X, K7RL_Z, K7RL_Y, K7RL_STEP, K7RL_N, K7RM1_X, K7RM1_Z, K7RM1_Y, K7RM1_STEP, K7RM1_N, K7RM2_X, K7RM2_Z, K7RM2_Y, K7RM2_STEP, K7RM2_N, K7RN_X, K7RN_Z, K7RN_Y, K7RN_STEP, K7RN_N, K7RO_X, K7RO_Z, K7RO_Y, K7RO_STEP, K7RO_N } from './k7_ramp_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.18';
+import { groundAt } from './shuto_ground.js?v=0.9.18';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.18';
+import { K7RL_X, K7RL_Z, K7RL_Y, K7RL_STEP, K7RL_N, K7RM1_X, K7RM1_Z, K7RM1_Y, K7RM1_STEP, K7RM1_N, K7RM2_X, K7RM2_Z, K7RM2_Y, K7RM2_STEP, K7RM2_N, K7RN_X, K7RN_Z, K7RN_Y, K7RN_STEP, K7RN_N, K7RO_X, K7RO_Z, K7RO_Y, K7RO_STEP, K7RO_N } from './k7_ramp_center.js?v=0.9.18';
 
 export { K7RL_STEP, K7RL_N, K7RM1_STEP, K7RM1_N, K7RM2_STEP, K7RM2_N, K7RN_STEP, K7RN_N, K7RO_STEP, K7RO_N };
 export const K7RL_ROUTE_INDEX = 49, K7RM1_ROUTE_INDEX = 50, K7RM2_ROUTE_INDEX = 51, K7RN_ROUTE_INDEX = 52, K7RO_ROUTE_INDEX = 53;

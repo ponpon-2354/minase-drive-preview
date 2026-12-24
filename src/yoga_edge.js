@@ -1,10 +1,10 @@
 // N7c-b: 3号渋谷線・用賀延伸エッジ（routes[8]）の構築・路面。
 // 中心線データは yoga_center.js（gen_yoga_center.py が n7c_yoga_blended.npy から生成）。縦断は点ごとの高さ YOG_Y（暫定設計・実測縦断は未入手）。
 // 大橋で背骨（west s=32768）から分岐し、用賀で終わる形（東名・環八方面は未整備）。
-import { Route } from './route.js?v=0.9.17';
-import { groundAt } from './shuto_ground.js?v=0.9.17';
-import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.17';
-import { YOG_X, YOG_Z, YOG_Y, YOG_STEP, YOG_N } from './yoga_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { groundAt } from './shuto_ground.js?v=0.9.18';
+import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.18';
+import { YOG_X, YOG_Z, YOG_Y, YOG_STEP, YOG_N } from './yoga_center.js?v=0.9.18';
 
 export { YOG_STEP, YOG_N };
 export const YOGA_EDGE_ID = 'yoga', YOGA_ROUTE_INDEX = 8;

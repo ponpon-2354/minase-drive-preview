@@ -1,10 +1,10 @@
 // N6-b: 5号池袋線エッジ（routes[6]。C1北半分 c1north の edge s=7338 から分岐 → 熊野町）の構築・路面。
 // 中心線データは ikebukuro_center.js（gen_ikebukuro_center.py 生成）。縦断は全点 12.00（暫定）。
 // 接続相手は背骨ではなく枝エッジ c1north（routes[5]）なので、drawEdgeDeck には nearRi:5 を渡す。
-import { Route } from './route.js?v=0.9.17';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.17';
-import { c1northGround } from './c1north_edge.js?v=0.9.17';
-import { IKE_X, IKE_Z, IKE_Y, IKE_STEP, IKE_N, IKE_CONN_S } from './ikebukuro_center.js?v=0.9.17';
+import { Route } from './route.js?v=0.9.18';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
+import { c1northGround } from './c1north_edge.js?v=0.9.18';
+import { IKE_X, IKE_Z, IKE_Y, IKE_STEP, IKE_N, IKE_CONN_S } from './ikebukuro_center.js?v=0.9.18';
 
 export { IKE_STEP, IKE_N };
 export const IKE_EDGE_ID = 'ikebukuro', IKE_ROUTE_INDEX = 6;

@@ -1,7 +1,7 @@
 // 東京スカイツリー：実物の位置に1基だけ。チャンクに入れず専用メッシュにして、常に描く（main.js drawWorld）。
 // 位置は OSM の経路座標と実物の座標（35.710063N 139.8107E）の相対方向・距離を、7号の各地点で当てはめたもの
 // （work-shots/fix5/sky.mjs。高さ634m・経路からの距離約2〜6km を実寸比で扱う）。
-import { GB } from './geo.js?v=0.9.17';
+import { GB } from './geo.js?v=0.9.18';
 const M = 60000 / 41300; // 1m あたりのゲーム長
 export const SKYTREE = { x: -2272, z: 9368, y: -9 };
 export function skytreeGeometry() {

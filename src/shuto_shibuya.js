@@ -1,11 +1,11 @@
 // 首都高 3号渋谷線：谷町JCT → 六本木ヒルズ → 青山 → 渋谷の谷 → 大橋JCT。西向きなので左（u>0）が南。
-import { L } from './textures.js?v=0.9.17';
-import { rng } from './math.js?v=0.9.17';
-import { kit, K } from './shuto_kit.js?v=0.9.17';
-import { surfaceY } from './shuto_town.js?v=0.9.17';
-import { groundAt, loopOutline, wetAt } from './shuto_ground.js?v=0.9.17';
-import { closedBranches } from './shuto_jct.js?v=0.9.17';
-import { rampBlocked } from './shuto_street.js?v=0.9.17';
+import { L } from './textures.js?v=0.9.18';
+import { rng } from './math.js?v=0.9.18';
+import { kit, K } from './shuto_kit.js?v=0.9.18';
+import { surfaceY } from './shuto_town.js?v=0.9.18';
+import { groundAt, loopOutline, wetAt } from './shuto_ground.js?v=0.9.18';
+import { closedBranches } from './shuto_jct.js?v=0.9.18';
+import { rampBlocked } from './shuto_street.js?v=0.9.18';
 
 const RESERVED = [[19.15, 20.35, 0], [21.45, 22.65, 0], [22.95, 23.55, 1]];
 export const reservedShibuya = (s, side) => RESERVED.some(([a, b, sd]) => (!sd || sd === side) && s >= K(a) - 25 && s < K(b) + 25);
