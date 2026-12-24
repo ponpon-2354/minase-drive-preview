@@ -1,12 +1,12 @@
 // N10y-b: 1号羽田線南側セグメント（routes[59]。大井JCT南縁〜大師橋北詰）の構築・路面・トンネル・標識。
 // 中心線は haneda_south_center.js（生成物・手編集禁止）。縦断は生成Y配列。両端とも他エッジへ接続するため drawEdgeEnd は付けない。
-import { Route } from './route.js?v=0.9.18';
-import { L } from './textures.js?v=0.9.18';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.18';
-import { groundAt } from './shuto_ground.js?v=0.9.18';
-import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.18';
-import { HANEDA_SOUTH_X, HANEDA_SOUTH_Z, HANEDA_SOUTH_Y, HANEDA_SOUTH_STEP, HANEDA_SOUTH_N, HANEDA_SOUTH_CONN_S } from './haneda_south_center.js?v=0.9.18';
+import { Route } from './route.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.19';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.19';
+import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.19';
+import { HANEDA_SOUTH_X, HANEDA_SOUTH_Z, HANEDA_SOUTH_Y, HANEDA_SOUTH_STEP, HANEDA_SOUTH_N, HANEDA_SOUTH_CONN_S } from './haneda_south_center.js?v=0.9.19';
 
 export { HANEDA_SOUTH_STEP, HANEDA_SOUTH_N, HANEDA_SOUTH_CONN_S };
 export const HANEDA_SOUTH_EDGE_ID = 'haneda_south', HANEDA_SOUTH_ROUTE_INDEX = 59;

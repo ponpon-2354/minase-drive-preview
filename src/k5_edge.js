@@ -1,11 +1,11 @@
 // N10u-b S1: K5神奈川5号大黒線エッジ（routes[40]。生麦JCT→大黒JCT、大黒方面車線）の構築・路面・標識。
 // 中心線は k5_center.js（統括生成）。縦断は Y=11.93 一定（中心線データのまま）。生麦JCTの接続は独立ランプE/F/G（k5_ramp_edge.js）。
-import { Route } from './route.js?v=0.9.18';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.18';
-import { groundAt } from './shuto_ground.js?v=0.9.18';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.18';
-import { K5_X, K5_Z, K5_Y, K5_STEP, K5_N } from './k5_center.js?v=0.9.18';
+import { Route } from './route.js?v=0.9.19';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.19';
+import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.19';
+import { K5_X, K5_Z, K5_Y, K5_STEP, K5_N } from './k5_center.js?v=0.9.19';
 
 export { K5_STEP, K5_N };
 export const K5_EDGE_ID = 'k5', K5_ROUTE_INDEX = 40;

@@ -1,9 +1,9 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.18';
-import { clamp } from './math.js?v=0.9.18';
-import { L } from './textures.js?v=0.9.18';
-import { F38G } from './miraf38_data.js?v=0.9.18';
+import { GB, hex } from './geo.js?v=0.9.19';
+import { clamp } from './math.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.19';
+import { F40G } from './miraf40_data.js?v=0.9.19';
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
   W: ['ホワイト', '#eeeeec'], PW: ['パールホワイト', '#e9e6dc'], S: ['シルバー', '#b4b8bc'], BK: ['ブラック', '#151517'],
@@ -1408,22 +1408,22 @@ function buildMiraHeadlights(gb, rows) {
       for (let i = i0; i < i1; i++) { const A0 = onDome(a[i], 0.0015), A1 = onDome(a[i + 1], 0.0015), B0 = onDome(b[i], 0.0015), B1 = onDome(b[i + 1], 0.0015); T3(A0, A1, B1, cl, cl, cl, 2); T3(A0, B1, B0, cl, cl, cl, 2); } }
   }
 }
-// ---- ミライース F38（2026-12-24 千葉確定モデル。試作生成器 mira_genF38.js の出力を変換して取り込み） ----
-// 生成器は実行時生成に約54秒かかるため、頂点データは量子化して miraf38_data.js に同梱する。
-// 変換（minase-gemini-poly/convert_f38.mjs）：2色生成の差分で塗装面を判定してゲームの tint（mat 1）へ寄せ、
+// ---- ミライース F40（2026-12-25 千葉合格モデル。試作生成器 mira_genF40.js の出力を変換して取り込み） ----
+// 生成器は実行時生成に時間がかかるため、頂点データは量子化して miraf40_data.js に同梱する。
+// 変換（minase-gemini-poly/convert_f40.mjs）：2色生成の差分で塗装面を判定してゲームの tint（mat 1）へ寄せ、
 // ガラス（生成器 mat 2）は glass グループへ分離、ヘッドライトの明るい反射面は mat 2（発光）、
 // テールの赤レンズは mat 4 へ写像済み。寸法は生成器の実測どおり全長3.395×全幅1.475×全高1.500、
-// ホイール中心 (±0.6475, 0.2775, ±1.23)、タイヤ径 0.555。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
-let _f38 = null;
-function f38Data() {
-  if (_f38) return _f38;
+// ホイール中心 (±0.6475, 0.2775, ±1.23)、タイヤ径 0.555（いずれも F40 自身の実測）。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
+let _f40 = null;
+function f40Data() {
+  if (_f40) return _f40;
   const dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
-  _f38 = {};
-  for (const k of Object.keys(F38G)) { const g = F38G[k]; _f38[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
-  return _f38;
+  _f40 = {};
+  for (const k of Object.keys(F40G)) { const g = F40G[k]; _f40[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
+  return _f40;
 }
-function f38Push(gb, grp, mirrorX = false) {
-  const { n, d, m } = f38Data()[grp], sx = mirrorX ? -1 : 1;
+function f40Push(gb, grp, mirrorX = false) {
+  const { n, d, m } = f40Data()[grp], sx = mirrorX ? -1 : 1;
   const V = i => { const q = i * 9; return [[sx * d[q] / 4000, d[q + 1] / 4000, d[q + 2] / 4000], [sx * d[q + 3] / 32767, d[q + 4] / 32767, d[q + 5] / 32767], [d[q + 6] / 1000, d[q + 7] / 1000, d[q + 8] / 1000], m[i]]; };
   for (let t = 0; t < n; t += 3) {
     const a = V(t), b = V(t + 1), c = V(t + 2);
@@ -1431,9 +1431,9 @@ function f38Push(gb, grp, mirrorX = false) {
   }
 }
 export function buildMira(gb, glassGB, opt = {}) {
-  f38Push(gb, 'body');
-  if (glassGB) f38Push(glassGB, 'glass'); else f38Push(gb, 'glass');
-  if (!opt.player) f38Push(gb, 'wheels');
+  f40Push(gb, 'body');
+  if (glassGB) f40Push(glassGB, 'glass'); else f40Push(gb, 'glass');
+  if (!opt.player) f40Push(gb, 'wheels');
 }
 // アルミ調ホイール（8本スポーク）
 export function miraWheel(gb, side) {
@@ -1457,7 +1457,7 @@ export function buildPlayerCar() {
   const body = new GB(), glass = new GB(), interior = new GB(), wheelG = new GB(), wheelR = new GB(), steer = new GB(), needle = new GB();
   buildMira(body, glass, { player: true });
   body.flat(-0.64, -1.5, 0.64, 1.5, 0.05, { c: [0.05, 0.05, 0.055], mat: 5 });
-  f38Push(wheelG, 'wheelF'); f38Push(wheelR, 'wheelF', true);
+  f40Push(wheelG, 'wheelF'); f40Push(wheelR, 'wheelF', true);
   const Wh = p.W / 2, belt = p.belt, zW = p.L / 2 - p.ws;
   const trim = { c: [0.16, 0.16, 0.17] }, beige = { c: [0.3, 0.3, 0.31] };
   // 内装：ダッシュボード

@@ -1,6 +1,6 @@
 // 路線（中心線）の抽象。S/X/Z/Y/Hd は等間隔 step の Float32Array、空間ハッシュ（40m格子）つき。
 // N0-a: LongWorld.buildRoute() から切り出した。計算は従来と同一（座標ダンプ完全一致が条件）。
-import { clamp, lerp } from './math.js?v=0.9.18';
+import { clamp, lerp } from './math.js?v=0.9.19';
 
 export class Route {
   constructor({ S, X, Z, Y, Hd, N, sStart, step }) {

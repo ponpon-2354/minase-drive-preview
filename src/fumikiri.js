@@ -2,8 +2,8 @@
 // 順序: 警報開始 → 遮断桿が下り切る → 列車通過 → 桿が上がる → 警報終了。
 // このファイルは (1) 周期の純関数 fumikiriState / (2) 静的ジオメトリの組み立て installFumikiri /
 // (3) 動的描画用の小メッシュ生成 buildFumikiriGeo を持つ。判定は kyoshu_judge.js が fumikiriState を読む。
-import { L } from './textures.js?v=0.9.18';
-import { GB } from './geo.js?v=0.9.18';
+import { L } from './textures.js?v=0.9.19';
+import { GB } from './geo.js?v=0.9.19';
 
 // ---- 周期（秒）。p = t mod 60 ----
 export const FK = {

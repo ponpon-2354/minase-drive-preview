@@ -1,15 +1,15 @@
 // 首都高：高架脇（本線から 20〜70）の空きを、低いビルと家で埋める。
 // 他の地物をすべて組んだ後にチャンクの最後の命令として走り、すでに何か立っている所（g.s の頂点）には置かない。
-import { L } from './textures.js?v=0.9.18';
-import { rng } from './math.js?v=0.9.18';
-import { K } from './shuto_kit.js?v=0.9.18';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.18';
-import { plazaEdge } from './shuto_toll.js?v=0.9.18';
-import { underBridge, cutAt } from './shuto_west.js?v=0.9.18';
-import { reservedArakawa } from './shuto_arakawa.js?v=0.9.18';
-import { rampStreets } from './shuto_street.js?v=0.9.18';
-import { closedBranches } from './shuto_jct.js?v=0.9.18';
-import { keepOpen } from './shuto_town.js?v=0.9.18';
+import { L } from './textures.js?v=0.9.19';
+import { rng } from './math.js?v=0.9.19';
+import { K } from './shuto_kit.js?v=0.9.19';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.19';
+import { plazaEdge } from './shuto_toll.js?v=0.9.19';
+import { underBridge, cutAt } from './shuto_west.js?v=0.9.19';
+import { reservedArakawa } from './shuto_arakawa.js?v=0.9.19';
+import { rampStreets } from './shuto_street.js?v=0.9.19';
+import { closedBranches } from './shuto_jct.js?v=0.9.19';
+import { keepOpen } from './shuto_town.js?v=0.9.19';
 
 const WALL = [[.9, .88, .82], [.76, .79, .81], [.92, .91, .88], [.76, .62, .52], [.68, .72, .76], [.82, .74, .62], [.58, .46, .4]];
 const ROOF = [[.3, .34, .42], [.55, .27, .2], [.25, .38, .33], [.46, .47, .48], [.62, .62, .6], [.4, .32, .27]];

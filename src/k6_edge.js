@@ -1,12 +1,12 @@
 // N10o-b: K6神奈川6号川崎線エッジ（routes[31]。湾岸線（routes[11]）の川崎浮島（edge s=26660.4）で分岐し 大師 まで）の構築・路面・トンネル・標識。
 // 中心線データは k6_center.js（gen_k6_center.py 生成）。縦断は K6_Y をそのまま使う（可変）。接続は JCT 内リンクを接続点1点へ集約（独立ランプエッジなし）。
-import { Route } from './route.js?v=0.9.18';
-import { L } from './textures.js?v=0.9.18';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.18';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.18';
-import { groundAt } from './shuto_ground.js?v=0.9.18';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.18';
-import { K6_X, K6_Z, K6_Y, K6_STEP, K6_N } from './k6_center.js?v=0.9.18';
+import { Route } from './route.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.19';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.19';
+import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.19';
+import { K6_X, K6_Z, K6_Y, K6_STEP, K6_N } from './k6_center.js?v=0.9.19';
 
 export { K6_STEP, K6_N };
 export const K6_EDGE_ID = 'k6', K6_ROUTE_INDEX = 31;

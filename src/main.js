@@ -1,31 +1,31 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.18';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.18';
-import { GB } from './geo.js?v=0.9.18';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.18';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.18';
-import { Player, SmartAssist } from './player.js?v=0.9.18';
-import { Traffic } from './traffic.js?v=0.9.18';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.18';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.18';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.18';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.18';
-import { districtCoverage } from './districts.js?v=0.9.18';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.18';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.18';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.18';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.18';
-import { Cutscene } from './cutscene.js?v=0.9.18';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.18';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.18';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.18';
-import { LDMusic } from './ld_music.js?v=0.9.18';
-import { ambienceSeason } from './ld_world.js?v=0.9.18';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.18';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.18';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.18';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.18';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.18';
+import { Renderer } from './renderer.js?v=0.9.19';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.19';
+import { GB } from './geo.js?v=0.9.19';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.19';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.19';
+import { Player, SmartAssist } from './player.js?v=0.9.19';
+import { Traffic } from './traffic.js?v=0.9.19';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.19';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.19';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.19';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.19';
+import { districtCoverage } from './districts.js?v=0.9.19';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.19';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.19';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.19';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.19';
+import { Cutscene } from './cutscene.js?v=0.9.19';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.19';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.19';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.19';
+import { LDMusic } from './ld_music.js?v=0.9.19';
+import { ambienceSeason } from './ld_world.js?v=0.9.19';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.19';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.19';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.19';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.19';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.19';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -101,7 +101,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.18', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.19', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
