@@ -7,13 +7,14 @@
 export class TexPool {
   constructor(renderer, baseUrl, opts = {}) {
     this.r = renderer; this.base = baseUrl.replace(/\/?$/, '/'); this.manifest = null;
-    this.cap = Math.min(opts.layers || 256, renderer ? renderer.poolLayers : 256); // LDMEM-3：既定層数 1,024→256（GPU確保の削減。LRU 入れ替えが増えるだけで表示は破綻しない）
+    this.cap = Math.min(opts.layers || 1024, renderer ? renderer.poolLayers : 1024); // FLICKER-4：層数を 1,024 に戻す（GPU確保 256MiB）。LDMEM-3 の 256 化はスラッシングで点滅の増幅要因になったため取りやめ
     this.map = new Map();      // key → { layer, w, h, state:'loading'|'ready'|'failed' }  （Map の挿入順＝LRU 順。使うたびに末尾へ）
     this.free = []; for (let i = this.cap - 1; i >= 0; i--) this.free.push(i);
     this.maxInflight = opts.maxInflight || 6; this.inflight = 0; this.queue = [];
     this.stats = { loaded: 0, evicted: 0, failed: 0 };
     this.onReady = null;       // (key, layer) → 利用側が描画の作り直しを判断する用
     this.onEvict = opts.onEvict || null; // (key, layer) → ready なエントリを LRU で追い出す直前/直後に呼ぶ（その層は別画像に再利用される）。代入でも可
+    this.protectedKeys = null; // FLICKER-4：近傍チャンクが使うキーの集合（利用側が定期更新）。_alloc はこの集合のキーを最後まで追い出さない
   }
   async init() { const res = await fetch(this.base + 'texpack.json'); if (!res.ok) throw new Error('texpack.json ' + res.status); this.manifest = await res.json(); return this; }
   sizeOf(key) { const m = this.manifest && this.manifest[key]; return m ? { w: m.w, h: m.h } : null; }
@@ -25,7 +26,14 @@ export class TexPool {
   }
   _alloc() {
     if (this.free.length) return this.free.pop();
-    for (const [k, e] of this.map) { if (e.state === 'ready') { this.map.delete(k); this.stats.evicted++; if (this.onEvict) this.onEvict(k, e.layer); return e.layer; } } // 最も古い ready を追い出す
+    let fallback = null;
+    for (const [k, e] of this.map) {
+      if (e.state !== 'ready') continue;
+      if (!fallback) fallback = [k, e];
+      if (this.protectedKeys && this.protectedKeys.has(k)) continue; // FLICKER-4：近傍キーは保護し、古い順でも追い出さない
+      this.map.delete(k); this.stats.evicted++; if (this.onEvict) this.onEvict(k, e.layer); return e.layer; // 最も古い ready（保護外）を追い出す
+    }
+    if (fallback) { const [k, e] = fallback; this.map.delete(k); this.stats.evicted++; if (this.onEvict) this.onEvict(k, e.layer); return e.layer; } // 全て保護対象なら最も古いものを追い出す（空きは必ず作る）
     return -1; // 全層が読み込み中
   }
   _request(key) {

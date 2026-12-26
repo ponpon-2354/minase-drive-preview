@@ -1,10 +1,10 @@
 // N10l-b S2: 東雲JCT のランプ4本（routes[25]〜[28]）。25=入口・湾岸線東行き→晴海線、26=入口・湾岸線西行き→晴海線、27=出口・晴海線→湾岸線東行き(辰巳方面)、28=出口・晴海線→湾岸線西行き(大井方面)。
 // 中心線は harumi_ramp_center.js（gen_harumi_ramps.py 生成。OSM ランプ way の実形状を弧長再サンプリング）。両端とも他エッジへ接続するため drawEdgeEnd は付けない。縦断は Y=11.93 一定（両端ホストと同高）。
-import { Route } from './route.js?v=0.9.23';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.23';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.23';
-import { harumiGround } from './harumi_edge.js?v=0.9.23';
-import { HARUMI_RAMP_Y, HIN_E_X, HIN_E_Z, HIN_E_STEP, HIN_E_N, HIN_W_X, HIN_W_Z, HIN_W_STEP, HIN_W_N, HOUT_E_X, HOUT_E_Z, HOUT_E_STEP, HOUT_E_N, HOUT_W_X, HOUT_W_Z, HOUT_W_STEP, HOUT_W_N } from './harumi_ramp_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.24';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.24';
+import { harumiGround } from './harumi_edge.js?v=0.9.24';
+import { HARUMI_RAMP_Y, HIN_E_X, HIN_E_Z, HIN_E_STEP, HIN_E_N, HIN_W_X, HIN_W_Z, HIN_W_STEP, HIN_W_N, HOUT_E_X, HOUT_E_Z, HOUT_E_STEP, HOUT_E_N, HOUT_W_X, HOUT_W_Z, HOUT_W_STEP, HOUT_W_N } from './harumi_ramp_center.js?v=0.9.24';
 
 export { HIN_E_STEP, HIN_E_N, HIN_W_STEP, HIN_W_N, HOUT_E_STEP, HOUT_E_N, HOUT_W_STEP, HOUT_W_N };
 export const HIN_E_ROUTE_INDEX = 25, HIN_W_ROUTE_INDEX = 26, HOUT_E_ROUTE_INDEX = 27, HOUT_W_ROUTE_INDEX = 28;

@@ -1,10 +1,10 @@
 // 首都高の橋脚の配置（本線・分岐共通）。柱は、本線の車道・他の分岐の車道・料金所広場・PA車線に立てない。
 // 真下が使えない所は、門型（両側の柱と横梁）や逆L型（片側の柱と横梁）にする。
 // 配置は {s, cols:[[x, z, 半幅, 下端, 上端]], beam:[[x,y,z],[x,y,z]], yaw} の列。描くのは drawPier。
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.23';
-import { closedBranches } from './shuto_jct.js?v=0.9.23';
-import { plazaEdge } from './shuto_toll.js?v=0.9.23';
-import { rampStreets } from './shuto_street.js?v=0.9.23';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.24';
+import { closedBranches } from './shuto_jct.js?v=0.9.24';
+import { plazaEdge } from './shuto_toll.js?v=0.9.24';
+import { rampStreets } from './shuto_street.js?v=0.9.24';
 
 const CELL = 40, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const CLEAR = 4.0, DEPTH = 1.15; // 下の車道に要る高さと、分岐の桁の厚み

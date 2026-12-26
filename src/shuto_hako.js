@@ -1,8 +1,8 @@
 // 箱崎PAのビル外観：JCTの左側を外壁と屋根で閉じた建物にする。ランプが建物に出入りする所は壁に開口を空ける。
 // 本線に沿う (s,u) で張るのでカーブでも車道に出ない（|u|>=14.5）。形は簡略（実物の外形は要確認）。
-import { L } from './textures.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
-import { deckHit } from './shuto_pier.js?v=0.9.23';
+import { L } from './textures.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
+import { deckHit } from './shuto_pier.js?v=0.9.24';
 
 const K = km => km * 60000 / 41.3, U0 = 14.5, U1 = 66, S0 = -45, S1 = 85, MID = K(9.7);
 export const inHakozaki = (s, u) => s > MID + S0 - 8 && s < MID + S1 + 8 && u > U0 - 3 && u < U1 + 8;

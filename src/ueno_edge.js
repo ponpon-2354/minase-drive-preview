@@ -1,11 +1,11 @@
 // N1-b: 1号上野線エッジ（routes[1]）の構築と路面描画（最小構成）。
 // 中心線データは ueno_center.js（gen_ueno_center.py が n1a_ueno_blended.npy から生成）。
 // 縦断は暫定で一定高さ（接続点 y=11.5）、地面も暫定の一定高さ（ueno_ground）。
-import { Route } from './route.js?v=0.9.23';
-import { L } from './textures.js?v=0.9.23';
-import { drawPier } from './shuto_pier.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
-import { UENO_X, UENO_Z, UENO_STEP, UENO_Y, UENO_N } from './ueno_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { L } from './textures.js?v=0.9.24';
+import { drawPier } from './shuto_pier.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
+import { UENO_X, UENO_Z, UENO_STEP, UENO_Y, UENO_N } from './ueno_center.js?v=0.9.24';
 
 export { UENO_STEP, UENO_N };
 // ld_world.js の EDGE_U / ROAD_HW と同値（循環 import を避けて複製。route.js の PROJ_ROAD_HW と同じ扱い）

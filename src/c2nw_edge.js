@@ -1,11 +1,11 @@
 // N8-b s2: C2中央環状線・西新宿〜熊野町エッジ（routes[9]）の構築・路面・山手トンネル区間の側壁＋天井。
 // 中心線データは c2nw_center.js（gen_c2nw_center.py 生成）。始端（edge s=0）は背骨 s=C2NW_JOIN_S（西新宿）から分岐、
 // 終端（M＝熊野町）は池袋線（routes[6]）の延伸終点と同点。接続相手が背骨と池袋線の2本なので drawEdgeDeck には nearRi:0 / nearRi2:6 を渡す。
-import { Route } from './route.js?v=0.9.23';
-import { L } from './textures.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.23';
-import { C2NW_X, C2NW_Z, C2NW_Y, C2NW_STEP, C2NW_N, C2NW_CONN_S } from './c2nw_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { L } from './textures.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.24';
+import { C2NW_X, C2NW_Z, C2NW_Y, C2NW_STEP, C2NW_N, C2NW_CONN_S } from './c2nw_center.js?v=0.9.24';
 
 export { C2NW_STEP, C2NW_N, C2NW_CONN_S };
 export const C2NW_EDGE_ID = 'c2nw', C2NW_ROUTE_INDEX = 9;

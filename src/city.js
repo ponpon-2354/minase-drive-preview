@@ -1,13 +1,13 @@
 // 架空都市「水瀬市」：道路ネットワーク・信号・街区・建物・駐車場・チャンク管理
 // v0.2：約4km四方（x,z = -2000〜2000）。中心市街地（1km四方）＋郊外・工業団地・ロードサイド・河川・田園・山間部
-import { GB, hex } from './geo.js?v=0.9.23';
-import { L, plateUV, PLATES } from './textures.js?v=0.9.23';
-import { rng, clamp } from './math.js?v=0.9.23';
-import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.23';
-import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.23';
-import { buildWorld } from './world.js?v=0.9.23';
-import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.23';
-import { installFumikiri } from './fumikiri.js?v=0.9.23';
+import { GB, hex } from './geo.js?v=0.9.24';
+import { L, plateUV, PLATES } from './textures.js?v=0.9.24';
+import { rng, clamp } from './math.js?v=0.9.24';
+import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.24';
+import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.24';
+import { buildWorld } from './world.js?v=0.9.24';
+import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.24';
+import { installFumikiri } from './fumikiri.js?v=0.9.24';
 
 export const LINES = [-500, -375, -250, -125, 0, 125, 250, 375, 500];
 export const XL = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
@@ -113,10 +113,24 @@ export class City {
   // 少しずつ組み立てる版：締め切り時刻（ms）まで生成し、終わったら GPU へ転送して true を返す
   buildChunkStep(ch, R, deadline) {
     if (ch.m) return true;
+    if (ch.pend && ch.pend.i > ch.cmds.length) ch.pend = null; // FLICKER-1：cmds が減っていたら組み立て途中は破棄して最初から
     const P = ch.pend || (ch.pend = { g: { s: new GB(), det: new GB(), d1: new GB(), d2: new GB(), glow: new GB(), lines: new GB(), sh: new GB(), pud: new GB(), nc0: new GB(), nc1: new GB(), nc2: new GB() }, i: 0 });
     do { if (P.i < ch.cmds.length) ch.cmds[P.i++](P.g); } while (P.i < ch.cmds.length && performance.now() < deadline);
     if (P.i < ch.cmds.length) return false;
     this.uploadChunk(ch, R, P.g); ch.pend = null; return true;
+  }
+  // FLICKER-1：dirty チャンクの「作ってから差し替え」。旧メッシュ（ch.m）を描画し続けたまま新しいジオメトリを
+  // ch.pend に組み立て、完成した時点で旧メッシュを解放して差し替える。差し替えの間にチャンクが消えることはない。
+  buildSwapStep(ch, R, deadline) {
+    if (!ch.m) return this.buildChunkStep(ch, R, deadline);
+    if (ch.pend && ch.pend.i > ch.cmds.length) ch.pend = null; // cmds が減っていたら組み立て途中は破棄して最初から
+    const P = ch.pend || (ch.pend = { g: { s: new GB(), det: new GB(), d1: new GB(), d2: new GB(), glow: new GB(), lines: new GB(), sh: new GB(), pud: new GB(), nc0: new GB(), nc1: new GB(), nc2: new GB() }, i: 0 });
+    do { if (P.i < ch.cmds.length) ch.cmds[P.i++](P.g); } while (P.i < ch.cmds.length && performance.now() < deadline);
+    if (P.i < ch.cmds.length) return false;
+    const old = ch.m;
+    this.uploadChunk(ch, R, P.g); ch.pend = null;
+    if (old && old !== ch.m) for (const k in old) R.free(old[k]); // 差し替え完了後に旧メッシュを解放する
+    return true;
   }
   buildChunk(ch, R) {
     if (ch.m) return;
@@ -127,8 +141,9 @@ export class City {
   uploadChunk(ch, R, g) {
     ch.m = { s: R.mesh(g.s.build()), det: R.mesh(g.det.build()), d1: R.mesh(g.d1.build()), d2: R.mesh(g.d2.build()), glow: R.mesh(g.glow.build()), lines: R.mesh(g.lines.build(), R.gl.LINES), sh: R.mesh(g.sh.build()), pud: R.mesh(g.pud.build()), nc0: R.mesh(g.nc0.build()), nc1: R.mesh(g.nc1.build()), nc2: R.mesh(g.nc2.build()) };
     ch.tris = (g.s.count + g.det.count + g.d1.count + g.d2.count) / 3;
+    ch.swap = false; // FLICKER-1：アップロード完了で差し替え要求は解消する
   }
-  freeChunk(ch, R) { if (!ch.m) return; for (const k in ch.m) R.free(ch.m[k]); ch.m = null; }
+  freeChunk(ch, R) { ch.swap = false; ch.again = false; if (!ch.m) return; for (const k in ch.m) R.free(ch.m[k]); ch.m = null; }
   // ---------- 衝突 ----------
   addBox(x0, z0, x1, z1, kind = 'b', y0 = -50, y1 = 1000) {
     const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), kind, y0, y1 };

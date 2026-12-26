@@ -1,11 +1,11 @@
 // N10l-b S1: 10号晴海線（東雲JCT→晴海・上り）エッジ（routes[24]）。中心線データは harumi_center.js（gen_harumi_center.py 生成）。
 // 始端（edge s=0）は東雲JCT側の本線始点。湾岸線との接続（ランプ）は後続スライス。終端は晴海（drawEdgeEnd で閉じる）。
-import { Route } from './route.js?v=0.9.23';
-import { drawEdgeDeck, drawEdgeEnd, drawRouteSign } from './ueno_edge.js?v=0.9.23';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.23';
-import { HARUMI_X, HARUMI_Z, HARUMI_Y, HARUMI_STEP, HARUMI_N } from './harumi_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { drawEdgeDeck, drawEdgeEnd, drawRouteSign } from './ueno_edge.js?v=0.9.24';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.24';
+import { HARUMI_X, HARUMI_Z, HARUMI_Y, HARUMI_STEP, HARUMI_N } from './harumi_center.js?v=0.9.24';
 
 export { HARUMI_STEP, HARUMI_N };
 export const HARUMI_EDGE_ID = 'harumi', HARUMI_ROUTE_INDEX = 24;

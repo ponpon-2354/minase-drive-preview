@@ -1,10 +1,10 @@
 // N10f-b s2: 川口線（江北→川口JCT）エッジ（routes[16]）。中心線データは kawaguchi_center.js（gen_kawaguchi_center.py 生成）。
 // 始端（edge s=0）は c2e（routes[10]）edge s=KAWAGUCHI_JOIN_S の合流ノード。終端は暫定ノードで未接続（drawEdgeEnd で閉じる）。
-import { Route } from './route.js?v=0.9.23';
-import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.23';
-import { c2eGround } from './c2e_edge.js?v=0.9.23';
-import { KAWAGUCHI_X, KAWAGUCHI_Z, KAWAGUCHI_Y, KAWAGUCHI_STEP, KAWAGUCHI_N } from './kawaguchi_center.js?v=0.9.23';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.24';
+import { c2eGround } from './c2e_edge.js?v=0.9.24';
+import { KAWAGUCHI_X, KAWAGUCHI_Z, KAWAGUCHI_Y, KAWAGUCHI_STEP, KAWAGUCHI_N } from './kawaguchi_center.js?v=0.9.24';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.24';
 
 export { KAWAGUCHI_STEP, KAWAGUCHI_N };
 export const KAWAGUCHI_EDGE_ID = 'kawaguchi', KAWAGUCHI_ROUTE_INDEX = 16;

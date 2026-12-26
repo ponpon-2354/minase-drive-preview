@@ -1,8 +1,8 @@
 // 首都高 両国JCT → 6号向島線（隅田川西岸）→ 箱崎JCT の固有地物。西行き基準：実形では隅田川は左（u>0）。
-import { L } from './textures.js?v=0.9.23';
-import { kit, K } from './shuto_kit.js?v=0.9.23';
-import { girderBridge, cableStayedBridge, suspensionBridge, deckArchBridge, tiedArchBridge } from './shuto_bridges.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
+import { L } from './textures.js?v=0.9.24';
+import { kit, K } from './shuto_kit.js?v=0.9.24';
+import { girderBridge, cableStayedBridge, suspensionBridge, deckArchBridge, tiedArchBridge } from './shuto_bridges.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
 
 const RESERVED = [[7.7, 8.38, -1], [8.38, 8.55, -1], [8.38, 9.55, 1], [9.8, 10.4, -1]];
 export const reservedRyogoku = (s, side) => RESERVED.some(([a, b, sd]) => sd === side && s >= K(a) - 25 && s < K(b) + 25);

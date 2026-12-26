@@ -1,12 +1,12 @@
 // N10p-b: 東京湾アクアラインエッジ（routes[32]。湾岸線（routes[11]）の川崎浮島（edge s=26645.4）で分岐し 木更津金田 まで）の構築・路面・トンネル・海面・島・標識。
 // 中心線データは aqua_center.js（gen_aqua_center.py 生成）。縦断は AQUA_Y をそのまま使う（可変）。接続は JCT 内リンクを接続点1点へ集約（独立ランプエッジなし）。
-import { Route } from './route.js?v=0.9.23';
-import { L } from './textures.js?v=0.9.23';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.23';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.23';
-import { groundAt } from './shuto_ground.js?v=0.9.23';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.23';
-import { AQUA_X, AQUA_Z, AQUA_Y, AQUA_STEP, AQUA_N } from './aqua_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { L } from './textures.js?v=0.9.24';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.24';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.24';
+import { groundAt } from './shuto_ground.js?v=0.9.24';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.24';
+import { AQUA_X, AQUA_Z, AQUA_Y, AQUA_STEP, AQUA_N } from './aqua_center.js?v=0.9.24';
 
 export { AQUA_STEP, AQUA_N };
 export const AQUA_EDGE_ID = 'aqualine', AQUA_ROUTE_INDEX = 32;

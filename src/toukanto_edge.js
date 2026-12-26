@@ -1,10 +1,10 @@
 // N10q-b: 東関東自動車道エッジ（routes[33]。湾岸線東（routes[19]）終端＝高谷JCT（edge s=WANGAN_EAST_LEN）から 宮野木JCT まで）の構築・路面・標識。
 // 中心線データは toukanto_center.js（gen_toukanto_center.py 生成）。縦断は TOUKANTO_Y（全線一定）をそのまま使う。高谷JCTは終端ではなく通過点。
-import { Route } from './route.js?v=0.9.23';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.23';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.23';
-import { wanganEastGround, WANGAN_EAST_LEN } from './wangan_east_edge.js?v=0.9.23';
-import { TOUKANTO_X, TOUKANTO_Z, TOUKANTO_Y, TOUKANTO_STEP, TOUKANTO_N } from './toukanto_center.js?v=0.9.23';
+import { Route } from './route.js?v=0.9.24';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.24';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.24';
+import { wanganEastGround, WANGAN_EAST_LEN } from './wangan_east_edge.js?v=0.9.24';
+import { TOUKANTO_X, TOUKANTO_Z, TOUKANTO_Y, TOUKANTO_STEP, TOUKANTO_N } from './toukanto_center.js?v=0.9.24';
 
 export { TOUKANTO_STEP, TOUKANTO_N };
 export const TOUKANTO_EDGE_ID = 'toukanto', TOUKANTO_ROUTE_INDEX = 33;

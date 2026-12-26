@@ -1,32 +1,32 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.23';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.23';
-import { GB } from './geo.js?v=0.9.23';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.23';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.23';
-import { Player, SmartAssist } from './player.js?v=0.9.23';
-import { Traffic } from './traffic.js?v=0.9.23';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.23';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.23';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.23';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.23';
-import { districtCoverage } from './districts.js?v=0.9.23';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.23';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.23';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.23';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.23';
-import { Cutscene } from './cutscene.js?v=0.9.23';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.23';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.23';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.23';
-import { LDMusic } from './ld_music.js?v=0.9.23';
-import { ambienceSeason } from './ld_world.js?v=0.9.23';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.23';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.23';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.23';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.23';
-import { initPlateauAppearance } from './plateau_appearance.js?v=0.9.23';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.23';
+import { Renderer } from './renderer.js?v=0.9.24';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.24';
+import { GB } from './geo.js?v=0.9.24';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.24';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.24';
+import { Player, SmartAssist } from './player.js?v=0.9.24';
+import { Traffic } from './traffic.js?v=0.9.24';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.24';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.24';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.24';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.24';
+import { districtCoverage } from './districts.js?v=0.9.24';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.24';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.24';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.24';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.24';
+import { Cutscene } from './cutscene.js?v=0.9.24';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.24';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.24';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.24';
+import { LDMusic } from './ld_music.js?v=0.9.24';
+import { ambienceSeason } from './ld_world.js?v=0.9.24';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.24';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.24';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.24';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.24';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.24';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.24';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -102,7 +102,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.23', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.24', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -126,7 +126,7 @@ async function boot() {
   const bar = $('lbar'), msg = $('lmsg');
   bootT.start = performance.now();
   try {
-    R = new Renderer($('gl')); initPlateauAppearance(R); // R5W-3
+    R = new Renderer($('gl')); initPlateauAppearance(R); setPlateauDirtyFocus(() => [player.x, player.z]); // R5W-3／FLICKER-2・4：テクスチャ dirty の近い順判定と近傍キー保護の中心
     bar.style.width = '15%'; msg.textContent = '道路ネットワークと街区を生成中…'; await frame();
     city = new City();
     for (const d of city.dyn || []) R.setLayer(d.lay, renderLayer(d.draw)); R.mips(); // 案内標識・橋名板
@@ -874,18 +874,21 @@ function streamChunks() {
   let want = null, wd = 1e9;
   for (const c of city.chunks) {
     const d = Math.hypot(c.x - tp[0], c.z - tp[2]);
-    if (c.dirty) { c.dirty = false; c.pend = null; if (c.m) city.freeChunk(c, R); } // 構築後に命令が増えたチャンク（Infill の後続窓など）は作り直す
-    if (c.m) { if (d > freeR) city.freeChunk(c, R); continue; }
-    if (c.pend && d > freeR) { c.pend = null; continue; }
-    if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 - (c.pend ? 200 : 0); if (pr < wd) { wd = pr; want = c; } }
+    // FLICKER-1：dirty は即時解放せず「作ってから差し替え」にする。旧メッシュは新しいものができるまで描画され続ける。
+    // 構築途中（pend のみ）のチャンクに dirty が来たら、完成した直後にもう一度差し替える（again）。
+    if (c.dirty) { c.dirty = false; if (c.m) c.swap = true; else if (c.pend) c.again = true; }
+    if (c.m) { if (d > freeR) { city.freeChunk(c, R); c.pend = null; continue; } if (!c.swap) continue; }
+    if (c.pend && d > freeR) { c.pend = null; c.again = false; continue; }
+    if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 - (c.pend ? 200 : 0) + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } // swap は表示済みなので新規構築より少し優先度を下げる
   }
   // 時間の許す限り続けて組み立てる（最低でも1回は進める）
   for (let n = 0; want && n < 4; n++) {
-    const ts = performance.now(), done = city.buildChunkStep(want, R, t0 + budget);
+    const ts = performance.now(), done = want.swap ? city.buildSwapStep(want, R, t0 + budget) : city.buildChunkStep(want, R, t0 + budget);
     if (DEV) (streamChunks.prof = streamChunks.prof || []).push([Math.round(want.x), Math.round(want.z), +(performance.now() - ts).toFixed(1), done ? 1 : 0]);
+    if (done && want.again) { want.again = false; want.swap = true; } // 構築中に来た dirty を差し替えでもう一度反映する
     if (!done || performance.now() - t0 > budget) break;
     want = null; wd = 1e9;
-    for (const c of city.chunks) { if (c.m) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4; if (pr < wd) { wd = pr; want = c; } } }
+    for (const c of city.chunks) { if (c.m && !c.swap) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } }
   }
 }
 function trainBanner(stopped, dt) {

@@ -1,7 +1,7 @@
 // 自動車教習モードの判定器の土台（K-f）。
 // 新しい kind の判定は K-g 以降で cp.kind ごとに足す。土台は通過イベントと loc / 停止 / 合図ログだけを提供する。
 // 未知の kind（将来の railway など）は node 型として扱い、通過イベントだけ出す。
-import { fumikiriState, FK } from './fumikiri.js?v=0.9.23';
+import { fumikiriState, FK } from './fumikiri.js?v=0.9.24';
 const STOP_V = 0.3, STOP_HOLD = 0.5, FRONT = 1.7;
 const EV_MAX = 2000, WINK_MAX = 500;
 const NODE_REACH = 25;

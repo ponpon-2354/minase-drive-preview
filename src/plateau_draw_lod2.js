@@ -98,9 +98,21 @@ function faceLook(f, r, npts, col, need) {
 const CHUNK_REC = new Map();
 export function plateauChunkInfo(ch) {
   const m = CHUNK_REC.get(ch); if (!m) return null;
-  const keys = new Set(); let pending = false;
-  for (const r of m.values()) { for (const k of r.keys) keys.add(k); if (r.pending) pending = true; }
-  return { keys, pending };
+  const keys = new Set(), gids = new Set(); let pending = false;
+  for (const r of m.values()) { for (const k of r.keys) keys.add(k); if (r.gids) for (const g of r.gids) gids.add(g); if (r.pending) pending = true; }
+  return { keys, pending, gids };
+}
+// FLICKER-2：gmlId の集合を実際に含むチャンクだけを返す（外観マージ／破棄時の dirty をそのエリアの建物があるチャンクに絞る用）
+export function plateauChunksWithGids(gids) {
+  const out = []; const gs = gids instanceof Set ? gids : new Set(gids);
+  for (const [ch, m] of CHUNK_REC) { let hit = false; for (const r of m.values()) { if (!r.gids) continue; for (const k of gs) if (r.gids.has(k)) { hit = true; break; } if (hit) break; } if (hit) out.push(ch); }
+  return out;
+}
+// FLICKER-4：中心 (x,z) から r 以内のチャンクが要求するテクスチャキーの集合（プールの近傍キー保護用）
+export function plateauKeysNear(x, z, r) {
+  const out = new Set();
+  for (const [ch, m] of CHUNK_REC) { if (Math.hypot(ch.x - x, ch.z - z) > r) continue; for (const rec of m.values()) for (const k of rec.keys) out.add(k); }
+  return out;
 }
 export function plateauChunksNeeding(keys) {
   const out = []; const ks = keys instanceof Set ? keys : new Set(keys);
@@ -149,8 +161,9 @@ export function drawPlateauLod2(w, buildings, opts) {
     }
   }
   for (const [ch, g] of groups) {
+    const gids = new Set(); for (const it of g.items) if (it.gmlId) gids.add(it.gmlId); // FLICKER-2：この cmd が含む棟の gmlId（dirty の範囲絞り用）
     const cmd = gb => {
-      const need = { keys: new Set(), pending: false }, seen = new Set(); // seen：棟ごとの LOD 集計を cmd 内で1回だけ数える
+      const need = { keys: new Set(), pending: false, gids }, seen = new Set(); // seen：棟ごとの LOD 集計を cmd 内で1回だけ数える
       for (const it of g.items) {
         const { r, col } = it;
         const ap = APP && it.gmlId ? APP[it.gmlId] : null;

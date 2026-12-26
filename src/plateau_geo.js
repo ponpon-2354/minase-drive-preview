@@ -3,7 +3,7 @@
 // 旧来は src/plateau_*.js（合計約432MB）を ld_world.js が静的 import していたため、起動前に全量の取得・解析が必要で
 // v0.9.20 が読み込み画面で固まった（FREEZE_V0920_INVESTIGATION.md）。ここではエリア単位で必要なときだけ
 // app/geo/<name>.bin を fetch して復号する。復号結果は元の JS データと等価な棟配列。
-import { forgetPlateauCmds } from './plateau_draw_lod2.js?v=0.9.23';
+import { forgetPlateauCmds } from './plateau_draw_lod2.js?v=0.9.24';
 const TYPE_NAME = ['ground', 'wall', 'roof', 'install', 'ceiling', 'closure', 'floor'];
 
 export function decodePlateauGeo(buf) {
@@ -99,6 +99,10 @@ const EVICT_R = 3500, REVIVE_R = 2000;
 const REGS = new Map(); // name → Set<reg>、reg = { world, fn, ran, active, added: Map<ch, cmd[]>, spots: [[x,z]...] }
 const EVICT_HOOKS = [];
 export function onPlateauAreaEvict(fn) { EVICT_HOOKS.push(fn); }
+// FLICKER-3：復帰フック（外観側の墓標解除など）。破棄→再統合の往復を抑止するため、再統合はこのフック経由に限る。
+const REVIVE_HOOKS = [];
+export function onPlateauAreaRevive(fn) { REVIVE_HOOKS.push(fn); }
+function fireReviveHooks(name) { for (const fn of REVIVE_HOOKS) { try { fn(name); } catch (e) { console.warn('plateau revive hook failed', name, e); } } }
 export function resetPlateauGeoRegs() { REGS.clear(); }
 function regFor(world, name, fn) {
   let set = REGS.get(name); if (!set) REGS.set(name, set = new Set());
@@ -131,16 +135,21 @@ function evictArea(name, set) {
 export function plateauGeoPump(x, z) {
   for (const [name, set] of REGS) {
     if (!set.size) continue;
-    let anyActive = false, anyInactive = false, dActive = Infinity, dInactive = Infinity;
+    // FLICKER-3：距離は実在建物の位置（spots）だけで測る。建物を1つも含まない空の窓登録は距離判定から除外する。
+    // 従来は「有効な登録の最近傍」で測っており、建物のある登録が非アクティブで空登録だけがアクティブなエリアでは
+    // 最近傍が Infinity になって、プレイヤーの近傍のエリアまで破棄され、再統合との往復振動が起きていた。
+    // 破棄は「実在建物の最近傍が EVICT_R より遠い」場合に限る。建物が1つも配置されていないエリアは見た目に影響しないため
+    // 従来どおり破棄する（外観の再統合は墓標で抑止されるので往復は起きない）。
+    let anyActive = false, anyInactive = false, dBldg = Infinity, hasSpots = false;
     for (const reg of set) {
       if (!reg.ran) continue;
-      const d = regMinDist(reg, x, z);
-      if (reg.active) { anyActive = true; if (d < dActive) dActive = d; }
-      else { anyInactive = true; if (d < dInactive) dInactive = d; }
+      if (reg.active) anyActive = true; else anyInactive = true;
+      if (reg.spots.length) { hasSpots = true; const d = regMinDist(reg, x, z); if (d < dBldg) dBldg = d; }
     }
     const a = AREAS.get(name);
-    if (anyActive && a && a.st === 'ready' && dActive > EVICT_R) { evictArea(name, set); continue; }
-    if (anyInactive && dInactive < REVIVE_R && (!a || a.st !== 'loading')) {
+    if (anyActive && a && a.st === 'ready' && (!hasSpots || dBldg > EVICT_R)) { evictArea(name, set); continue; }
+    if (anyInactive && hasSpots && dBldg < REVIVE_R && (!a || a.st !== 'loading')) {
+      fireReviveHooks(name);
       for (const reg of [...set]) if (reg.ran && !reg.active) drawPlateauArea(reg.world, name, reg.fn);
     }
   }
@@ -153,6 +162,7 @@ export function plateauGeoPump(x, z) {
 export function drawPlateauArea(world, name, fn) {
   const reg = regFor(world, name, fn);
   const run = data => {
+    const hadSpots = reg.spots.length > 0;
     const W = world.W, before = new Map();
     for (const ch of W.chunks) before.set(ch, ch.cmds.length);
     fn(data);
@@ -162,6 +172,9 @@ export function drawPlateauArea(world, name, fn) {
       if ((ch.m || ch.pend) && ch.cmds.length !== b0) ch.dirty = true;
       if (ch.cmds.length > b0) { reg.added.set(ch, ch.cmds.slice(b0)); reg.spots.push([ch.x, ch.z]); }
     }
+    // FLICKER-3：この登録で初めて建物が配置されたら、外観側の墓標を解除して再統合させる
+    // （登録の実行はプレイヤー近傍でしか起きないので、遠方エリアの無駄な再統合にはならない）。
+    if (!hadSpots && reg.spots.length) fireReviveHooks(name);
   };
   const data = plateauGeoData(name);
   if (data) run(data);

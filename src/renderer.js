@@ -1,6 +1,6 @@
 // 軽量WebGL2レンダラー（PS2風：頂点カラー＋ランバート＋フォグ＋単一スポットライト）
-import { STRIDE } from './geo.js?v=0.9.23';
-import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.23';
+import { STRIDE } from './geo.js?v=0.9.24';
+import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.24';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
@@ -89,7 +89,7 @@ export class Renderer {
     if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.uniform1i(this.u.uTex, 0);
     // R5I-3 プールテクスチャ（近接用 PLATEAU 外観）：ユニット1、256×256、ミップ無し（LINEAR）。層の書き込みは setPoolLayer
-    this.poolLayers = Math.max(1, Math.min(256, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))); // LDMEM-3：プール層数 1,024→256（GPU確保 256MiB→64MiB。R5L-5 の 1,024 化をメモリ対策として戻す）
+    this.poolLayers = Math.max(1, Math.min(1024, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))); // FLICKER-4：プール層数を 1,024 に戻す（GPU確保 256MiB。LDMEM-3 の 256 化はスラッシングで点滅の増幅要因になったため取りやめ）
     this.poolTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.poolTex);
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 256, 256, this.poolLayers);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
