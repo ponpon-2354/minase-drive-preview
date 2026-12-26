@@ -1,10 +1,10 @@
 // N10k-b S1: 7号小松川線・一之江以東（一之江→京葉道路接続地点）エッジ（routes[21]）。中心線データは keiyo_center.js（gen_keiyo_center.py 生成）。
 // 始端（edge s=0）は背骨 s=0（一之江）。背骨 dir-1 の本線直通。終端（京葉道路接続地点）は N10r-b で京葉道路（routes[34]）への通過点になった。
-import { Route } from './route.js?v=0.9.19';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
-import { KEIYO_X, KEIYO_Z, KEIYO_Y, KEIYO_STEP, KEIYO_N } from './keiyo_center.js?v=0.9.19';
+import { Route } from './route.js?v=0.9.20';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.20';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { KEIYO_X, KEIYO_Z, KEIYO_Y, KEIYO_STEP, KEIYO_N } from './keiyo_center.js?v=0.9.20';
 
 export { KEIYO_STEP, KEIYO_N };
 export const KEIYO_EDGE_ID = 'keiyo', KEIYO_ROUTE_INDEX = 21;

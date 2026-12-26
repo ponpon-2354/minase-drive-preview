@@ -1,26 +1,27 @@
 // 首都高の追加地物（修正ラウンド3）：区間ごとの街の顔（銀座は c1、永福は west）、箱崎の街区、
 // 4号・中央道の遮音壁の上端・金属防護柵・トラス門型標識・送電鉄塔・中央の照明、高井戸IC の南側ランプ。
 // 形は実写の雰囲気合わせで、個々の位置は地図と照合していない（要確認）。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.19';
-import { closedBranches } from './shuto_jct.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.20';
+import { closedBranches } from './shuto_jct.js?v=0.9.20';
+import { inRealSection } from './plateau_sections.js?v=0.9.20';
 
 export function buildDeco(w) {
   const { place, land, along, P, G, bx, board, ramp } = kit(w);
   const R = rng(3131), decks = closedBranches(w).flatMap(([, pts]) => pts.map(([s, u]) => w.pos(s, u)));
   // 建物を置ける場所か（水面・掘割・車道・分岐の桁を避ける）
   const free = (s, u, r) => { const p = w.pos(s, u); return !wetAt(w, p[0], p[2], r) && !w.hitsLoop(p[0], p[2], p[0], p[2], r) && !w.roadNear(p[0], p[2], -80, 120, r + 11) && !decks.some(d => Math.hypot(d[0] - p[0], d[2] - p[2]) < r + 6); };
-  const lot = (km0, km1, sides, step, u0, span, r, fn) => { for (let s = K(km0), j = 0; s < K(km1); s += step, j++) for (const sd of sides) { const u = sd * (u0 + R() * span); if (free(s, u, r) && !(Math.abs(u) < 14 && trenchAt(w, s))) land(s, gb => fn(gb, u, sd, j)); } };
+  const lot = (km0, km1, sides, step, u0, span, r, fn) => { for (let s = K(km0), j = 0; s < K(km1); s += step, j++) for (const sd of sides) { const u = sd * (u0 + R() * span); if (free(s, u, r) && !(Math.abs(u) < 14 && trenchAt(w, s))) land(s, gb => fn(gb, u, sd, j, s)); } };
 
   // 箱崎：下層の街区（左）とロータリー周りのビル
-  lot(9.68, 10.42, [1], 28, 26, 8, 10, (gb, u, sd, j) => { const h = 16 + (j * 11) % 24; bx(gb, u, -9, 0, 14, h, 20, [[.84, .82, .76], [.66, .72, .78], [.78, .62, .52]][j % 3], j % 2 ? 'OFFICE2' : 'MANSION'); bx(gb, u, h - 9, 0, 7, 2, 8, [.52, .53, .54]); });
-  lot(9.9, 10.36, [-1], 30, 114, 8, 10, (gb, u, sd, j) => Math.abs(j * 30 + K(9.9) - K(10.12)) < 20 || bx(gb, u, -9, 0, 15, 20 + (j * 13) % 26, 20, [[.9, .88, .82], [.6, .68, .76]][j % 2], 'OFFICE2'));
+  lot(9.68, 10.42, [1], 28, 26, 8, 10, (gb, u, sd, j, s) => { if (inRealSection(s)) return; const h = 16 + (j * 11) % 24; bx(gb, u, -9, 0, 14, h, 20, [[.84, .82, .76], [.66, .72, .78], [.78, .62, .52]][j % 3], j % 2 ? 'OFFICE2' : 'MANSION'); bx(gb, u, h - 9, 0, 7, 2, 8, [.52, .53, .54]); });
+  lot(9.9, 10.36, [-1], 30, 114, 8, 10, (gb, u, sd, j, s) => inRealSection(s) || Math.abs(j * 30 + K(9.9) - K(10.12)) < 20 || bx(gb, u, -9, 0, 15, 20 + (j * 13) % 26, 20, [[.9, .88, .82], [.6, .68, .76]][j % 2], 'OFFICE2'));
 
   // 芝公園〜飯倉：寺の瓦屋根と土塀、けやきの並木
-  lot(15.0, 17.3, [1], 34, 27, 12, 11, (gb, u, sd, j) => {
-    if (j % 3 === 2) { bx(gb, u, -9, 0, 14, 20, 18, [.8, .74, .66], 'OFFICE2'); return; }
+  lot(15.0, 17.3, [1], 34, 27, 12, 11, (gb, u, sd, j, s) => {
+    if (j % 3 === 2) { if (!inRealSection(s)) bx(gb, u, -9, 0, 14, 20, 18, [.8, .74, .66], 'OFFICE2'); return; }
     const wd = 8 + (j % 3) * 2;
     bx(gb, u, -9, 0, wd * 2, 1, 22, [.72, .7, .64]); bx(gb, u, -8, 0, wd * 1.6, 4.5, 15, [.88, .85, .76]);
     gb.gable(u - wd, -10, u + wd, 10, -3.5, 5, { c: [.27, .33, .35], lay: L.KAWARA, tw: 2, gc: [.88, .85, .76] });
@@ -28,7 +29,8 @@ export function buildDeco(w) {
     for (const z of [-14, 14]) w.tree(gb, 'pine', u + wd, -9, z, 1.1, w.R);
   });
   // 六本木：中層の雑居ビルとマンションが主で、間に形の違う超高層がまばらに立つ（同じ塔を並べない）
-  lot(18.95, 20.45, [1, -1], 36, 24, 16, 11, (gb, u, sd, j) => {
+  lot(18.95, 20.45, [1, -1], 36, 24, 16, 11, (gb, u, sd, j, s) => {
+    if (inRealSection(s)) return; // 案2：港区実データ区間では汎用ビルを置かない
     if (sd > 0 && Math.abs(j * 36 + K(18.95) - K(19.45)) < 90) return; // 森タワーの足元
     const k = j * 2 + (sd > 0 ? 1 : 0), kind = [0, 1, 2, 0, 3, 1, 0, 2, 4, 1, 0, 2, 5][k % 13];
     const wall = [[.86, .82, .74], [.72, .5, .4], [.9, .9, .88], [.6, .64, .68], [.8, .72, .6]][(k * 3) % 5], h = 12 + (k * 17) % 17;

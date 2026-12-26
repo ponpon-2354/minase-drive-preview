@@ -1,19 +1,21 @@
 // 首都高：沿道の帯の外側に広がる市街地（地面の区画色＋低い建物の面）。
 // 世界座標の格子で置くので、カーブの内側や路線が近づく所でも重ならない。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { K } from './shuto_kit.js?v=0.9.19';
-import { underBridge, KANPACHI } from './shuto_west.js?v=0.9.19';
-import { RAIL_KM } from './shuto_shibuya.js?v=0.9.19';
-import { closedBranches } from './shuto_jct.js?v=0.9.19';
-import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.19';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { K } from './shuto_kit.js?v=0.9.20';
+import { underBridge, KANPACHI, kanpachiDz } from './shuto_west.js?v=0.9.20';
+import { RAIL_KM } from './shuto_shibuya.js?v=0.9.20';
+import { closedBranches } from './shuto_jct.js?v=0.9.20';
+import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.20';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.20';
+import { inRealSection, NEAR_REAL, nearRealBranch } from './plateau_sections.js?v=0.9.20';
 
 const CELL = 46, NEAR = 62, FAR = 560;
 // 川・公園・墓地など建物を置かない帯 [km0, km1, 側(0=両側), 離れの上限, 緑にする]
 const OPEN = [
-  [1.76, 2.45, 0, 600, false], [8.36, 8.57, 0, 200, false], [8.55, 9.55, 1, 290, false], [10.06, 10.1, 1, 560, false, 1], [10.72, 10.84, 0, 560, false, 1], [10.6, 10.95, -1, 130, false],
-  [13.85, 14.55, 1, 160, true], [19.57, 20.38, -1, 175, true], [15.45, 16.55, -1, 210, true], [15.2, 16.9, -1, 430, true]
+  [1.76, 2.45, 0, 600, false], [8.36, 8.57, 0, 200, false], [8.55, 9.1, 1, 290, false], [9.1, 9.3, 1, 400, false], [9.3, 9.55, 1, 470, false], [9.9, 10.1, 1, 560, false, 1], [10.5, 10.72, 1, 480, false, 1], [10.72, 10.84, 0, 560, false, 1], [10.6, 10.95, -1, 130, false],
+  [13.85, 14.55, 1, 160, true], [19.57, 20.38, -1, 175, true], [15.45, 16.55, -1, 210, true], [15.2, 16.9, -1, 430, true],
+  [13.9, 14.32, 1, 540, true], [14.9, 15.2, -1, 30, false], [16.26, 16.95, 1, 30, false] // R6-10：塩入の池（u〜+510）と古川（左側・河口側）を追随
 ];
 // 名所の足元 [km, u, 前後のずれ, 半径]
 const SPOTS = [
@@ -25,12 +27,20 @@ const GROUND = [[.4, .4, .39], [.45, .43, .4], [.37, .39, .39], [.34, .41, .3], 
 const WALL = [[.9, .88, .82], [.8, .82, .83], [.93, .92, .9], [.8, .7, .6], [.72, .77, .82], [.84, .78, .68]];
 const ROOF = [[.3, .34, .42], [.55, .27, .2], [.25, .38, .33], [.5, .51, .52], [.7, .7, .68], [.4, .32, .27]];
 
+// 本線上の点 a を通る帯（半幅 half）に (x,z) が入るか。dz があれば帯は本線と直角でなく、横位置 u ごとに進行方向へ dz(u) ずれた折れ線（環八）
+function bandHit(a, x, z, half, dz) {
+  const sn = Math.sin(a.h), cs = Math.cos(a.h), t = (x - a.x) * sn + (z - a.z) * cs;
+  if (!dz) return Math.hypot(x - a.x, z - a.z) < FAR && Math.abs(t) < half;
+  const u = (x - a.x) * cs - (z - a.z) * sn;
+  return Math.abs(u) < FAR && Math.abs(t - dz(u)) < half;
+}
+
 // 建物を置かない所（川・公園・名所の足元・本線を直角に横切る道路や線路）
 export function keepOpen(w, s, u, x, z) {
   const km = s * 41.3 / 60000, side = u >= 0 ? 1 : -1, d = Math.abs(u);
   if (OPEN.some(([a, b, sd, max]) => (!sd || sd === side) && km >= a && km < b && d < max)) return true;
   if (SPOTS.some(([k, v, dz, r]) => { if (Math.abs(K(k) + dz - s) > 400) return false; const p = w.pos(K(k) + dz, v); return Math.hypot(x - p[0], z - p[2]) < r * .7 + 7; })) return true;
-  return [[KANPACHI[0], 18], [1.98, 14], [RAIL_KM, 46]].some(([k, half]) => { const a = w.at(K(k)); return Math.hypot(x - a.x, z - a.z) < FAR && Math.abs((x - a.x) * Math.sin(a.h) + (z - a.z) * Math.cos(a.h)) < half + 7; });
+  return [[KANPACHI[0], 18, kanpachiDz], [1.98, 14], [RAIL_KM, 46]].some(([k, half, dz]) => { const a = w.at(K(k)); return bandHit(a, x, z, half + 7, dz); });
 }
 
 // 地上の高さ（本線の高さとは無関係）
@@ -68,12 +78,12 @@ export function buildTown(w, win) {
   const cells = townCells(w), deck = townDeck(w);
   const spots = SPOTS.map(([km, u, dz, r]) => { const p = w.pos(K(km) + dz, u); return [p[0], p[2], r]; });
   const river = w.at(K(8.46)); // 両国橋より上流の隅田川（shuto_ryogoku.js と同じ置き方）
-  const across = [[KANPACHI[0], 16], [1.98, 12], [RAIL_KM, 44]].map(([km, half]) => [w.at(K(km)), half]); // 環八・C2・渋谷の線路の通り道（本線と直角の直線）
+  const across = [[KANPACHI[0], 16, kanpachiDz], [1.98, 12], [RAIL_KM, 44]].map(([km, half, dz]) => [w.at(K(km)), half, dz]); // 環八（実測の折れ線）・C2・渋谷の線路の通り道（本線と直角の直線）
   for (const c of cells.values()) {
     if (win && !(c.s >= win.s0 && c.s < win.s1)) continue;
     if (c.d < NEAR - 20) continue;
     const x = (c.i + .5) * CELL, z = (c.j + .5) * CELL, km = c.s * 41.3 / 60000, side = c.u >= 0 ? 1 : -1;
-    const road = across.some(([a, half]) => Math.hypot(x - a.x, z - a.z) < FAR && Math.abs((x - a.x) * Math.sin(a.h) + (z - a.z) * Math.cos(a.h)) < half + CELL / 2);
+    const road = across.some(([a, half, dz]) => bandHit(a, x, z, half + CELL / 2, dz));
         if (w.hitsLoop(x, z, x, z, 40)) continue;
     // 名所の足元と路線の近くは、地面と街路だけ敷く（黒い穴を作らない）
     const empty = c.d < NEAR || spots.some(([a, b, r]) => Math.hypot(x - a, z - b) < r + CELL / 2);
@@ -87,6 +97,7 @@ export function buildTown(w, win) {
     let street = false;
     for (let a = -20; a <= 20 && !street; a += 8) for (let b = -20; b <= 20; b += 8) if (rampStreets(w).has(x + a, z + b)) { street = true; break; }
     const dist = c.d;
+    const demote = (inRealSection(c.s) && c.d < NEAR_REAL) || nearRealBranch(x, z); // 案2：実データ区間の近景はランダム建物を置かない（地面・緑・街路は従来どおり）
     w.W.add(x, z, g => {
       const R = rng((c.i * 7349 + c.j * 9151 + 17) >>> 0), h = far ? CELL / 2 : CELL / 2 - 3, gy = y + .12;
       if (c.d < NEAR || wetAt(w, x, z, CELL * .55)) return; // 道の色の地面は shuto_ground.js
@@ -97,6 +108,7 @@ export function buildTown(w, win) {
         for (let k = 0; k < (park ? (near ? 2 : 11) : 3); k++) w.tree(g.s, k % 5 === 4 ? 'pine' : 'green', x - 19 + R() * 38, y - .2, z - 19 + R() * 38, (park ? 1.4 : 1) + R() * .7, R);
         return;
       }
+      if (demote) return;
       if (street || bare || (side > 0 && km > 9.55 && km < 9.9 && c.d < 105) || (side > 0 && km > 40.95 && km < 41.34 && c.d < 130) || deck.has(key(c.i, c.j)) || (c.d < 165 && underBridge(c.s, CELL / 2))) return;
       // 区画の使い方を区間ごとに変える（同じ4棟の並びを繰り返さない）
       const [pFactory, pDanchi, pHouses, pLot, pTower] = km < 8.5 ? [.2, .16, .34, .01, 0] // 江東・江戸川：町工場と団地

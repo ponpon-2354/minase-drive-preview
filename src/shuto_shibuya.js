@@ -1,16 +1,17 @@
 // 首都高 3号渋谷線：谷町JCT → 六本木ヒルズ → 青山 → 渋谷の谷 → 大橋JCT。西向きなので左（u>0）が南。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { surfaceY } from './shuto_town.js?v=0.9.19';
-import { groundAt, loopOutline, wetAt } from './shuto_ground.js?v=0.9.19';
-import { closedBranches } from './shuto_jct.js?v=0.9.19';
-import { rampBlocked } from './shuto_street.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { surfaceY } from './shuto_town.js?v=0.9.20';
+import { groundAt, loopOutline, wetAt } from './shuto_ground.js?v=0.9.20';
+import { closedBranches } from './shuto_jct.js?v=0.9.20';
+import { rampBlocked } from './shuto_street.js?v=0.9.20';
+import { inRealSection } from './plateau_sections.js?v=0.9.20';
 
 const RESERVED = [[19.15, 20.35, 0], [21.45, 22.65, 0], [22.95, 23.55, 1]];
 export const reservedShibuya = (s, side) => RESERVED.some(([a, b, sd]) => (!sd || sd === side) && s >= K(a) - 25 && s < K(b) + 25);
 export const COVER = [18.45, 18.8]; // 谷町JCT直後の蓋掛け
-export const RAIL_KM = 21.93; // 渋谷駅（JR）の線路が本線の下を直角に横切る位置
+export const RAIL_KM = 22.13; // 渋谷駅（JR）の線路が本線の下を直角に横切る位置
 export const shibuyaDip = s => { const t = Math.abs(s * 41.3 / 60000 - 22) / .5; return t >= 1 ? 0 : 8 * Math.min(1, (1 - t * t) * 1.35); }; // 谷の深さ
 export function buildShibuya(w) {
   const { place, land, along, P, flat, face, bx, board, sideBoard, tree, ramp, overpass } = kit(w);
@@ -62,7 +63,7 @@ export function buildShibuya(w) {
   }, true);
   const hills = w.greenSign(['六本木ヒルズ', '森タワー ↖'], { bg: '#0b4f8a', scale: 1.5 });
   for (const km of [19.12, 19.34]) place(K(km), gb => { for (const x of [11.4, 17.6]) bx(gb, x, -9, 0, .3, 14, .3, [.6, .62, .62]); board(gb, 18, 11, 2.4, 6, 0, hills); }, true);
-  land(K(19.62), gb => { for (const [x, z, h] of [[62, 30, 74], [88, -10, 66]]) bx(gb, x, -9, z, 18, h, 22, [.7, .6, .5], 'MANSION'); }, true);
+  if (!inRealSection(K(19.62))) land(K(19.62), gb => { for (const [x, z, h] of [[62, 30, 74], [88, -10, 66]]) bx(gb, x, -9, z, 18, h, 22, [.7, .6, .5], 'MANSION'); }, true);
 
   // ───────── 青山トンネル前後：右の高台に青山学院（赤レンガと時計塔）、左は低層と緑 ─────────
   for (const [km, h] of [[20.72, 11], [20.82, 13]]) land(K(km), gb => { bx(gb, -34, -9, 0, 20, h, 40, [.66, .32, .24], 'OFFICE2'); gb.gable(-44, -20, -24, 20, h - 9, 4, { c: [.34, .38, .42], lay: L.KAWARA, tw: 2, gc: [.66, .32, .24] }); });
@@ -72,11 +73,13 @@ export function buildShibuya(w) {
   // 青山：本線の両脇まで中低層のビルと住宅が建て込む（トンネルの箱が単独で立って見えないように）
   const A = rng(2070), wallA = [[.88, .85, .78], [.76, .6, .5], [.72, .76, .8], [.9, .9, .88], [.66, .62, .56]];
   for (let s = K(20.4), j = 0; s < K(21.32); s += 12.5, j++) land(s, gb => {
+    const real = inRealSection(s); // 案2：実データ区間では建物を描かない（A() の消費順は不変）
     for (const sd of [1, -1]) for (const u0 of [18, 31, 45, 58]) {
       if (A() < .08 || (sd < 0 && u0 < 50 && s > K(20.69) && s < K(20.9))) continue; // 右手の青山学院は残す
       const u = u0 + A() * 2 - 1, x = sd * u, p = w.pos(s, sd * u);
       if (rampBlocked(w, p[0], p[2], s)) continue;
       const wd = 9 + A() * 2, ht = 6 + A() * (u0 < 20 ? 10 : 20), c = wallA[(A() * 5) | 0];
+      if (real) continue;
       if (ht < 11 && u0 > 20) { bx(gb, x, -9, 0, wd, ht, 10, c); gb.gable(x - wd / 2, -5, x + wd / 2, 5, ht - 9, 2.2, { c: [.34, .36, .42], lay: L.KAWARA, tw: 2, gc: c }); }
       else { bx(gb, x, -9, 0, wd, ht, 11, c, 'OFFICE2'); bx(gb, x, ht - 9, 0, wd * .5, 1.2, 4, [.55, .56, .55]); }
     }
@@ -91,7 +94,7 @@ export function buildShibuya(w) {
     if (Math.abs(s - K(RAIL_KM)) < 78) continue; // 線路の通り道
     const near = 1 - Math.min(1, Math.abs(s - K(22.05)) / 420); // 駅に近いほど高い
     const n = j * 2 + (sd > 0 ? 1 : 0), h = 11 + (n * 7) % 13 + near * (10 + (n * 13) % 22), wd = 10 + n % 5, dp = 13 + (n * 3) % 5, x = sd * (14.5 + wd / 2);
-    place(s, gb => {
+    if (!inRealSection(s)) place(s, gb => {
       bx(gb, x, -9, 0, wd, h + 9, dp, cols[(n * 3) % 7], n % 3 ? 'OFFICE2' : 'OFFICE');
       // 進行方向を向いた壁面看板（縦に重ねる）と、道路を向いた看板、屋上の広告塔
       for (let k = 0, y = 2; y < h - 3.5 && k < 3; k++, y += 4.6) if ((n + k) % 4 !== 3) board(gb, x + wd * .46, x - wd * .46, y, y + 3.4, -dp / 2 - .12, ads[(n + k * 3) % ads.length]);
@@ -100,7 +103,7 @@ export function buildShibuya(w) {
       if (n % 7 === 3) board(gb, x + wd * .5, x - wd * .5, h - 9, h - 1, -dp / 2 - .2, ads[6]);
     });
     // 後ろの2列目（谷の斜面を埋める雑居ビル）
-    if (j % 2 === 0) land(s + 9, gb => { const k = n * 5 + 1; bx(gb, sd * (38 + k % 7), -9, 0, 14, 16 + (k * 11) % 20 + near * 14, 22, cols[k % 7], k % 2 ? 'OFFICE2' : 'MANSION'); });
+    if (j % 2 === 0 && !inRealSection(s + 9)) land(s + 9, gb => { const k = n * 5 + 1; bx(gb, sd * (38 + k % 7), -9, 0, 14, 16 + (k * 11) % 20 + near * 14, 22, cols[k % 7], k % 2 ? 'OFFICE2' : 'MANSION'); });
   }
   // 右（北）の少し奥：SHIBUYA 109（銀色の円筒）と QFRONT（ガラス面の大型映像）
   const s109 = w.greenSign(['SHIBUYA', '109'], { bg: '#c2185b', scale: 1.5 }), qf = w.greenSign(['QFRONT'], { bg: '#006a86', scale: 1.8 });
@@ -114,22 +117,22 @@ export function buildShibuya(w) {
   // 渋谷駅：谷の底から立つ鉄道高架を本線が直角にまたぐ。ホームと屋根、緑の帯の山手線と埼京線
   const eki = w.greenSign(['渋谷駅', 'JR 山手線'], { bg: '#0b6b3a', scale: 1.6 });
   place(K(RAIL_KM), gb => {
-    const Y = -5.2, W = 38; // 軌道の高さと幅の半分
+    const Y = -5.2, W = 42; // 軌道の高さと幅の半分
     gb.box(-260, Y - 1.4, -W, 260, Y, W, { c: [.34, .33, .32], lay: L.ROCK, bottom: true });
     // 線路ごとの道床の間は保線通路（明るい帯）で分け、駅ビルが線路の上をまたぐ（一面の平面に見せない）
-    for (const z of [-34, -24, -7, 0, 7, 24, 34]) gb.box(-260, Y, z - .7, 260, Y + .12, z + .7, { c: [.6, .6, .58] });
+    for (const z of [-40, -30, -21, -12, 0, 12, 21, 30, 40]) gb.box(-260, Y, z - .7, 260, Y + .12, z + .7, { c: [.6, .6, .58] });
     for (const [x0, x1, h] of [[-92, -46, 17], [44, 82, 12], [140, 175, 9]]) { gb.box(x0, Y + 6.8, -W - 2, x1, Y + 6.8 + h, W + 2, { c: [.66, .66, .64], side: { lay: L.OFFICE2, tw: 5, th: 7 }, bottom: true }); gb.box(x0 + 4, Y + 6.8 + h, -W + 8, x1 - 4, Y + 8.4 + h, W - 8, { c: [.55, .57, .58] }); for (const x of [x0 + 1, x1 - 1]) for (const z of [-W + 1, W - 1]) bx(gb, x, Y, z, 1.4, 6.8, 1.4, [.7, .7, .68]); }
     for (const z of [-W, W]) { gb.box(-260, Y, z - .4, 260, Y + 1.1, z + .4, { c: [.8, .78, .72] }); }
     for (let x = -250; x <= 250; x += 22) if (Math.abs(x) > 18) for (const z of [-W + 3, 0, W - 3]) bx(gb, x, -9, z, 3, 9 + Y - 1.4, 3, [.66, .65, .6]);
     for (const x of [-18, 18]) for (const z of [-W + 3, W - 3]) bx(gb, x, -9, z, 3.4, 9 + Y - 1.4, 3.4, [.66, .65, .6]);
-    const tracks = [-30, -18, 18, 30];
+    const tracks = [-39, -3, 3, 39];
     for (const z of tracks) for (const d of [-1.2, 1.2]) gb.box(-260, Y, z + d - .18, 260, Y + .3, z + d + .18, { c: [.78, .76, .74] });
     // ホームと屋根（両側に張り出す駅）
     for (const [x0, x1] of [[-110, -16], [16, 90]]) {
-      for (const z of [-24, 24]) { gb.box(x0, Y, z - 3, x1, Y + 1.2, z + 3, { c: [.82, .8, .74] }); gb.box(x0, Y + 1.2, z - 3, x1, Y + 1.35, z - 2.5, { c: [.95, .8, .1] }); gb.box(x0, Y + 4.6, z - 3.6, x1, Y + 5, z + 3.6, { c: [.35, .5, .45], bottom: true }); for (let x = x0 + 4; x < x1; x += 12) bx(gb, x, Y + 1.2, z, .4, 3.4, .4, [.5, .5, .52]); }
+      for (const z of [-21, 21]) { gb.box(x0, Y, z - 3, x1, Y + 1.2, z + 3, { c: [.82, .8, .74] }); gb.box(x0, Y + 1.2, z - 3, x1, Y + 1.35, z - 2.5, { c: [.95, .8, .1] }); gb.box(x0, Y + 4.6, z - 3.6, x1, Y + 5, z + 3.6, { c: [.35, .5, .45], bottom: true }); for (let x = x0 + 4; x < x1; x += 12) bx(gb, x, Y + 1.2, z, .4, 3.4, .4, [.5, .5, .52]); }
     }
     // 電車（10m級の車体を並べる）：山手線（黄緑）と埼京線（緑）
-    for (const [x0, z, n, col] of [[-100, -30, 7, [.55, .8, .15]], [30, -18, 6, [.55, .8, .15]], [-130, 18, 6, [.05, .55, .3]], [20, 30, 7, [.05, .55, .3]]]) for (let c = 0; c < n; c++) {
+    for (const [x0, z, n, col] of [[-100, -39, 7, [.55, .8, .15]], [30, -3, 6, [.55, .8, .15]], [-130, 3, 6, [.05, .55, .3]], [20, 39, 7, [.05, .55, .3]]]) for (let c = 0; c < n; c++) {
       const x = x0 + c * 12.6;
       gb.box(x, Y + .4, z - 2, x + 12, Y + 4, z + 2, { c: [.9, .91, .92] }); gb.box(x + .5, Y + 2.1, z - 2.06, x + 11.5, Y + 3.2, z + 2.06, { c: [.15, .22, .3] }); gb.box(x, Y + 1.1, z - 2.08, x + 12, Y + 1.8, z + 2.08, { c: col }); gb.box(x + .6, Y + 4, z - 1.4, x + 11.4, Y + 4.4, z + 1.4, { c: [.55, .57, .6] });
     }
@@ -179,13 +182,14 @@ export function buildShibuya(w) {
         const a = (i + (ring % 2) * .5) / n * Math.PI * 2, x = L0.x + Math.cos(a) * r, z = L0.z + Math.sin(a) * r, wd = 11 + G() * 6, h = 9 + G() * (ring ? 22 : 12), c = [[.9, .88, .82], [.76, .8, .84], [.8, .68, .6], [.93, .93, .9]][(G() * 4) | 0];
         let best = null, bd = 1e9; for (const [p, s] of near) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = s; } }
         const u = (x - w.at(best).x) * Math.cos(w.at(best).h) - (z - w.at(best).z) * Math.sin(w.at(best).h), y = surfaceY(w, best, bd * (u >= 0 ? 1 : -1));
+        if (inRealSection(best)) continue; // 案2：実データ区間では汎用の街区ビルを置かない（G() は消費済み）
         if (wetAt(w, x, z, wd) || w.roadNear(x, z, -80, 120, wd + 12) || decks.some(p => Math.hypot(p[0] - x, p[2] - z) < wd + 8)) continue;
         w.W.add(x, z, g => g.s.box(x - wd / 2, y - 6, z - wd / 2, x + wd / 2, y + h, z + wd / 2, { c, side: { lay: h > 18 ? L.OFFICE2 : L.HOUSE, tw: h > 18 ? 5 : 3.5, th: h > 18 ? 12 : 2.9 } }));
       }
     }
   }
   place(K(23.15), gb => board(gb, 21, 11.2, 3.2, 6.6, 0, ohashi));
-  place(K(23.12), gb => { for (const [x, z, h] of [[82, -40, 165], [96, -110, 118]]) { bx(gb, x, -9, z, 28, h, 28, [.8, .74, .66], 'MANSION'); bx(gb, x, h - 9, z, 20, 5, 20, [.55, .5, .45]); } }, true);
+  if (!inRealSection(K(23.12))) place(K(23.12), gb => { for (const [x, z, h] of [[82, -40, 165], [96, -110, 118]]) { bx(gb, x, -9, z, 28, h, 28, [.8, .74, .66], 'MANSION'); bx(gb, x, h - 9, z, 20, 5, 20, [.55, .5, .45]); } }, true);
   // 大橋の筒の内側：山手トンネル入口からしばらくは打ち放しコンクリートの壁とリブ（C2へ下る周回路）
   const loop = w.greenSign(['大橋JCT', '40 急カーブ'], { bg: '#b8860b', scale: 1.4 });
   along(23.52, 24.4, 14, (g, s, e) => {

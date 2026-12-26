@@ -1,13 +1,13 @@
 // N10s-b: K1神奈川1号横羽線エッジ（routes[35]。大師JCT〜石川町JCT手前）の構築・路面・トンネル・標識。
 // 中心線は k1_center.js（統括生成）。縦断は Y=11.93 一定（中心線データのまま）。大師の接続は独立ランプC/D（daishi_ramp_edge.js）。
-import { Route } from './route.js?v=0.9.19';
-import { L } from './textures.js?v=0.9.19';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.19';
-import { K6_LEN } from './k6_edge.js?v=0.9.19';
-import { K1_X, K1_Z, K1_Y, K1_STEP, K1_N } from './k1_center.js?v=0.9.19';
+import { Route } from './route.js?v=0.9.20';
+import { L } from './textures.js?v=0.9.20';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.20';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.20';
+import { K6_LEN } from './k6_edge.js?v=0.9.20';
+import { K1_X, K1_Z, K1_Y, K1_STEP, K1_N } from './k1_center.js?v=0.9.20';
 
 export { K1_STEP, K1_N };
 export const K1_EDGE_ID = 'k1', K1_ROUTE_INDEX = 35;

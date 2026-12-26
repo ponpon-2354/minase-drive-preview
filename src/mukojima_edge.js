@@ -1,10 +1,10 @@
 // N3-b: 6号向島線エッジ（routes[3]）の構築（データのみ。描画・LongDrive 対応は次セッション）。
 // 中心線データは mukojima_center.js（gen_mukojima_center.py が n3a_mukojima_blended.npy から生成）。
 // 縦断は暫定で一定高さ（接続点 y=12.00）、地面も暫定の一定高さ（mukojimaGround）。
-import { Route } from './route.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
-import { MUKOJIMA_X, MUKOJIMA_Z, MUKOJIMA_STEP, MUKOJIMA_Y, MUKOJIMA_N } from './mukojima_center.js?v=0.9.19';
+import { Route } from './route.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.20';
+import { MUKOJIMA_X, MUKOJIMA_Z, MUKOJIMA_STEP, MUKOJIMA_Y, MUKOJIMA_N } from './mukojima_center.js?v=0.9.20';
 
 export { MUKOJIMA_STEP, MUKOJIMA_N };
 export const MUKOJIMA_EDGE_ID = 'mukojima', MUKOJIMA_ROUTE_INDEX = 3;

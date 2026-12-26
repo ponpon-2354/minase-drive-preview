@@ -1,15 +1,16 @@
 // 首都高：高架脇（本線から 20〜70）の空きを、低いビルと家で埋める。
 // 他の地物をすべて組んだ後にチャンクの最後の命令として走り、すでに何か立っている所（g.s の頂点）には置かない。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { K } from './shuto_kit.js?v=0.9.19';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.19';
-import { plazaEdge } from './shuto_toll.js?v=0.9.19';
-import { underBridge, cutAt } from './shuto_west.js?v=0.9.19';
-import { reservedArakawa } from './shuto_arakawa.js?v=0.9.19';
-import { rampStreets } from './shuto_street.js?v=0.9.19';
-import { closedBranches } from './shuto_jct.js?v=0.9.19';
-import { keepOpen } from './shuto_town.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { K } from './shuto_kit.js?v=0.9.20';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.20';
+import { plazaEdge } from './shuto_toll.js?v=0.9.20';
+import { underBridge, cutAt } from './shuto_west.js?v=0.9.20';
+import { reservedArakawa } from './shuto_arakawa.js?v=0.9.20';
+import { rampStreets } from './shuto_street.js?v=0.9.20';
+import { closedBranches } from './shuto_jct.js?v=0.9.20';
+import { keepOpen } from './shuto_town.js?v=0.9.20';
+import { inRealSection, nearRealBranch } from './plateau_sections.js?v=0.9.20';
 
 const WALL = [[.9, .88, .82], [.76, .79, .81], [.92, .91, .88], [.76, .62, .52], [.68, .72, .76], [.82, .74, .62], [.58, .46, .4]];
 const ROOF = [[.3, .34, .42], [.55, .27, .2], [.25, .38, .33], [.46, .47, .48], [.62, .62, .6], [.4, .32, .27]];
@@ -33,6 +34,8 @@ export function buildInfill(w, win) {
     const s = 40 + 14 * j; if (s >= w.ROUTE_LEN - 60 || (win && s >= win.s1)) break;
     for (const sd of [1, -1]) for (let row = 0; row < 4; row++) {
     const km = s * 41.3 / 60000, R = rng((j * 977 + row * 31 + (sd > 0 ? 7 : 3)) >>> 0), u = sd * ((km > 28 && km < 32 ? 24.5 : 21) + row * 15 + R() * 2 + (R() - .5) * 7), p = w.pos(s + (R() - .5) * 11, u), x = p[0], z = p[2];
+    if (inRealSection(s)) continue; // 案2：実データ区間の近景は PLATEAU のみ
+    if (nearRealBranch(x, z)) continue; // 案2（枝路線：深川線）：枝の実データ回廊（中心線から NEAR_REAL 以内）は PLATEAU のみ
     if (w.inTunnelS(s) || reservedArakawa(s) || underBridge(s, 9) || plazaEdge(s, sd) > 11) continue;
     if (w.fac.some(f => f.side === sd && s > f.s - 260 && s < f.s + 480)) continue;
     if (sd > 0 && ((km > 33.1 && km < 34) || km > 40.85 || (km > 9.55 && km < 10.45))) continue; // 高井戸の南側ランプ・調布出口・箱崎の下層

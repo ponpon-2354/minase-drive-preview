@@ -1,18 +1,21 @@
 // 首都高 両国JCT → 6号向島線（隅田川西岸）→ 箱崎JCT の固有地物。西行き基準：実形では隅田川は左（u>0）。
-import { L } from './textures.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { girderBridge, cableStayedBridge, suspensionBridge, deckArchBridge, tiedArchBridge } from './shuto_bridges.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { girderBridge, cableStayedBridge, suspensionBridge, deckArchBridge, tiedArchBridge } from './shuto_bridges.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
 
 const RESERVED = [[7.7, 8.38, -1], [8.38, 8.55, -1], [8.38, 9.55, 1], [9.8, 10.4, -1]];
 export const reservedRyogoku = (s, side) => RESERVED.some(([a, b, sd]) => sd === side && s >= K(a) - 25 && s < K(b) + 25);
 // 竪川の上は両側の高欄を透かして川面を見せる。両国の手前は右（北）の高欄を透かして、上流の橋を見せる
-export const openRail = (s, side) => (s > K(1.8) && s < K(2.45)) || (s > K(21.84) && s < K(22.0)) || (s > K(2.5) && s < K(8.0)) || (side < 0 && s > K(8.08) && s < K(8.38)) || (side > 0 && s > K(8.55) && s < K(9.56)) || (s > K(10.73) && s < K(10.83)); // 後半は日本橋川と、6号左の隅田川を見せる
+export const openRail = (s, side) => (s > K(1.8) && s < K(2.45)) || (s > K(21.84) && s < K(22.0)) || (s > K(3.21) && s < K(8.42)) || (side < 0 && s > K(8.08) && s < K(8.38)) || (side > 0 && s > K(8.55) && s < K(9.56)) || (s > K(10.73) && s < K(10.83)); // 後半は日本橋川と、6号左の隅田川を見せる
 export function buildRyogoku(w) {
   const { place, land, along, P, G, gflat, flat, face, bx, board, sideBoard, tree, ramp, overpass } = kit(w);
 
   // ───────── 隅田川の対岸（左）：隅田川テラスと街並み。水面と護岸は shuto_ground.js ─────────
-  along(8.75, 9.46, 20, (g, s, e) => { gflat(g, s, e, 214, 225, .14, { c: [.42, .58, .32], lay: L.GRASS }); gflat(g, s, e, 225, 265, .1, { c: [.52, .52, .51], lay: L.ASPHALT }); });
+  // 対岸（川の左岸＝u の大きい側）の u。川は 8.75:202／9.0:180／9.25:319／9.5:428 と本線から離れる（R6-8。shuto_ground.js の隅田川の中心＋半幅）。テラス・街並みはこれに追随
+  const FARB = [[8.75, 202], [9.0, 180], [9.25, 319], [9.5, 428]];
+  const farU = s => { const km = s * 41.3 / 60000; let i = 0; while (i < FARB.length - 2 && FARB[i + 1][0] < km) i++; const [k0, u0] = FARB[i], [k1, u1] = FARB[i + 1]; return u0 + (u1 - u0) * Math.max(0, Math.min(1, (km - k0) / (k1 - k0))); };
+  along(8.75, 9.46, 20, (g, s, e) => { const fs = farU(s), fe = farU(e), q = (a, b, y, o) => g.s.quadN(G(s, fs + a, y), G(s, fs + b, y), G(e, fe + b, y), G(e, fe + a, y), [0, 1, 0], o); q(4, 15, .14, { c: [.42, .58, .32], lay: L.GRASS }); q(15, 55, .1, { c: [.52, .52, .51], lay: L.ASPHALT }); });
   // 両国大橋（首都高）：川に立つ橋脚、側面の桁、高い欄干と灯り、両端の親柱と橋名
   along(8.38, 8.55, 8, (g, s, e) => {
     for (const sd of [1, -1]) {
@@ -33,14 +36,15 @@ export function buildRyogoku(w) {
   place(K(8.385) - 4, gb => { bx(gb, 11.6, 0, 0, .3, 2.6, .3, [.6, .62, .62]); board(gb, 17.6, 11.4, 2.4, 5.8, 0, ohashi); });
   for (let s = K(8.75), j = 0; s < K(9.45); s += 31, j++) land(s, gb => {
     const c = [[.84, .82, .76], [.7, .74, .78], [.8, .68, .6], [.9, .9, .9]][j % 4];
-    bx(gb, 237 + (j % 3) * 9, -9, 0, 16, 12 + (j * 7) % 22, 22, c, 'OFFICE2');
-    tree(gb, 217, -9, 8, 1.1);
+    const f = farU(s);
+    bx(gb, f + 27 + (j % 3) * 9, -9, 0, 16, 12 + (j * 7) % 22, 22, c, 'OFFICE2');
+    tree(gb, f + 7, -9, 8, 1.1);
   });
   // ───────── 隅田川の橋（形は shuto_bridges.js） ─────────
   const nameplate = (km, name, bg, sd) => { const lay = w.greenSign([name], { bg, scale: 2.4 }); place(K(km) - 6, gb => { bx(gb, sd * 11.6, 0, 0, .3, 3.2, .3, [.6, .62, .62]); board(gb, sd > 0 ? 17 : -11.2, sd > 0 ? 11.2 : -17, 2.2, 3.9, 0, lay); }); };
-  // 新大橋・清洲橋（左）。橋は本線と直角に川を渡る
-  land(K(8.98), gb => cableStayedBridge(gb, 13, 213, 2, -4.5), true, 2.9);
-  land(K(9.38), gb => suspensionBridge(gb, 13, 213, 2, -4.5), true, 2.9);
+  // 新大橋・清洲橋（左）。橋は本線と直角に川を渡る（R6-8：川の位置が本線から離れたので長さ・位置を追随。新大橋は川 u≒18〜180、清洲橋は u≒170〜380）
+  land(K(8.98), gb => cableStayedBridge(gb, 8, 192, 2, -4.5), true, 2.9);
+  land(K(9.38), gb => suspensionBridge(gb, 155, 395, 2, -4.5), true, 2.9);
   // 両国橋・蔵前橋・吾妻橋は渡河点より上流（北）。自車の高架に隠れないよう、橋面は路面より少し高くしてある。実形どおり 7号の東側から右前方に斜めに見える。
   // 川は南北、橋は東西。北向きの川を世界座標で作る（距離は圧縮：実距離は約0.2/0.8/2.1km北）
   {
@@ -75,13 +79,14 @@ export function buildRyogoku(w) {
   }, true);
   land(K(7.8), gb => { const x = -262; for (const dx of [-9, 9]) for (const dz of [-12, 12]) bx(gb, x + dx, -9, dz, 5, 22, 5, [.74, .73, .7]); bx(gb, x, 13, 0, 40, 6, 60, [.84, .84, .82]); bx(gb, x, 19, 0, 46, 8, 66, [.78, .79, .78]); bx(gb, x, 27, 0, 30, 4, 50, [.66, .68, .7]); }, true);
 
-  // 総武線（高速と国技館の間を東西に走る高架の鉄道）
+  // 総武線（高速の背骨と平行に走る高架の鉄道。実測：国技館（u=-250）のさらに向こう、実約410m＝k=1.436で u≈-590。R6-11で -150 から補正）
+  const U = -590; // 総武線の高架の u
   along(7.55, 8.36, 24, (g, s, e) => {
-    g.s.beam(G(s, -150, 9), G(e, -150, 9), 2, { c: [.66, .65, .6] });
-    for (const d of [-5, 5]) { g.s.beam(G(s, -150 + d, 10.4), G(e, -150 + d, 10.4), 1, { c: [.8, .78, .72] }); g.det.beam(G(s, -150 + d * .4, 10.2), G(e, -150 + d * .4, 10.2), .25, { c: [.45, .4, .36] }); }
-    const p = G(s, -150, 8); g.s.box(p[0] - 1.5, groundAt(s) - 1, p[2] - 1.5, p[0] + 1.5, p[1], p[2] + 1.5, { c: [.68, .67, .63] });
+    g.s.beam(G(s, U, 9), G(e, U, 9), 2, { c: [.66, .65, .6] });
+    for (const d of [-5, 5]) { g.s.beam(G(s, U + d, 10.4), G(e, U + d, 10.4), 1, { c: [.8, .78, .72] }); g.det.beam(G(s, U + d * .4, 10.2), G(e, U + d * .4, 10.2), .25, { c: [.45, .4, .36] }); }
+    const p = G(s, U, 8); g.s.box(p[0] - 1.5, groundAt(s) - 1, p[2] - 1.5, p[0] + 1.5, p[1], p[2] + 1.5, { c: [.68, .67, .63] });
   });
-  land(K(7.95), gb => { for (let c = 0; c < 8; c++) { const z = c * 11 - 44; gb.box(-152, 1.4, z, -148, 5, z + 10.4, { c: [.9, .91, .92] }); gb.box(-147.95, 3, z + .6, -147.9, 4.2, z + 9.8, { c: [.15, .22, .3] }); gb.box(-147.94, 2, z, -147.89, 2.7, z + 10.4, { c: [.95, .8, .1] }); } });
+  land(K(7.95), gb => { for (let c = 0; c < 8; c++) { const z = c * 11 - 44; gb.box(U - 2, 1.4, z, U + 2, 5, z + 10.4, { c: [.9, .91, .92] }); gb.box(U + 2.05, 3, z + .6, U + 2.1, 4.2, z + 9.8, { c: [.15, .22, .3] }); gb.box(U + 2.06, 2, z, U + 2.11, 2.7, z + 10.4, { c: [.95, .8, .1] }); } });
   // ───────── 箱崎：T-CAT、頭上に重なるJCTのデッキ ─────────
   // 本線に沿ってかぶさる上層デッキ（天井）。橋脚は路端の外
   along(9.98, 10.28, 18, (g, s, e) => {

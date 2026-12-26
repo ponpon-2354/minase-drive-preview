@@ -1,11 +1,12 @@
 // 首都高 都心環状線（C1）区間の固有地物：江戸橋・日本橋 → 銀座の掘割 → 汐留 → 浜崎橋 → 芝公園 → 一ノ橋
 // 座標はすべて「路線に沿ったローカル系」：x=u（正が西行きの左）, y=路面からの高さ, z=進行方向。
 // 車道（|x|<10.75）の路面〜高さ5mには何も置かない。頭上物は y>=5.6。
-import { L } from './textures.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { closedBranches } from './shuto_jct.js?v=0.9.19';
-import { groundAt, HOLE_U } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { closedBranches } from './shuto_jct.js?v=0.9.20';
+import { groundAt, HOLE_U, wetAt } from './shuto_ground.js?v=0.9.20';
+import { inRealSection } from './plateau_sections.js?v=0.9.20';
 
 
 // 汎用の街並み（shutokoFabric）を置かない範囲。ここは固有地物で埋める。side: 1=左, -1=右
@@ -23,7 +24,9 @@ export function buildC1(w) {
   const BR = rng(1078), decks = closedBranches(w).flatMap(([, pts]) => pts);
   for (let s = N0 + HW + 14; s < N1 - HW - 14; s += 24) for (const sd of [1, -1]) {
     const u = sd * (BK + 10 + BR() * 4), h = 14 + BR() * 24, c = [[.86, .83, .76], [.62, .68, .72], [.78, .72, .66], [.9, .9, .88]][(BR() * 4) | 0];
-    if (w.hitsLoop(P(s, u, 0)[0], P(s, u, 0)[2], P(s, u, 0)[0], P(s, u, 0)[2], 20) || decks.some(([ds, du]) => Math.abs(ds - s) < 40 && Math.abs(du - u) < 18)) continue;
+    if (inRealSection(s) || w.hitsLoop(P(s, u, 0)[0], P(s, u, 0)[2], P(s, u, 0)[0], P(s, u, 0)[2], 20) || decks.some(([ds, du]) => Math.abs(ds - s) < 40 && Math.abs(du - u) < 18)) continue;
+    // R6-9b：実測化した日本橋川の水面（余白4）にフットプリント（u±6・s±9）の四隅か中心がかかる建物は置かない。乱数列は従来と同じに保つ
+    if ([[0, 0], [-6, -9], [6, -9], [6, 9], [-6, 9], [0, -9], [0, 9]].some(([du, ds]) => { const q = P(s + ds, u + du, 0); return wetAt(w, q[0], q[2], 4); })) { BR(); continue; }
     land(s, gb => bx(gb, u, -9, 0, 12, h + 9, 18, c, BR() < .5 ? 'OFFICE' : 'OFFICE2'));
   }
   land(K(10.78), gb => {
@@ -131,6 +134,7 @@ export function buildC1(w) {
   const ads = ['銀座三越', '松屋銀座', '教文館', '山野楽器', '木村家', '鳩居堂'].map((n, i) => w.greenSign([n], { bg: ['#8a2030', '#222222', '#1d4f6e', '#7a1f1f', '#6b4a2b', '#2f5d50'][i], scale: 2 }));
   let i = 0;
   for (let s = K(11.5); s < K(13.45); s += 34, i++) for (const sd of [1, -1]) {
+    if (inRealSection(s)) continue;
     if (sd < 0 && (Math.abs(s - K(12.6)) < 40 || Math.abs(s - K(12.85)) < 60)) continue;
     if (sd > 0 && Math.abs(s - K(13.12)) < 70) continue;
     const j = i * 2 + (sd > 0 ? 1 : 0), h = sd < 0 ? 17 + (j * 13) % 17 : 11 + (j * 7) % 13, c = pal[(j * 5) % pal.length], wd = 13 + (j % 3) * 2;
@@ -152,7 +156,7 @@ export function buildC1(w) {
       g.s.quadN(V(s, 11.3, y0 + .55), V(s, 12.3, y0 + .55), V(e, 12.3, y1 + .55), V(e, 11.3, y1 + .55), [0, 1, 0], { c: [.36, .52, .28], lay: L.FOREST });
       g.s.quadN(V(s, 15.6, y0), V(s, 17.9, y0), V(e, 17.9, y1), V(e, 15.6, y1), [0, 1, 0], { c: [.72, .68, .62] }); });
     land(s + 4, gb => { tree(gb, sd * 16.3, -9, 0, .75); });
-    if (j % 2 === 0 && !(sd < 0 && s > K(12.5) && s < K(12.95))) land(s + 8, gb => {
+    if (j % 2 === 0 && !(sd < 0 && s > K(12.5) && s < K(12.95)) && !inRealSection(s)) land(s + 8, gb => {
       const k = j * 3 + (sd > 0 ? 1 : 0), x = sd * (43 + (k % 3) * 3), h = 14 + (k * 11) % 22;
       bx(gb, x, -9, 0, 13 + k % 4, h, 24 + k % 7, pal[(k * 3 + 2) % pal.length], k % 2 ? 'OFFICE2' : 'MANSION'); bx(gb, x, -9 + h, 0, 6, 2, 8, [.52, .52, .5]);
     });

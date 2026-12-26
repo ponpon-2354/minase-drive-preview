@@ -1,11 +1,11 @@
 // N10d-b s1: 4号新宿線（shinjuku4。三宅坂〜西新宿）エッジ（routes[14]）の構築・路面・トンネル区間・案内標識。
 // 中心線データは shinjuku4_center.js（gen_shinjuku4_center.py 生成）。始端（edge s=0）は c1north（routes[5]）edge s=3670、
 // 終端は背骨 game s=40287。両端とも他エッジに接続するので drawEdgeEnd は置かない。
-import { Route } from './route.js?v=0.9.19';
-import { L } from './textures.js?v=0.9.19';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
-import { SHINJUKU4_X, SHINJUKU4_Z, SHINJUKU4_Y, SHINJUKU4_STEP, SHINJUKU4_N } from './shinjuku4_center.js?v=0.9.19';
+import { Route } from './route.js?v=0.9.20';
+import { L } from './textures.js?v=0.9.20';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { SHINJUKU4_X, SHINJUKU4_Z, SHINJUKU4_Y, SHINJUKU4_STEP, SHINJUKU4_N } from './shinjuku4_center.js?v=0.9.20';
 
 export { SHINJUKU4_STEP, SHINJUKU4_N };
 export const SHINJUKU4_EDGE_ID = 'shinjuku4', SHINJUKU4_ROUTE_INDEX = 14;

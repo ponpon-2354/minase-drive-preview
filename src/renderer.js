@@ -1,6 +1,6 @@
 // 軽量WebGL2レンダラー（PS2風：頂点カラー＋ランバート＋フォグ＋単一スポットライト）
-import { STRIDE } from './geo.js?v=0.9.19';
-import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.19';
+import { STRIDE } from './geo.js?v=0.9.20';
+import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.20';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
@@ -12,7 +12,7 @@ void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vC=aC; vUV=aUV; vM
 const FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in vec3 vW, vN, vC; in vec2 vUV; flat in float vMat; flat in float vLay;
-uniform sampler2DArray uTex;
+uniform sampler2DArray uTex, uTexPool;
 uniform vec3 uSun, uSunC, uAmb, uFog, uCam, uTint, uHP, uHD, uSig;
 uniform float uFogN, uFogF, uNight, uWet, uHOn, uAlpha, uLandFog;
 uniform vec4 uCarL, uPlate; uniform vec2 uLit; uniform float uRev, uUrban, uTime;
@@ -27,6 +27,7 @@ void main(){
   if(m==25){ o=vec4(vC*t.rgb*clamp(uAmb*1.3+uSunC*.75,0.,1.2),t.a*uAlpha); return; }
   vec3 base=vC*t.rgb; if(m==1) base*=uTint;
   float dist=length(vW-uCam);
+  if(m==27) base=mix(vC, texture(uTexPool, vec3(vUV, vLay)).rgb, 1.-smoothstep(480.,600.,dist)); // R5I-3／R5L-3：PLATEAU 外観。近接（600m 以内）だけ実テクスチャ、遠方は頂点色（実測平均色）
   if(m==6){ o=vec4(mix(uFog,uTint,clamp(vC.r,0.,1.)),1.); return; }
   if(m==5){ vec3 c=base; float f=clamp((dist-uFogN)/(uFogF-uFogN),0.,1.); o=vec4(mix(c,uFog,f*.7),uAlpha); return; }
   vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
@@ -77,7 +78,7 @@ export class Renderer {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     this.p = p; gl.useProgram(p);
     this.u = {};
-    for (const n of ['uVP', 'uM', 'uTex', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime', 'uLandFog']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uVP', 'uM', 'uTex', 'uTexPool', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime', 'uLandFog']) this.u[n] = gl.getUniformLocation(p, n);
     // テクスチャ配列
     const tex = this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, Math.min(LAYER_COUNT, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLayers());
@@ -87,6 +88,13 @@ export class Renderer {
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     gl.uniform1i(this.u.uTex, 0);
+    // R5I-3 プールテクスチャ（近接用 PLATEAU 外観）：ユニット1、256×256、ミップ無し（LINEAR）。層の書き込みは setPoolLayer
+    this.poolLayers = Math.max(1, Math.min(1024, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS))); // R5L-5：プール層数 512→1,024（千葉決定 2026-12-26）
+    this.poolTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.poolTex);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 256, 256, this.poolLayers);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(this.u.uTexPool, 1); gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     this.ident = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     this.stats = { draws: 0, tris: 0, meshes: 0 };
@@ -127,6 +135,8 @@ export class Renderer {
     this.stats.draws = 0; this.stats.tris = 0;
   }
   setLayer(i, data) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, TS, TS, 1, gl.RGBA, gl.UNSIGNED_BYTE, data); this.dirty = true; }
+  // プール層 i（0..poolLayers-1）へ 256×256 の画像ソース（ImageBitmap/Canvas 等）を書く。ミップは作らない
+  setPoolLayer(i, src) { const gl = this.gl; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.poolTex); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 256, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.activeTexture(gl.TEXTURE0); }
   mips() { if (this.dirty) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tex); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); this.dirty = false; } }
   draw(m, model, tint, carL, sig, plate, rev) {
     if (!m) return;

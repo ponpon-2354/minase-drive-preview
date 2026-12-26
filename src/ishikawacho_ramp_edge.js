@@ -1,10 +1,10 @@
 // N10t-b: 石川町JCTランプ（routes[39]。K3上り→K1上り）。中心線は ishikawacho_ramp_center.js。
 // 両端とも他エッジへ接続するため drawEdgeEnd・標識は付けない（大師ランプと同型）。
-import { Route } from './route.js?v=0.9.19';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.19';
-import { RAMPE_X, RAMPE_Z, RAMPE_STEP, RAMPE_N, RAMPE_Y0, RAMPE_Y1 } from './ishikawacho_ramp_center.js?v=0.9.19';
+import { Route } from './route.js?v=0.9.20';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.20';
+import { RAMPE_X, RAMPE_Z, RAMPE_STEP, RAMPE_N, RAMPE_Y0, RAMPE_Y1 } from './ishikawacho_ramp_center.js?v=0.9.20';
 
 export { RAMPE_STEP, RAMPE_N };
 export const RAMPE_ROUTE_INDEX = 39;

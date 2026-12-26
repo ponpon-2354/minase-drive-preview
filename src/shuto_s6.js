@@ -1,7 +1,7 @@
 // 首都高の個別地物（第6セッション）：入口・出口ランプ、T-CAT、坑口、ドコモタワー、明治神宮の森。
-import { L } from './textures.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
 
 // ランプが本線の縁につながる所は、路側の低い壁を開ける
 export const rampGap = (s, side) => (side > 0 && s > K(40.96) && s < K(41.02)) || (side > 0 && s > K(.2) && s < K(.27));

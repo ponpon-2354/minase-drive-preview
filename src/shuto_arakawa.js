@@ -1,13 +1,14 @@
 // 首都高 7号小松川線：荒川大橋（斜張橋）→ 住宅密集地と竪川 → 小松川JCT → 錦糸町。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { plazaEdge } from './shuto_toll.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { plazaEdge } from './shuto_toll.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { inRealSection } from './plateau_sections.js?v=0.9.20';
 
 export const reservedArakawa = s => s < K(8.0) + 25;
 // 渡河位置は OSM 座標：中川 1.875km、荒川 2.23km。橋（桁）は 1.80〜2.45km
-export const TATE = [9.5, -9.5]; // 竪川の両岸の u
+export const TATE = [24, -24]; // 竪川の両岸の u（R6-7：川の半幅21の外。川は km3.21〜8.42、3.21〜3.5 は斜め）
 export const BRIDGE_KM = [1.8, 2.45];
 
 export function buildArakawa(w) {
@@ -71,6 +72,7 @@ export function buildArakawa(w) {
   const R = rng(7077), walls = [[.9, .87, .8], [.82, .84, .84], [.93, .92, .89], [.78, .68, .58], [.72, .76, .8]], roofs = [[.28, .32, .4], [.52, .24, .18], [.22, .34, .3], [.36, .36, .38], [.44, .3, .22]];
   for (let s = 20; s < K(8.0); s += 11) {
     if (s > K(1.76) && s < K(2.46)) continue;
+    if (inRealSection(s)) continue; // R2 実在区間は PLATEAU 建物に任せる
     for (const sd of [1, -1]) for (const [u1, base] of [[14.5, -4], [27, -4.5], [41, -5]]) {
       const u0 = s > K(2.45) ? u1 + 6 : u1; // 竪川の区間は川の外側に建てる
       if (sd < 0 && s > K(5.65) && s < K(6.2) && u1 > 20) continue; // 錦糸町の駅前ビル群の足元
@@ -78,6 +80,7 @@ export function buildArakawa(w) {
       if (sd > 0 && s > K(1.45) && s < K(1.66) && u1 > 20) continue;
       if (s > K(1.6) && s < K(2.65) && u1 < 40) continue; // 小松川JCT のランプ
       if (Math.abs(s - K(3.2)) < 28) continue; // 旧中川
+      if (s > K(3.21) && u1 < (s < K(3.5) ? 40 : 20)) continue; // R6-7：竪川（半幅21）の水面と歩道に掛かる最も近い列は置かない
       const x = sd * (u0 + 4 + R() * 3), wd = 7 + R() * 3.5, dp = 7 + R() * 3, h = 5 + R() * 3, c = walls[(R() * 5) | 0], rc = roofs[(R() * 5) | 0], pick = R();
       land(s + R() * 3, gb => {
         if (pick < .06) { bx(gb, x, -9, 0, wd + 2, 17 + h, dp + 2, c, 'MANSION'); bx(gb, x, 8 + h, 0, 3, 2, 3, [.6, .6, .6]); }
@@ -91,16 +94,17 @@ export function buildArakawa(w) {
     // 高架の床版：側面と裏面
     g.s.quadN(P(s, -10.75, -1.5), P(s, 10.75, -1.5), P(e, 10.75, -1.5), P(e, -10.75, -1.5), [0, -1, 0], { c: [.55, .57, .56] });
     for (const sd of [1, -1]) { const n = P(s, sd, 0), c = P(s, 0, 0); g.s.quadN(P(s, sd * 10.75, -1.5), P(e, sd * 10.75, -1.5), P(e, sd * 10.75, 0), P(s, sd * 10.75, 0), [n[0] - c[0], 0, n[2] - c[2]], { c: [.4, .52, .46] }); }
-    for (const u of TATE) {
+    if (s >= K(3.21)) for (const u of TATE) { // R6-7：歩道は川のある 3.21km 以降だけ
       const o = u > 0 ? 1 : -1;
       gflat(g, s, e, u, u + o * 5, .14, { c: [.8, .76, .66] });
       g.det.beam(G(s, u + o * .4, 1.1), G(e, u + o * .4, 1.1), .14, { c: [.2, .42, .5] });
     }
   });
-  for (let s = K(2.55), j = 0; s < K(7.95); s += 24, j++) land(s, gb => { for (const u of TATE) tree(gb, u + Math.sign(u) * (3.2 + (j % 3) * .3), -9, (j % 4) * 3 - 4, .75 + (j % 3) * .12); });
+  for (let s = K(3.3), j = 0; s < K(7.95); s += 24, j++) land(s, gb => { for (const u of TATE) tree(gb, u + Math.sign(u) * (3.2 + (j % 3) * .3), -9, (j % 4) * 3 - 4, .75 + (j % 3) * .12); });
   // 川に架かる橋：床版は水面の上、欄干と親柱は左右の岸で目立つ色
   const BC = [[.82, .2, .14], [.16, .44, .72], [.2, .52, .36], [.88, .62, .12]];
-  for (let km = 2.75, k = 0; km < 8.0; km += .42, k++) if (Math.abs(km - 3.2) > .08) land(K(km), gb => {
+  // R6-7：川は 3.21km 以降（3.5 までは斜め）。旧橋列 2.75 起点の 0.42 刻みのうち 3.21 未満（2.75・3.17）を外し、色の順は据え置き
+  for (let km = 2.75, k = 0; km < 8.0; km += .42, k++) if (km > 3.3) land(K(km), gb => {
     const c = BC[k % 4];
     gb.box(TATE[1] - 3, -3.9, -5, TATE[0] + 3, -3.2, 5, { c: [.7, .7, .67], bottom: true });
     for (const z of [-3.6, 0, 3.6]) gb.box(TATE[1] - 2.6, -5.0, z - .4, TATE[0] + 2.6, -3.9, z + .4, { c: [.44, .46, .46] }); // R6：下の主桁
@@ -113,7 +117,7 @@ export function buildArakawa(w) {
   }, false, 3.5);
   // 川の上にいることを示す板（左の路肩）
   const tate = w.greenSign(['竪川', 'この下は川'], { bg: '#1d5a8a', scale: 1.5 });
-  for (const km of [2.65, 3.9, 5.2, 6.85]) place(K(km), gb => { bx(gb, 11.3, -1, 0, .3, 5, .3, [.6, .62, .62]); board(gb, 15.4, 10.9, 2, 5, 0, tate); });
+  for (const km of [3.9, 5.2, 6.85, 7.6]) place(K(km), gb => { bx(gb, 11.3, -1, 0, .3, 5, .3, [.6, .62, .62]); board(gb, 15.4, 10.9, 2, 5, 0, tate); });
 
   // 小松川JCT：中央環状線(C2)のランプが頭上と左右を横切る
   // 実形(OSM)で本線の上を越えるのは 1.98km の C2 本線。ランプの上下は shuto_branches.js

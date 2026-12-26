@@ -1,18 +1,27 @@
 // 首都高 山手トンネル → 4号新宿線 → 中央道（調布ICまで）。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.19';
-import { rng } from './math.js?v=0.9.19';
-import { kit, K } from './shuto_kit.js?v=0.9.19';
-import { plazaEdge } from './shuto_toll.js?v=0.9.19';
-import { groundAt } from './shuto_ground.js?v=0.9.19';
+import { L } from './textures.js?v=0.9.20';
+import { rng } from './math.js?v=0.9.20';
+import { kit, K } from './shuto_kit.js?v=0.9.20';
+import { plazaEdge } from './shuto_toll.js?v=0.9.20';
+import { groundAt } from './shuto_ground.js?v=0.9.20';
+import { inRealSection } from './plateau_sections.js?v=0.9.20';
 
 // 左右とも汎用の街並みは使わず、ここで置く
 export const reservedWest = s => s > K(27.5) - 25;
 // 中央道の跨道橋 [km, 桁下高, 幅]。underBridge は橋と取り付け坂の通り道（pad = 建物の半分の奥行き）
-const BRIDGES = [[35.75, 9, 6], [36.45, 6.6, 7], [36.95, 9.2, 6], [37.95, 9, 6], [38.35, 9, 10], [39.35, 8.4, 6], [39.78, 8.4, 6], [40.15, 8.4, 8], [40.55, 8.4, 6]];
+const BRIDGES = [[35.75, 9, 6], [36.45, 6.6, 7], [36.95, 9.2, 6], [37.95, 9, 6], [38.35, 9, 10], [39.35, 8.4, 6], [39.73, 8.4, 6], [40.15, 8.4, 8], [40.61, 8.4, 6]];
 // 切土の区間 [km0, km1, 側]：のり面と、その上の木立
 const CUTS = [[35.55, 36.3, [-1]], [36.6, 37.12, [1, -1]], [37.72, 37.9, [1, -1]], [38.9, 39.1, [1, -1]], [39.1, 40.88, [-1]]];
 export const cutAt = (km, sd) => CUTS.some(([a, b, sides]) => km > a - .01 && km < b + .01 && sides.includes(sd));
-export const KANPACHI = [33.55, 6.4, 24];
+// 環八通り：背骨との交点は実測 km 33.50（OSM ref=311。R6-12）。「34.66〜34.95km」は烏山の覆蓋の区間で、環八の km ではない
+export const KANPACHI = [33.5, 6.4, 24];
+// 環八は背骨に直角でなく、離れるほど km がずれる折れ線（実測 R6-5：実m -500/-300/-100/0/+100/+300/+500 → km 33.69/33.65/33.53/33.50/33.48/33.44/33.40）。
+// 本線からの横位置 u（ゲームm、左が正。実m×1.08）に対する、交点からの進行方向のずれ（ゲームm）。範囲外は端の傾きで延長
+const KP_U = [-500, -300, -100, 0, 100, 300, 500].map(m => m * 1.08), KP_KM = [33.69, 33.65, 33.53, 33.50, 33.48, 33.44, 33.40];
+export const kanpachiDz = u => {
+  const n = KP_U.length, i = u <= KP_U[0] ? 0 : u >= KP_U[n - 1] ? n - 2 : KP_U.findIndex((v, j) => u >= v && u < KP_U[j + 1]);
+  return (KP_KM[i] + (KP_KM[i + 1] - KP_KM[i]) * (u - KP_U[i]) / (KP_U[i + 1] - KP_U[i]) - KANPACHI[0]) * K(1);
+};
 export const underBridge = (s, pad) => [...BRIDGES, KANPACHI].some(([km, , depth]) => Math.abs(s - K(km)) < depth / 2 + pad);
 
 // 分岐・合流口（実形ですべて右）。壁が開くのは a〜b（10刻み＝トンネル壁の分割に合わせる）
@@ -114,6 +123,7 @@ export function buildWest(w) {
   const green = (s, sd) => (sd < 0 && s > K(34.2) && s < K(34.6)) || (sd < 0 && s > K(37.15) && s < K(37.85)) || (sd < 0 && s > K(39.7) && s < K(40.35));
   for (let s = K(27.58); s < K(41.15); s += 13) {
     const km = s * 41.3 / 60000;
+    const real = inRealSection(s); // 案2：実データ区間では汎用の沿道建物を置かない（R() の消費順は不変、樹木は残す）
     if (km > 37.3 && km < 37.7) continue; // 三鷹料金所の広場
     if (underBridge(s + 2, 11)) continue;
     const high = km > 30.8 && km < 34.45, ground = km >= 34.6; // 遮音壁の回廊／地表区間
@@ -128,7 +138,7 @@ export function buildWest(w) {
       for (const [u0, up] of [[km > 28 && km < 32 ? 17.5 : 14.5, 0], [27, -.6], [41, -1]]) { // R7 小11：4号の高架脇の最前列は約3m離す
         if (dense && u0 < 40) { // 4号の新宿寄り：8〜14階が道路際に並ぶ
           const r1 = R(), r2 = R(), r3 = R(), h = (u0 < 20 ? 9 : 18) + r1 * (u0 < 20 ? 17 : 24), d = 10.5 + r2 * 2, wd = 8 + r3 * 4, x = sd * (u0 + 1 + wd / 2), cc = [[.84, .8, .72], [.6, .45, .36], [.88, .89, .88], [.55, .62, .7], [.72, .62, .5], [.47, .5, .54]][(r2 * 997 | 0) % 6];
-          place(s, gb => { bx(gb, x, -9, 0, wd, 9 + h, d, cc, ['MANSION', 'OFFICE2', 'OFFICE'][(r3 * 991 | 0) % 3]); bx(gb, x + sd, h, 0, wd * .45, 1.6 + r1 * 2, d * .4, [.55, .55, .54]); if (r1 > .82) board(gb, x + wd / 2 - .6, x - wd / 2 + .6, h - 5, h - 1.2, -d / 2 - .1, ads[(r2 * 983 | 0) % ads.length]); });
+          if (!real) place(s, gb => { bx(gb, x, -9, 0, wd, 9 + h, d, cc, ['MANSION', 'OFFICE2', 'OFFICE'][(r3 * 991 | 0) % 3]); bx(gb, x + sd, h, 0, wd * .45, 1.6 + r1 * 2, d * .4, [.55, .55, .54]); if (r1 > .82) board(gb, x + wd / 2 - .6, x - wd / 2 + .6, h - 5, h - 1.2, -d / 2 - .1, ads[(r2 * 983 | 0) % ads.length]); });
           continue;
         }
         const x = sd * (u0 + 4 + R() * 3), wd = 7 + R() * 3.5, dp = 7 + R() * 3, h = 5 + R() * 2.5, c = walls[(R() * 5) | 0], rc = roofs[(R() * 5) | 0], pick = R();
@@ -137,10 +147,13 @@ export function buildWest(w) {
         if (ground && pick > .8) { land(s + R() * 4, gb => { for (let k = 0; k < 3; k++) tree(gb, x + (k - 1) * 3.4, -9, (k * 3) % 7 - 3, 1.1 + (k % 2) * .5); }); continue; }
         if (km > 30.8 && km < 32.8 && u0 < 20 && pick > .55) { // 永福：高架沿いの商店（色の庇）と屋上の給水タンク、庭木
           const aw = [[.82, .24, .2], [.18, .46, .34], [.2, .38, .66], [.9, .66, .16]][(pick * 977 | 0) % 4];
-          land(s + R() * 4, gb => { bx(gb, x, -9, 0, wd + 1, 9 + h, dp + 2, c, 'MANSION'); gb.box(x - sd * (wd / 2 + 2), -5.4, -dp / 2, x - sd * (wd / 2), -4.8, dp / 2, { c: aw }); bx(gb, x, h, 0, 2.4, 2, 2.4, [.78, .8, .82]); tree(gb, x + sd * 3, -9, dp, 1.5); });
+          const tA = R() * 4;
+          if (!real) land(s + tA, gb => { bx(gb, x, -9, 0, wd + 1, 9 + h, dp + 2, c, 'MANSION'); gb.box(x - sd * (wd / 2 + 2), -5.4, -dp / 2, x - sd * (wd / 2), -4.8, dp / 2, { c: aw }); bx(gb, x, h, 0, 2.4, 2, 2.4, [.78, .8, .82]); tree(gb, x + sd * 3, -9, dp, 1.5); });
           continue;
         }
-        place(s + R() * 4, gb => {
+        const tB = R() * 4;
+        if (real) continue;
+        place(s + tB, gb => {
           if (pick < .05) { bx(gb, x, -9, 0, wd + 3, top + 17, dp + 3, c, 'MANSION'); return; }
           if (pick < .19) { const hh = top + 11 + (pick * 97 % 1) * 6, cc = [[.62, .46, .36], [.74, .66, .52], [.5, .54, .58], [.82, .8, .74]][(pick * 997 | 0) % 4]; bx(gb, x, -9, 0, wd + 5, hh, dp + 1, cc, pick < .12 ? 'OFFICE2' : 'MANSION'); bx(gb, x + 2, hh - 9, 1, 2.4, 1.6, 2.4, [.6, .6, .6]); return; }
           gb.box(x - wd / 2, -9, -dp / 2, x + wd / 2, top, dp / 2, { c, side: { lay: L.HOUSE, tw: 3.5, th: 2.9 } });
@@ -166,24 +179,26 @@ export function buildWest(w) {
   const jindai = w.greenSign(['深大寺・神代植物公園'], { bg: '#1f5a30', scale: 2.4 });
   place(K(39.75), gb => { bx(gb, -11.4, 0, 0, .3, 3, .3, [.6, .62, .62]); board(gb, -11, -21, 2.4, 4.4, 0, jindai); });
 
-  // ───────── 高井戸：環八の大きな跨道橋と、その先の烏山の覆蓋（実形34.66〜34.95km） ─────────
+  // ───────── 高井戸：環八の大きな跨道橋と、その先の烏山の覆蓋（実形34.66〜34.95km。環八そのものは km 33.50） ─────────
   overpass(...KANPACHI);
   // 取り付け坂の先は地上の環八につなぐ（|u| 130 から市街地の端まで。車線・歩道・街路灯・車）
   { const [km, y] = KANPACHI, s = K(km), x1 = 34 + (y + 1.6 - (groundAt(s) - w.roadY(s) + .3)) * 6, gy = groundAt(s) - w.roadY(s) + .45;
+    const dzAt = u => kanpachiDz(u) * Math.min(1, Math.max(0, (Math.abs(u) - (x1 - 4)) / 60)); // 橋の取り付け坂の端（ずれ0）から60mかけて実測の位置へ
     for (const sd of [1, -1]) for (let a = x1 - 4, n = 0; a < 560; a += 40, n++) {
       const b = Math.min(560, a + 40);
       exact(s, gb => {
-        const q = (z0, z1, dy, o) => gb.quadN([sd * a, gy + dy, z0], [sd * a, gy + dy, z1], [sd * b, gy + dy, z1], [sd * b, gy + dy, z0], [0, 1, 0], o);
+        const da = dzAt(sd * a), db = dzAt(sd * b); // 環八は直角でなく実測の折れ線：帯の両端を進行方向にずらす
+        const q = (z0, z1, dy, o) => gb.quadN([sd * a, gy + dy, z0 + da], [sd * a, gy + dy, z1 + da], [sd * b, gy + dy, z1 + db], [sd * b, gy + dy, z0 + db], [0, 1, 0], o);
         q(-12, 12, 0, { c: [.36, .37, .38], lay: L.ASPHALT });
         for (const d of [-1, 1]) { q(d * 12, d * 16, .12, { c: [.68, .66, .62] }); q(d * 11, d * 11.4, .04, { c: [.92, .92, .9] }); q(d * 5.6, d * 5.8, .04, { c: [.92, .92, .9] }); }
         q(-.3, .3, .04, { c: [.9, .72, .2] });
-        for (const d of [-1, 1]) { const x = sd * (a + 18), z = d * 13; gb.box(x - .15, gy, z - .15, x + .15, gy + 7, z + .15, { c: [.55, .57, .58] }); gb.box(x - .3, gy + 6.8, z - d * 2, x + .3, gy + 7.1, z, { c: [.8, .8, .76], mat: 8 }); }
-        if (n % 2 === 0) { const x = sd * (a + 8 + n * 3 % 17), z = sd * (n % 4 ? 8.4 : 2.8); gb.box(x - 2.6, gy + .5, z - 1.3, x + 2.6, gy + 1.7, z + 1.3, { c: [[.9, .9, .92], [.2, .3, .5], [.7, .15, .12]][n % 3] }); gb.box(x - 1.4, gy + 1.7, z - 1.2, x + 1.2, gy + 2.5, z + 1.2, { c: [.18, .22, .28] }); }
+        for (const d of [-1, 1]) { const x = sd * (a + 18), z = d * 13 + dzAt(x); gb.box(x - .15, gy, z - .15, x + .15, gy + 7, z + .15, { c: [.55, .57, .58] }); gb.box(x - .3, gy + 6.8, z - d * 2, x + .3, gy + 7.1, z, { c: [.8, .8, .76], mat: 8 }); }
+        if (n % 2 === 0) { const x = sd * (a + 8 + n * 3 % 17), z = sd * (n % 4 ? 8.4 : 2.8) + dzAt(x); gb.box(x - 2.6, gy + .5, z - 1.3, x + 2.6, gy + 1.7, z + 1.3, { c: [[.9, .9, .92], [.2, .3, .5], [.7, .15, .12]][n % 3] }); gb.box(x - 1.4, gy + 1.7, z - 1.2, x + 1.2, gy + 2.5, z + 1.2, { c: [.18, .22, .28] }); }
       });
     }
   }
   const kanpachi = w.greenSign(['環八通り'], { bg: '#006b3c', scale: 2.4 });
-  place(K(33.55) - 12.3, gb => board(gb, 9, 2, 6.6, 8.6, 0, kanpachi));
+  place(K(KANPACHI[0]) - 12.3, gb => board(gb, 9, 2, 6.6, 8.6, 0, kanpachi));
   // 烏山の覆蓋は閉じた箱型。側壁に四角い開口（明かり窓）が並び、天井の両隅に橙の灯具（車載コマ f024）
   along(34.66, 34.95, 14, (g, s, e) => {
     for (const sd of [1, -1]) {

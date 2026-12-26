@@ -1,6 +1,6 @@
 // stage-perf（2026-12-12）：NPC 車種メッシュを裏で生成する Web ワーカー。main.js の npcGeo と同じ関数・同じ引数で作り、Float32Array（GB.build() と同じ）を返す
-import { MODELS, buildHull, buildMiraNPC, tractorDef } from './carmodels.js?v=0.9.19';
-import { GB } from './geo.js?v=0.9.19';
+import { MODELS, buildHull, buildMiraNPC, tractorDef } from './carmodels.js?v=0.9.20';
+import { GB } from './geo.js?v=0.9.20';
 self.onmessage = e => {
   const [id, lod] = e.data;
   try {

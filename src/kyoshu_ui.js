@@ -1,5 +1,5 @@
 // 自動車教習モード第1部のUI（K-h）。判定器 KyoshuJudge は読み取りのみ。
-import { getKyoshuResults } from './save.js?v=0.9.19';
+import { getKyoshuResults } from './save.js?v=0.9.20';
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const AR = ['⬆', '⬉', '⬅', '⬋', '⬇', '⬊', '➡', '⬈'];
 const DUR = { bad: 2600, note: 2200, ok: 1800 };
