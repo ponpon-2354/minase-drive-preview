@@ -4,248 +4,79 @@
 // 距離と時間の約束（第5章）：ゲーム内の時間は現実の32倍（現実45分＝ゲーム内24時間）。
 // 道路の実距離も 1/32 に縮めて作り、表示する距離は「実距離×32」。時速80kmで走ると表示上も時速80kmで、
 // 本線12,500m（表示400km）を5時間（現実9分22秒）で走り切り、09:00出発なら14:00に着く。
-import { GB } from './geo.js?v=0.9.20';
-import { L, FONT, DYN_COURSE } from './textures.js?v=0.9.20';
-import { City, CH } from './city.js?v=0.9.20';
-import { rng, clamp, lerp } from './math.js?v=0.9.20';
-import { Route, projectMulti, makeRouteState } from './route.js?v=0.9.20';
-import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.20';
-import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.20';
-import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.20';
-import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.20';
-import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.20';
-import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.20';
-import { headingAt } from './shuto_line.js?v=0.9.20';
-import { buildJct, curveChevrons, jctMidS, closedBranches } from './shuto_jct.js?v=0.9.20';
-import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.20';
-import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.20';
-import { buildTakaido } from './shuto_takaido.js?v=0.9.20';
-import { buildS6, rampGap } from './shuto_s6.js?v=0.9.20';
-import { buildTown } from './shuto_town.js?v=0.9.20';
-import { buildDeco, takaidoOpen, wallH as wallH0 } from './shuto_deco.js?v=0.9.20';
-import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.20';
-import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.20';
-import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.20';
-import { buildInfill } from './shuto_infill.js?v=0.9.20';
-import { PLATEAU_CHUO } from './plateau_chuo.js?v=0.9.20';
-import { PLATEAU_MINATO } from './plateau_minato.js?v=0.9.20';
-import { PLATEAU_SHIBUYA } from './plateau_shibuya.js?v=0.9.20';
-import { PLATEAU_SUGINAMI } from './plateau_suginami.js?v=0.9.20';
-import { PLATEAU_EDOGAWA } from './plateau_edogawa.js?v=0.9.20';
-import { PLATEAU_KOTO } from './plateau_koto.js?v=0.9.20';
-import { PLATEAU_SUMIDA } from './plateau_sumida.js?v=0.9.20';
-import { PLATEAU_MITAKA } from './plateau_mitaka.js?v=0.9.20';
-import { PLATEAU_CHOFU } from './plateau_chofu.js?v=0.9.20';
-import { PLATEAU_FUKAGAWA_KOTO } from './plateau_fukagawa_koto.js?v=0.9.20';
-import { PLATEAU_DAIBA_MINATO } from './plateau_daiba_minato.js?v=0.9.20';
-import { PLATEAU_WANGAN_KOTO } from './plateau_wangan_koto.js?v=0.9.20';
-import { PLATEAU_WANGAN_MINATO } from './plateau_wangan_minato.js?v=0.9.20';
-import { PLATEAU_WANGAN_SHINAGAWA } from './plateau_wangan_shinagawa.js?v=0.9.20';
-import { PLATEAU_WANGAN_OTA } from './plateau_wangan_ota.js?v=0.9.20';
-import { PLATEAU_HANEDA_MINATO } from './plateau_haneda_minato.js?v=0.9.20';
-import { PLATEAU_HANEDA_SHINAGAWA } from './plateau_haneda_shinagawa.js?v=0.9.20';
-import { PLATEAU_HANEDA_SOUTH_SHINAGAWA } from './plateau_haneda_south_shinagawa.js?v=0.9.20';
-import { PLATEAU_HANEDA_SOUTH_OTA } from './plateau_haneda_south_ota.js?v=0.9.20';
-import { PLATEAU_C1N_CHIYODA } from './plateau_c1n_chiyoda.js?v=0.9.20';
-import { PLATEAU_C1N_CHUO } from './plateau_c1n_chuo.js?v=0.9.20';
-import { PLATEAU_C1N_MINATO } from './plateau_c1n_minato.js?v=0.9.20';
-import { PLATEAU_C2E_ITABASHI } from './plateau_c2e_itabashi.js?v=0.9.20';
-import { PLATEAU_C2E_KITA } from './plateau_c2e_kita.js?v=0.9.20';
-import { PLATEAU_C2E_ARAKAWA } from './plateau_c2e_arakawa.js?v=0.9.20';
-import { PLATEAU_C2E_ADACHI } from './plateau_c2e_adachi.js?v=0.9.20';
-import { PLATEAU_C2E_KATSUSHIKA } from './plateau_c2e_katsushika.js?v=0.9.20';
-import { PLATEAU_C2NW_SHINJUKU } from './plateau_c2nw_shinjuku.js?v=0.9.20';
-import { PLATEAU_C2NW_NAKANO } from './plateau_c2nw_nakano.js?v=0.9.20';
-import { PLATEAU_C2NW_TOSHIMA } from './plateau_c2nw_toshima.js?v=0.9.20';
-import { PLATEAU_C2NW_ITABASHI } from './plateau_c2nw_itabashi.js?v=0.9.20';
-import { PLATEAU_C2NW_SHIBUYA } from './plateau_c2nw_shibuya.js?v=0.9.20';
-import { PLATEAU_C2S_SHIBUYA } from './plateau_c2s_shibuya.js?v=0.9.20';
-import { PLATEAU_C2S_MEGURO } from './plateau_c2s_meguro.js?v=0.9.20';
-import { PLATEAU_C2S_SHINAGAWA } from './plateau_c2s_shinagawa.js?v=0.9.20';
-import { PLATEAU_MEGURO_MINATO } from './plateau_meguro_minato.js?v=0.9.20';
-import { PLATEAU_MEGURO_SHINAGAWA } from './plateau_meguro_shinagawa.js?v=0.9.20';
-import { PLATEAU_MEGURO_MEGURO } from './plateau_meguro_meguro.js?v=0.9.20';
-import { PLATEAU_SHINJUKU4_CHIYODA } from './plateau_shinjuku4_chiyoda.js?v=0.9.20';
-import { PLATEAU_SHINJUKU4_MINATO } from './plateau_shinjuku4_minato.js?v=0.9.20';
-import { PLATEAU_SHINJUKU4_SHINJUKU } from './plateau_shinjuku4_shinjuku.js?v=0.9.20';
-import { PLATEAU_YAESU_CHIYODA } from './plateau_yaesu_chiyoda.js?v=0.9.20';
-import { PLATEAU_KK_CHIYODA } from './plateau_kk_chiyoda.js?v=0.9.20';
-import { PLATEAU_KK_CHUO } from './plateau_kk_chuo.js?v=0.9.20';
-import { PLATEAU_YOGA_SETAGAYA } from './plateau_yoga_setagaya.js?v=0.9.20';
-import { PLATEAU_YOGA_SHIBUYA } from './plateau_yoga_shibuya.js?v=0.9.20';
-import { PLATEAU_OMIYA_TODA } from './plateau_omiya_toda.js?v=0.9.20';
-import { PLATEAU_OMIYA_SAITAMA } from './plateau_omiya_saitama.js?v=0.9.20';
-import { PLATEAU_S2_SAITAMA } from './plateau_s2_saitama.js?v=0.9.20';
-import { PLATEAU_YOKOHANE_KAWASAKI } from './plateau_yokohane_kawasaki.js?v=0.9.20';
-import { PLATEAU_YOKOHANE_YOKOHAMA } from './plateau_yokohane_yokohama.js?v=0.9.20';
-import { PLATEAU_WANGAN_KAWASAKI } from './plateau_wangan_kawasaki.js?v=0.9.20';
-import { PLATEAU_WANGAN_YOKOHAMA } from './plateau_wangan_yokohama.js?v=0.9.20';
-import { PLATEAU_K6_KAWASAKI } from './plateau_k6_kawasaki.js?v=0.9.20';
-import { PLATEAU_K3_YOKOHAMA } from './plateau_k3_yokohama.js?v=0.9.20';
-import { PLATEAU_K5_YOKOHAMA } from './plateau_k5_yokohama.js?v=0.9.20';
-import { PLATEAU_AQUA_KISARAZU } from './plateau_aqua_kisarazu.js?v=0.9.20';
-import { PLATEAU_K7_YOKOHAMA } from './plateau_k7_yokohama.js?v=0.9.20';
-import { PLATEAU_K2_YOKOHAMA } from './plateau_k2_yokohama.js?v=0.9.20';
-import { PLATEAU_BUNKI_OTA } from './plateau_bunki_ota.js?v=0.9.20';
-import { PLATEAU_IKE_CHIYODA } from './plateau_ike_chiyoda.js?v=0.9.20';
-import { PLATEAU_IKE_SHINJUKU } from './plateau_ike_shinjuku.js?v=0.9.20';
-import { PLATEAU_IKE_BUNKYO } from './plateau_ike_bunkyo.js?v=0.9.20';
-import { PLATEAU_IKE_TOSHIMA } from './plateau_ike_toshima.js?v=0.9.20';
-import { PLATEAU_IKE_ITABASHI } from './plateau_ike_itabashi.js?v=0.9.20';
-import { PLATEAU_IKE_KITA } from './plateau_ike_kita.js?v=0.9.20';
-import { PLATEAU_IKN_ITABASHI } from './plateau_ikn_itabashi.js?v=0.9.20';
-import { PLATEAU_IKN_TODA } from './plateau_ikn_toda.js?v=0.9.20';
-import { PLATEAU_MUKO_SUMIDA } from './plateau_muko_sumida.js?v=0.9.20';
-import { PLATEAU_MUKO_TAITO } from './plateau_muko_taito.js?v=0.9.20';
-import { PLATEAU_MUKO_ARAKAWA } from './plateau_muko_arakawa.js?v=0.9.20';
-import { PLATEAU_UENO_TAITO } from './plateau_ueno_taito.js?v=0.9.20';
-import { PLATEAU_UENO_CHIYODA } from './plateau_ueno_chiyoda.js?v=0.9.20';
-import { PLATEAU_UENO_CHUO } from './plateau_ueno_chuo.js?v=0.9.20';
-import { PLATEAU_MISATO_ADACHI } from './plateau_misato_adachi.js?v=0.9.20';
-import { PLATEAU_MISATO_YASHIO } from './plateau_misato_yashio.js?v=0.9.20';
-import { PLATEAU_MISATO_MISATO } from './plateau_misato_misato.js?v=0.9.20';
-import { PLATEAU_KAWAGUCHI_ADACHI } from './plateau_kawaguchi_adachi.js?v=0.9.20';
-import { PLATEAU_KAWAGUCHI_KAWAGUCHI } from './plateau_kawaguchi_kawaguchi.js?v=0.9.20';
-import { PLATEAU_HARUMI_KOTO } from './plateau_harumi_koto.js?v=0.9.20';
-import { PLATEAU_C2KASAI_KATSUSHIKA } from './plateau_c2kasai_katsushika.js?v=0.9.20';
-import { PLATEAU_C2KASAI_EDOGAWA } from './plateau_c2kasai_edogawa.js?v=0.9.20';
-import { PLATEAU_KEIYO_EDOGAWA } from './plateau_keiyo_edogawa.js?v=0.9.20';
-import { PLATEAU_KEIYODOURO_EDOGAWA } from './plateau_keiyodouro_edogawa.js?v=0.9.20';
-import { inRealSection } from './plateau_sections.js?v=0.9.20';
-import { drawPlateauLod2, resetPlateauChunkInfo } from './plateau_draw_lod2.js?v=0.9.20';
-import { buildMukojimaRoute, drawMukojima, mukojimaGround, MUKOJIMA_EDGE_ID, MUKOJIMA_SPEED, MUKOJIMA_NAME, MUKOJIMA_JOIN_S, MUKOJIMA_LEN } from './mukojima_edge.js?v=0.9.20';
-import { buildHanedaRoute, drawHaneda, hanedaGround, HANEDA_EDGE_ID, HANEDA_SPEED, HANEDA_NAME, HANEDA_JOIN_S, HANEDA_LEN } from './haneda_edge.js?v=0.9.20';
-import { buildDaibaRoute, drawDaiba, daibaGround, DAIBA_EDGE_ID, DAIBA_SPEED, DAIBA_NAME, DAIBA_JOIN_S, DAIBA_LEN } from './daiba_edge.js?v=0.9.20';
-import { buildC1NorthRoute, drawC1North, c1northGround, C1N_EDGE_ID, C1N_SPEED, C1N_NAME, C1N_LEN, C1N_JOIN_T, C1N_JOIN_E } from './c1north_edge.js?v=0.9.20';
-import { buildYogaRoute, drawYoga, yogaGround, YOGA_EDGE_ID, YOGA_SPEED, YOGA_NAME, YOGA_LEN, YOGA_JOIN_S } from './yoga_edge.js?v=0.9.20';
-import { buildMeguroRoute, drawMeguro, meguroGround, MEG_EDGE_ID, MEG_SPEED, MEG_NAME, MEG_LEN, MEG_JOIN_S } from './meguro_edge.js?v=0.9.20';
-import { buildIkebukuroRoute, drawIkebukuro, drawIkebukuroSigns, ikebukuroGround, IKE_EDGE_ID, IKE_SPEED, IKE_NAME, IKE_LEN } from './ikebukuro_edge.js?v=0.9.20';
-import { buildC2NWRoute, drawC2NW, c2nwGround, C2NW_EDGE_ID, C2NW_SPEED, C2NW_NAME, C2NW_LEN, C2NW_JOIN_S } from './c2nw_edge.js?v=0.9.20';
-import { buildC2EastRoute, drawC2East, c2eGround, C2E_EDGE_ID, C2E_SPEED, C2E_NAME, C2E_LEN } from './c2e_edge.js?v=0.9.20';
-import { buildC2SRoute, drawC2S, c2sGround, C2S_EDGE_ID, C2S_SPEED, C2S_NAME, C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.20';
-import { buildMisatoRoute, drawMisato, drawMisatoSigns, misatoGround, MISATO_EDGE_ID, MISATO_NAME, MISATO_LEN, MISATO_KAHEI_S } from './misato_edge.js?v=0.9.20';
-import { buildKawaguchiRoute, drawKawaguchi, drawKawaguchiSigns, kawaguchiGround, KAWAGUCHI_EDGE_ID, KAWAGUCHI_NAME, KAWAGUCHI_LEN, KAWAGUCHI_KAGA_S } from './kawaguchi_edge.js?v=0.9.20';
-import { buildIkebukuroNorthRoute, drawIkebukuroNorth, drawIkebukuroNorthSigns, ikebukuroNorthGround, IKE_NORTH_EDGE_ID, IKE_NORTH_NAME, IKE_NORTH_SPEED, IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.20';
-import { buildOmiyaRoute, drawOmiya, omiyaGround, OMIYA_EDGE_ID, OMIYA_NAME, OMIYA_SPEED, OMIYA_LEN } from './omiya_edge.js?v=0.9.20';
-import { buildS2Route, drawS2, drawS2Signs, s2Ground, S2_EDGE_ID, S2_NAME, S2_SPEED, S2_LEN } from './s2_edge.js?v=0.9.20';
-import { buildAquaRoute, drawAqua, drawAquaSigns, aquaGround, AQUA_EDGE_ID, AQUA_NAME, AQUA_SPEED, AQUA_LEN, AQUA_JOIN_S } from './aqua_edge.js?v=0.9.20';
-import { buildK1Route, drawK1, drawK1Signs, k1Ground, K1_EDGE_ID, K1_NAME, K1_LEN, K1_SLOW_S } from './k1_edge.js?v=0.9.20';
-import { buildK3Route, drawK3, drawK3Signs, k3Ground, K3_EDGE_ID, K3_NAME, K3_LEN, K3_SLOW_E } from './k3_edge.js?v=0.9.20';
-import { buildRampERoute, drawRampE, ishikawachoRampGround, RAMPE_LEN, K3_RAMP_SPEED, ISHIKAWACHO_RAMP_NAME } from './ishikawacho_ramp_edge.js?v=0.9.20';
-import { RAMPE_GORE_S } from './ishikawacho_ramp_center.js?v=0.9.20';
-import { buildRampCRoute, buildRampDRoute, drawRampC, drawRampD, daishiRampGround, RAMPC_LEN, RAMPD_LEN, DAISHI_RAMP_SPEED, DAISHI_RAMP_NAME } from './daishi_ramp_edge.js?v=0.9.20';
-import { buildK5Route, drawK5, drawK5Signs, k5Ground, K5_EDGE_ID, K5_NAME, K5_SPEED, K5_GORE_S, K5_LEN } from './k5_edge.js?v=0.9.20';
-import { buildK5RampERoute, buildK5RampFRoute, buildK5RampGRoute, buildK5RampHRoute, buildK5RampIRoute, buildK5RampJRoute, buildK5RampKRoute, drawK5RampE, drawK5RampF, drawK5RampG, drawK5RampH, drawK5RampI, drawK5RampJ, drawK5RampK, k5RampGround, K5RE_LEN, K5RF_LEN, K5RG_LEN, K5RH_LEN, K5RI_LEN, K5RJ_LEN, K5RK_LEN, K5_RAMP_SPEED, K5_RAMP_NAME, K5_DAIKOKU_RAMP_NAME } from './k5_ramp_edge.js?v=0.9.20';
-import { buildK7Route, drawK7, drawK7Signs, k7Ground, K7_EDGE_ID, K7_NAME, K7_SPEED, K7_GORE_L_S, K7_GORE_M_S, K7_LEN } from './k7_edge.js?v=0.9.20';
-import { buildK2Route, drawK2, drawK2Signs, k2Ground, K2_EDGE_ID, K2_NAME, K2_SPEED } from './k2_edge.js?v=0.9.20';
-import { buildK2RampPRoute, buildK2RampQRoute, buildK2RampRRoute, drawK2RampP, drawK2RampQ, drawK2RampR, k2RampGround, K2_RAMP_NAME, K2_RAMP_SPEED, K2RP_LEN, K2RQ_LEN, K2RR_LEN } from './k2_ramp_edge.js?v=0.9.20';
-import { K2_GORE_P_S, K2_GORE_QR_S } from './k2_ramp_center.js?v=0.9.20';
-import { buildK7RampLRoute, buildK7RampM1Route, buildK7RampM2Route, buildK7RampNRoute, buildK7RampORoute, drawK7RampL, drawK7RampM1, drawK7RampM2, drawK7RampN, drawK7RampO, k7RampGround, K7RL_LEN, K7RM1_LEN, K7RM2_LEN, K7RN_LEN, K7RO_LEN, K7_RAMP_SPEED, K7_RAMP_NAME } from './k7_ramp_edge.js?v=0.9.20';
-import { buildK6Route, drawK6, drawK6Signs, k6Ground, K6_EDGE_ID, K6_NAME, K6_SPEED, K6_LEN, K6_JOIN_S } from './k6_edge.js?v=0.9.20';
-import { buildShinjuku4Route, drawShinjuku4, drawShinjuku4Signs, shinjuku4Ground, SHINJUKU4_EDGE_ID, SHINJUKU4_SPEED, SHINJUKU4_NAME, SHINJUKU4_LEN, SHINJUKU4_JOIN_W} from './shinjuku4_edge.js?v=0.9.20';
-import { buildKeiyodouroRoute, drawKeiyodouro, keiyodouroGround, drawKeiyodouroSigns, KEIYODOURO_EDGE_ID, KEIYODOURO_NAME, KEIYODOURO_SPEED, KEIYODOURO_FAST_S, KEIYODOURO_FAST_E } from './keiyodouro_edge.js?v=0.9.20';
-import { buildToukantoRoute, drawToukanto, drawToukantoSigns, toukantoGround, TOUKANTO_EDGE_ID, TOUKANTO_NAME, TOUKANTO_SPEED, TOUKANTO_LEN } from './toukanto_edge.js?v=0.9.20';
-import { WANGAN_EAST_LEN, WANGAN_EAST_EDGE_ID, WANGAN_EAST_NAME, WANGAN_EAST_SLOW_S, WANGAN_EAST_SPEED1, WANGAN_EAST_SPEED2, wanganEastGround, buildWanganEastRoute, drawWanganEast } from './wangan_east_edge.js?v=0.9.20';
-import { buildRampARoute, buildRampBRoute, drawRampA, drawRampB, drawKomatsugawaSigns, rampGround, RAMPA_LEN, RAMPB_LEN, RAMP_SPEED, RAMP_NAME } from './komatsugawa_ramp_edge.js?v=0.9.20';
-import { buildYaesuRoute, drawYaesu, drawYaesuSigns, yaesuGround, YAESU_EDGE_ID, YAESU_SPEED, YAESU_NAME, YAESU_LEN } from './yaesu_edge.js?v=0.9.20';
-import { buildKKRoute, drawKK, drawKKSigns, kkGround, KK_EDGE_ID, KK_SPEED, KK_NAME, KK_LEN, KK_JOIN_S } from './kk_edge.js?v=0.9.20';
-import { buildHanedaSouthRoute, drawHanedaSouth, hanedaSouthGround, HANEDA_SOUTH_EDGE_ID, HANEDA_SOUTH_SPEED, HANEDA_SOUTH_NAME, HANEDA_SOUTH_LEN } from './haneda_south_edge.js?v=0.9.20';
-import { buildWanganBunkiRoute, drawWanganBunki, drawWanganBunkiSigns, bunkiGround, BUNKI_EDGE_ID, BUNKI_SPEED, BUNKI_LEN, BUNKI_TOKAI_S } from './wangan_bunki_edge.js?v=0.9.20';
-import { buildYashioRampRoute, drawYashioRamp, yashioRampGround, YASHIO_SPEED, YASHIO_NAME, YASHIO_LEN } from './yashio_ramp_edge.js?v=0.9.20';
-import { buildHarumiInEastRoute, buildHarumiInWestRoute, buildHarumiOutEastRoute, buildHarumiOutWestRoute, drawHarumiInEast, drawHarumiInWest, drawHarumiOutEast, drawHarumiOutWest, drawHarumiJctSigns, harumiRampGround, HIN_E_LEN, HIN_W_LEN, HOUT_E_LEN, HOUT_W_LEN, HARUMI_RAMP_SPEED, HARUMI_RAMP_NAME } from './harumi_ramp_edge.js?v=0.9.20';
-import { buildHarumiRoute, drawHarumi, harumiGround, HARUMI_EDGE_ID, HARUMI_SPEED, HARUMI_NAME } from './harumi_edge.js?v=0.9.20';
-import { buildKeiyoRoute, drawKeiyo, drawKeiyoSigns, keiyoGround, KEIYO_EDGE_ID, KEIYO_SPEED, KEIYO_NAME, KEIYO_LEN } from './keiyo_edge.js?v=0.9.20';
-import { buildC2KasaiRoute, drawC2Kasai, drawC2KasaiSigns, c2kGround, C2K_EDGE_ID, C2K_LEN, C2K_SPEED, C2K_NAME } from './c2kasai_edge.js?v=0.9.20';
-import { buildWanganRoute, drawWangan, wanganGround, WANGAN_EDGE_ID, WANGAN_SPEED, WANGAN_NAME, WANGAN_LEN, WANGAN_OI_S, WANGAN_WEST_SPEED } from './wangan_edge.js?v=0.9.20';
-import { buildFukagawaRoute, drawFukagawa, fukagawaGround, FUKAGAWA_EDGE_ID, FUKAGAWA_SPEED, FUKAGAWA_NAME, FUKAGAWA_JOIN_S, FUKAGAWA_LEN } from './fukagawa_edge.js?v=0.9.20';
-import { buildUenoRoute, drawUeno, uenoGround, UENO_EDGE_ID, UENO_SPEED, UENO_NAME, UENO_JOIN_S } from './ueno_edge.js?v=0.9.20';
-// R5W-3：PLATEAU データ配列 → エリア名（app/<エリア名>/appearance.json のフォルダ名＝データファイルのベース名）
-const PLATEAU_AREA = new Map([
-  [PLATEAU_CHUO, 'plateau_chuo'],
-  [PLATEAU_MINATO, 'plateau_minato'],
-  [PLATEAU_SHIBUYA, 'plateau_shibuya'],
-  [PLATEAU_SUGINAMI, 'plateau_suginami'],
-  [PLATEAU_EDOGAWA, 'plateau_edogawa'],
-  [PLATEAU_KOTO, 'plateau_koto'],
-  [PLATEAU_SUMIDA, 'plateau_sumida'],
-  [PLATEAU_MITAKA, 'plateau_mitaka'],
-  [PLATEAU_CHOFU, 'plateau_chofu'],
-  [PLATEAU_FUKAGAWA_KOTO, 'plateau_fukagawa_koto'],
-  [PLATEAU_DAIBA_MINATO, 'plateau_daiba_minato'],
-  [PLATEAU_WANGAN_KOTO, 'plateau_wangan_koto'],
-  [PLATEAU_WANGAN_MINATO, 'plateau_wangan_minato'],
-  [PLATEAU_WANGAN_SHINAGAWA, 'plateau_wangan_shinagawa'],
-  [PLATEAU_WANGAN_OTA, 'plateau_wangan_ota'],
-  [PLATEAU_HANEDA_MINATO, 'plateau_haneda_minato'],
-  [PLATEAU_HANEDA_SHINAGAWA, 'plateau_haneda_shinagawa'],
-  [PLATEAU_HANEDA_SOUTH_SHINAGAWA, 'plateau_haneda_south_shinagawa'],
-  [PLATEAU_HANEDA_SOUTH_OTA, 'plateau_haneda_south_ota'],
-  [PLATEAU_C1N_CHIYODA, 'plateau_c1n_chiyoda'],
-  [PLATEAU_C1N_CHUO, 'plateau_c1n_chuo'],
-  [PLATEAU_C1N_MINATO, 'plateau_c1n_minato'],
-  [PLATEAU_C2E_ITABASHI, 'plateau_c2e_itabashi'],
-  [PLATEAU_C2E_KITA, 'plateau_c2e_kita'],
-  [PLATEAU_C2E_ARAKAWA, 'plateau_c2e_arakawa'],
-  [PLATEAU_C2E_ADACHI, 'plateau_c2e_adachi'],
-  [PLATEAU_C2E_KATSUSHIKA, 'plateau_c2e_katsushika'],
-  [PLATEAU_C2NW_SHINJUKU, 'plateau_c2nw_shinjuku'],
-  [PLATEAU_C2NW_NAKANO, 'plateau_c2nw_nakano'],
-  [PLATEAU_C2NW_TOSHIMA, 'plateau_c2nw_toshima'],
-  [PLATEAU_C2NW_ITABASHI, 'plateau_c2nw_itabashi'],
-  [PLATEAU_C2NW_SHIBUYA, 'plateau_c2nw_shibuya'],
-  [PLATEAU_C2S_SHIBUYA, 'plateau_c2s_shibuya'],
-  [PLATEAU_C2S_MEGURO, 'plateau_c2s_meguro'],
-  [PLATEAU_C2S_SHINAGAWA, 'plateau_c2s_shinagawa'],
-  [PLATEAU_MEGURO_MINATO, 'plateau_meguro_minato'],
-  [PLATEAU_MEGURO_SHINAGAWA, 'plateau_meguro_shinagawa'],
-  [PLATEAU_MEGURO_MEGURO, 'plateau_meguro_meguro'],
-  [PLATEAU_SHINJUKU4_CHIYODA, 'plateau_shinjuku4_chiyoda'],
-  [PLATEAU_SHINJUKU4_MINATO, 'plateau_shinjuku4_minato'],
-  [PLATEAU_SHINJUKU4_SHINJUKU, 'plateau_shinjuku4_shinjuku'],
-  [PLATEAU_YAESU_CHIYODA, 'plateau_yaesu_chiyoda'],
-  [PLATEAU_KK_CHIYODA, 'plateau_kk_chiyoda'],
-  [PLATEAU_KK_CHUO, 'plateau_kk_chuo'],
-  [PLATEAU_YOGA_SETAGAYA, 'plateau_yoga_setagaya'],
-  [PLATEAU_YOGA_SHIBUYA, 'plateau_yoga_shibuya'],
-  [PLATEAU_OMIYA_TODA, 'plateau_omiya_toda'],
-  [PLATEAU_OMIYA_SAITAMA, 'plateau_omiya_saitama'],
-  [PLATEAU_S2_SAITAMA, 'plateau_s2_saitama'],
-  [PLATEAU_YOKOHANE_KAWASAKI, 'plateau_yokohane_kawasaki'],
-  [PLATEAU_YOKOHANE_YOKOHAMA, 'plateau_yokohane_yokohama'],
-  [PLATEAU_WANGAN_KAWASAKI, 'plateau_wangan_kawasaki'],
-  [PLATEAU_WANGAN_YOKOHAMA, 'plateau_wangan_yokohama'],
-  [PLATEAU_K6_KAWASAKI, 'plateau_k6_kawasaki'],
-  [PLATEAU_K3_YOKOHAMA, 'plateau_k3_yokohama'],
-  [PLATEAU_K5_YOKOHAMA, 'plateau_k5_yokohama'],
-  [PLATEAU_AQUA_KISARAZU, 'plateau_aqua_kisarazu'],
-  [PLATEAU_K7_YOKOHAMA, 'plateau_k7_yokohama'],
-  [PLATEAU_K2_YOKOHAMA, 'plateau_k2_yokohama'],
-  [PLATEAU_BUNKI_OTA, 'plateau_bunki_ota'],
-  [PLATEAU_IKE_CHIYODA, 'plateau_ike_chiyoda'],
-  [PLATEAU_IKE_SHINJUKU, 'plateau_ike_shinjuku'],
-  [PLATEAU_IKE_BUNKYO, 'plateau_ike_bunkyo'],
-  [PLATEAU_IKE_TOSHIMA, 'plateau_ike_toshima'],
-  [PLATEAU_IKE_ITABASHI, 'plateau_ike_itabashi'],
-  [PLATEAU_IKE_KITA, 'plateau_ike_kita'],
-  [PLATEAU_IKN_ITABASHI, 'plateau_ikn_itabashi'],
-  [PLATEAU_IKN_TODA, 'plateau_ikn_toda'],
-  [PLATEAU_MUKO_SUMIDA, 'plateau_muko_sumida'],
-  [PLATEAU_MUKO_TAITO, 'plateau_muko_taito'],
-  [PLATEAU_MUKO_ARAKAWA, 'plateau_muko_arakawa'],
-  [PLATEAU_UENO_TAITO, 'plateau_ueno_taito'],
-  [PLATEAU_UENO_CHIYODA, 'plateau_ueno_chiyoda'],
-  [PLATEAU_UENO_CHUO, 'plateau_ueno_chuo'],
-  [PLATEAU_MISATO_ADACHI, 'plateau_misato_adachi'],
-  [PLATEAU_MISATO_YASHIO, 'plateau_misato_yashio'],
-  [PLATEAU_MISATO_MISATO, 'plateau_misato_misato'],
-  [PLATEAU_KAWAGUCHI_ADACHI, 'plateau_kawaguchi_adachi'],
-  [PLATEAU_KAWAGUCHI_KAWAGUCHI, 'plateau_kawaguchi_kawaguchi'],
-  [PLATEAU_HARUMI_KOTO, 'plateau_harumi_koto'],
-  [PLATEAU_C2KASAI_KATSUSHIKA, 'plateau_c2kasai_katsushika'],
-  [PLATEAU_C2KASAI_EDOGAWA, 'plateau_c2kasai_edogawa'],
-  [PLATEAU_KEIYO_EDOGAWA, 'plateau_keiyo_edogawa'],
-  [PLATEAU_KEIYODOURO_EDOGAWA, 'plateau_keiyodouro_edogawa'],
-]);
+import { GB } from './geo.js?v=0.9.21';
+import { L, FONT, DYN_COURSE } from './textures.js?v=0.9.21';
+import { City, CH } from './city.js?v=0.9.21';
+import { rng, clamp, lerp } from './math.js?v=0.9.21';
+import { Route, projectMulti, makeRouteState } from './route.js?v=0.9.21';
+import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.21';
+import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.21';
+import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.21';
+import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.21';
+import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.21';
+import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.21';
+import { headingAt } from './shuto_line.js?v=0.9.21';
+import { buildJct, curveChevrons, jctMidS, closedBranches } from './shuto_jct.js?v=0.9.21';
+import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.21';
+import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.21';
+import { buildTakaido } from './shuto_takaido.js?v=0.9.21';
+import { buildS6, rampGap } from './shuto_s6.js?v=0.9.21';
+import { buildTown } from './shuto_town.js?v=0.9.21';
+import { buildDeco, takaidoOpen, wallH as wallH0 } from './shuto_deco.js?v=0.9.21';
+import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.21';
+import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.21';
+import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.21';
+import { buildInfill } from './shuto_infill.js?v=0.9.21';
+import { inRealSection } from './plateau_sections.js?v=0.9.21';
+import { drawPlateauLod2, resetPlateauChunkInfo } from './plateau_draw_lod2.js?v=0.9.21';
+import { PLATEAU_GEO_INDEX } from './plateau_geo_index.js?v=0.9.21';
+import { drawPlateauArea } from './plateau_geo.js?v=0.9.21';
+import { buildMukojimaRoute, drawMukojima, mukojimaGround, MUKOJIMA_EDGE_ID, MUKOJIMA_SPEED, MUKOJIMA_NAME, MUKOJIMA_JOIN_S, MUKOJIMA_LEN } from './mukojima_edge.js?v=0.9.21';
+import { buildHanedaRoute, drawHaneda, hanedaGround, HANEDA_EDGE_ID, HANEDA_SPEED, HANEDA_NAME, HANEDA_JOIN_S, HANEDA_LEN } from './haneda_edge.js?v=0.9.21';
+import { buildDaibaRoute, drawDaiba, daibaGround, DAIBA_EDGE_ID, DAIBA_SPEED, DAIBA_NAME, DAIBA_JOIN_S, DAIBA_LEN } from './daiba_edge.js?v=0.9.21';
+import { buildC1NorthRoute, drawC1North, c1northGround, C1N_EDGE_ID, C1N_SPEED, C1N_NAME, C1N_LEN, C1N_JOIN_T, C1N_JOIN_E } from './c1north_edge.js?v=0.9.21';
+import { buildYogaRoute, drawYoga, yogaGround, YOGA_EDGE_ID, YOGA_SPEED, YOGA_NAME, YOGA_LEN, YOGA_JOIN_S } from './yoga_edge.js?v=0.9.21';
+import { buildMeguroRoute, drawMeguro, meguroGround, MEG_EDGE_ID, MEG_SPEED, MEG_NAME, MEG_LEN, MEG_JOIN_S } from './meguro_edge.js?v=0.9.21';
+import { buildIkebukuroRoute, drawIkebukuro, drawIkebukuroSigns, ikebukuroGround, IKE_EDGE_ID, IKE_SPEED, IKE_NAME, IKE_LEN } from './ikebukuro_edge.js?v=0.9.21';
+import { buildC2NWRoute, drawC2NW, c2nwGround, C2NW_EDGE_ID, C2NW_SPEED, C2NW_NAME, C2NW_LEN, C2NW_JOIN_S } from './c2nw_edge.js?v=0.9.21';
+import { buildC2EastRoute, drawC2East, c2eGround, C2E_EDGE_ID, C2E_SPEED, C2E_NAME, C2E_LEN } from './c2e_edge.js?v=0.9.21';
+import { buildC2SRoute, drawC2S, c2sGround, C2S_EDGE_ID, C2S_SPEED, C2S_NAME, C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.21';
+import { buildMisatoRoute, drawMisato, drawMisatoSigns, misatoGround, MISATO_EDGE_ID, MISATO_NAME, MISATO_LEN, MISATO_KAHEI_S } from './misato_edge.js?v=0.9.21';
+import { buildKawaguchiRoute, drawKawaguchi, drawKawaguchiSigns, kawaguchiGround, KAWAGUCHI_EDGE_ID, KAWAGUCHI_NAME, KAWAGUCHI_LEN, KAWAGUCHI_KAGA_S } from './kawaguchi_edge.js?v=0.9.21';
+import { buildIkebukuroNorthRoute, drawIkebukuroNorth, drawIkebukuroNorthSigns, ikebukuroNorthGround, IKE_NORTH_EDGE_ID, IKE_NORTH_NAME, IKE_NORTH_SPEED, IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.21';
+import { buildOmiyaRoute, drawOmiya, omiyaGround, OMIYA_EDGE_ID, OMIYA_NAME, OMIYA_SPEED, OMIYA_LEN } from './omiya_edge.js?v=0.9.21';
+import { buildS2Route, drawS2, drawS2Signs, s2Ground, S2_EDGE_ID, S2_NAME, S2_SPEED, S2_LEN } from './s2_edge.js?v=0.9.21';
+import { buildAquaRoute, drawAqua, drawAquaSigns, aquaGround, AQUA_EDGE_ID, AQUA_NAME, AQUA_SPEED, AQUA_LEN, AQUA_JOIN_S } from './aqua_edge.js?v=0.9.21';
+import { buildK1Route, drawK1, drawK1Signs, k1Ground, K1_EDGE_ID, K1_NAME, K1_LEN, K1_SLOW_S } from './k1_edge.js?v=0.9.21';
+import { buildK3Route, drawK3, drawK3Signs, k3Ground, K3_EDGE_ID, K3_NAME, K3_LEN, K3_SLOW_E } from './k3_edge.js?v=0.9.21';
+import { buildRampERoute, drawRampE, ishikawachoRampGround, RAMPE_LEN, K3_RAMP_SPEED, ISHIKAWACHO_RAMP_NAME } from './ishikawacho_ramp_edge.js?v=0.9.21';
+import { RAMPE_GORE_S } from './ishikawacho_ramp_center.js?v=0.9.21';
+import { buildRampCRoute, buildRampDRoute, drawRampC, drawRampD, daishiRampGround, RAMPC_LEN, RAMPD_LEN, DAISHI_RAMP_SPEED, DAISHI_RAMP_NAME } from './daishi_ramp_edge.js?v=0.9.21';
+import { buildK5Route, drawK5, drawK5Signs, k5Ground, K5_EDGE_ID, K5_NAME, K5_SPEED, K5_GORE_S, K5_LEN } from './k5_edge.js?v=0.9.21';
+import { buildK5RampERoute, buildK5RampFRoute, buildK5RampGRoute, buildK5RampHRoute, buildK5RampIRoute, buildK5RampJRoute, buildK5RampKRoute, drawK5RampE, drawK5RampF, drawK5RampG, drawK5RampH, drawK5RampI, drawK5RampJ, drawK5RampK, k5RampGround, K5RE_LEN, K5RF_LEN, K5RG_LEN, K5RH_LEN, K5RI_LEN, K5RJ_LEN, K5RK_LEN, K5_RAMP_SPEED, K5_RAMP_NAME, K5_DAIKOKU_RAMP_NAME } from './k5_ramp_edge.js?v=0.9.21';
+import { buildK7Route, drawK7, drawK7Signs, k7Ground, K7_EDGE_ID, K7_NAME, K7_SPEED, K7_GORE_L_S, K7_GORE_M_S, K7_LEN } from './k7_edge.js?v=0.9.21';
+import { buildK2Route, drawK2, drawK2Signs, k2Ground, K2_EDGE_ID, K2_NAME, K2_SPEED } from './k2_edge.js?v=0.9.21';
+import { buildK2RampPRoute, buildK2RampQRoute, buildK2RampRRoute, drawK2RampP, drawK2RampQ, drawK2RampR, k2RampGround, K2_RAMP_NAME, K2_RAMP_SPEED, K2RP_LEN, K2RQ_LEN, K2RR_LEN } from './k2_ramp_edge.js?v=0.9.21';
+import { K2_GORE_P_S, K2_GORE_QR_S } from './k2_ramp_center.js?v=0.9.21';
+import { buildK7RampLRoute, buildK7RampM1Route, buildK7RampM2Route, buildK7RampNRoute, buildK7RampORoute, drawK7RampL, drawK7RampM1, drawK7RampM2, drawK7RampN, drawK7RampO, k7RampGround, K7RL_LEN, K7RM1_LEN, K7RM2_LEN, K7RN_LEN, K7RO_LEN, K7_RAMP_SPEED, K7_RAMP_NAME } from './k7_ramp_edge.js?v=0.9.21';
+import { buildK6Route, drawK6, drawK6Signs, k6Ground, K6_EDGE_ID, K6_NAME, K6_SPEED, K6_LEN, K6_JOIN_S } from './k6_edge.js?v=0.9.21';
+import { buildShinjuku4Route, drawShinjuku4, drawShinjuku4Signs, shinjuku4Ground, SHINJUKU4_EDGE_ID, SHINJUKU4_SPEED, SHINJUKU4_NAME, SHINJUKU4_LEN, SHINJUKU4_JOIN_W} from './shinjuku4_edge.js?v=0.9.21';
+import { buildKeiyodouroRoute, drawKeiyodouro, keiyodouroGround, drawKeiyodouroSigns, KEIYODOURO_EDGE_ID, KEIYODOURO_NAME, KEIYODOURO_SPEED, KEIYODOURO_FAST_S, KEIYODOURO_FAST_E } from './keiyodouro_edge.js?v=0.9.21';
+import { buildToukantoRoute, drawToukanto, drawToukantoSigns, toukantoGround, TOUKANTO_EDGE_ID, TOUKANTO_NAME, TOUKANTO_SPEED, TOUKANTO_LEN } from './toukanto_edge.js?v=0.9.21';
+import { WANGAN_EAST_LEN, WANGAN_EAST_EDGE_ID, WANGAN_EAST_NAME, WANGAN_EAST_SLOW_S, WANGAN_EAST_SPEED1, WANGAN_EAST_SPEED2, wanganEastGround, buildWanganEastRoute, drawWanganEast } from './wangan_east_edge.js?v=0.9.21';
+import { buildRampARoute, buildRampBRoute, drawRampA, drawRampB, drawKomatsugawaSigns, rampGround, RAMPA_LEN, RAMPB_LEN, RAMP_SPEED, RAMP_NAME } from './komatsugawa_ramp_edge.js?v=0.9.21';
+import { buildYaesuRoute, drawYaesu, drawYaesuSigns, yaesuGround, YAESU_EDGE_ID, YAESU_SPEED, YAESU_NAME, YAESU_LEN } from './yaesu_edge.js?v=0.9.21';
+import { buildKKRoute, drawKK, drawKKSigns, kkGround, KK_EDGE_ID, KK_SPEED, KK_NAME, KK_LEN, KK_JOIN_S } from './kk_edge.js?v=0.9.21';
+import { buildHanedaSouthRoute, drawHanedaSouth, hanedaSouthGround, HANEDA_SOUTH_EDGE_ID, HANEDA_SOUTH_SPEED, HANEDA_SOUTH_NAME, HANEDA_SOUTH_LEN } from './haneda_south_edge.js?v=0.9.21';
+import { buildWanganBunkiRoute, drawWanganBunki, drawWanganBunkiSigns, bunkiGround, BUNKI_EDGE_ID, BUNKI_SPEED, BUNKI_LEN, BUNKI_TOKAI_S } from './wangan_bunki_edge.js?v=0.9.21';
+import { buildYashioRampRoute, drawYashioRamp, yashioRampGround, YASHIO_SPEED, YASHIO_NAME, YASHIO_LEN } from './yashio_ramp_edge.js?v=0.9.21';
+import { buildHarumiInEastRoute, buildHarumiInWestRoute, buildHarumiOutEastRoute, buildHarumiOutWestRoute, drawHarumiInEast, drawHarumiInWest, drawHarumiOutEast, drawHarumiOutWest, drawHarumiJctSigns, harumiRampGround, HIN_E_LEN, HIN_W_LEN, HOUT_E_LEN, HOUT_W_LEN, HARUMI_RAMP_SPEED, HARUMI_RAMP_NAME } from './harumi_ramp_edge.js?v=0.9.21';
+import { buildHarumiRoute, drawHarumi, harumiGround, HARUMI_EDGE_ID, HARUMI_SPEED, HARUMI_NAME } from './harumi_edge.js?v=0.9.21';
+import { buildKeiyoRoute, drawKeiyo, drawKeiyoSigns, keiyoGround, KEIYO_EDGE_ID, KEIYO_SPEED, KEIYO_NAME, KEIYO_LEN } from './keiyo_edge.js?v=0.9.21';
+import { buildC2KasaiRoute, drawC2Kasai, drawC2KasaiSigns, c2kGround, C2K_EDGE_ID, C2K_LEN, C2K_SPEED, C2K_NAME } from './c2kasai_edge.js?v=0.9.21';
+import { buildWanganRoute, drawWangan, wanganGround, WANGAN_EDGE_ID, WANGAN_SPEED, WANGAN_NAME, WANGAN_LEN, WANGAN_OI_S, WANGAN_WEST_SPEED } from './wangan_edge.js?v=0.9.21';
+import { buildFukagawaRoute, drawFukagawa, fukagawaGround, FUKAGAWA_EDGE_ID, FUKAGAWA_SPEED, FUKAGAWA_NAME, FUKAGAWA_JOIN_S, FUKAGAWA_LEN } from './fukagawa_edge.js?v=0.9.21';
+import { buildUenoRoute, drawUeno, uenoGround, UENO_EDGE_ID, UENO_SPEED, UENO_NAME, UENO_JOIN_S } from './ueno_edge.js?v=0.9.21';
 
 
 export const DIST_SCALE = 32, TIME_SCALE = 32; // 通常コース。首都高のみ SEASONS.shutoko.distScale を使用
@@ -783,6 +614,12 @@ export class LongWorld {
     const bandUnits = (run, o = {}) => { const out = []; for (let a = S_START; a < S1; a += BAND) { const b = Math.min(S1, a + BAND), win = bandWin(a, b), k = out.length;
       out.push(U('band', () => run(win, k), { s0: a, s1: b, ...(o.ptsFn ? { ptsFn: () => o.ptsFn(win, a, b) } : { pts: spinePts(a, b) }) })); } return out; };
     const E = (route, run) => U('edge', run, { route }); // pts は全ユニット登録後に作る
+    // BIN-3：枝路線の PLATEAU 窓分割ユニット。窓範囲は索引（PLATEAU_GEO_INDEX）で決め、描画はエリアのバイナリ到着時に遅延実行する（drawPlateauArea）。窓・pts の作り方は旧来のブロックと同一
+    const areaUnits = (RR, RI, W, names) => { for (const NM of names) { const IX = PLATEAU_GEO_INDEX[NM]; if (!IX || !IX.n) continue; const lo = IX.lo, hi = IX.hi;
+      for (let a = Math.floor(lo / W) * W; a <= hi; a += W) { const b = a + W, last = b > hi, pts = [];
+        for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
+        const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
+        U('edge', () => drawPlateauArea(this, NM, DATA => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: NM })), { route: RI, s0: a, s1: b, pts }); } } };
     // 背骨 s バンド：区間（50m）と壁（8m）
     for (let a = S_START; a < S1; a += BAND) { const b = Math.min(S1, a + BAND);
       U('band', () => { for (let s = a; s < b; s += 50) { const s0 = s, s1 = Math.min(S1, s + 50); this.add((s0 + s1) / 2, g => this.segment(g, s0, s1)); } }, { s0: a, s1: b, pts: spinePts(a, b) }); }
@@ -813,15 +650,15 @@ export class LongWorld {
       const townU = bandUnits(win => buildTown(this, win));
       U('global', () => { buildStreet(this); buildDeco(this); buildHakozaki(this); });
       const groundU = bandUnits(win => buildGround(this, win));
-      const plateauU = bandUnits(win => drawPlateauLod2(this, PLATEAU_CHUO.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_CHUO) }));
-      const plateauMinatoU = bandUnits(win => drawPlateauLod2(this, PLATEAU_MINATO.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_MINATO) }));
-      const plateauShibuyaU = bandUnits(win => drawPlateauLod2(this, PLATEAU_SHIBUYA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_SHIBUYA) }));
-      const plateauSuginamiU = bandUnits(win => drawPlateauLod2(this, PLATEAU_SUGINAMI.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_SUGINAMI) }));
-      const plateauEdogawaU = bandUnits(win => drawPlateauLod2(this, PLATEAU_EDOGAWA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_EDOGAWA) }));
-      const plateauKotoU = bandUnits(win => drawPlateauLod2(this, PLATEAU_KOTO.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_KOTO) }));
-      const plateauSumidaU = bandUnits(win => drawPlateauLod2(this, PLATEAU_SUMIDA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_SUMIDA) }));
-      const plateauMitakaU = bandUnits(win => drawPlateauLod2(this, PLATEAU_MITAKA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_MITAKA) }));
-      const plateauChofuU = bandUnits(win => drawPlateauLod2(this, PLATEAU_CHOFU.filter(b => b.s >= win.s0 && b.s < win.s1), { app: PLATEAU_AREA.get(PLATEAU_CHOFU) }));
+      const plateauU = bandUnits(win => drawPlateauArea(this, 'plateau_chuo', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_chuo' })));
+      const plateauMinatoU = bandUnits(win => drawPlateauArea(this, 'plateau_minato', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_minato' })));
+      const plateauShibuyaU = bandUnits(win => drawPlateauArea(this, 'plateau_shibuya', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_shibuya' })));
+      const plateauSuginamiU = bandUnits(win => drawPlateauArea(this, 'plateau_suginami', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_suginami' })));
+      const plateauEdogawaU = bandUnits(win => drawPlateauArea(this, 'plateau_edogawa', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_edogawa' })));
+      const plateauKotoU = bandUnits(win => drawPlateauArea(this, 'plateau_koto', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_koto' })));
+      const plateauSumidaU = bandUnits(win => drawPlateauArea(this, 'plateau_sumida', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_sumida' })));
+      const plateauMitakaU = bandUnits(win => drawPlateauArea(this, 'plateau_mitaka', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_mitaka' })));
+      const plateauChofuU = bandUnits(win => drawPlateauArea(this, 'plateau_chofu', DATA => drawPlateauLod2(this, DATA.filter(b => b.s >= win.s0 && b.s < win.s1), { app: 'plateau_chofu' })));
       // Infill は「空きを埋める」ので他の窓化 builder より後。遅延モードで隣のバンドの Town 等が後から追加されないよう、前後のバンドの前提ユニットを先に済ませる（同期モードでは全て実行済みで何も起きない）
       bandUnits((win, k) => { for (const d of [0, 1, -1]) for (const arr of [roadU, jctU, townU, groundU, plateauU, plateauMinatoU, plateauShibuyaU, plateauSuginamiU, plateauEdogawaU, plateauKotoU, plateauSumidaU, plateauMitakaU, plateauChofuU]) if (arr[k + d]) this.regRun(arr[k + d]); buildInfill(this, win); });
       // 枝関連標識：greenSign の動的レイヤー番号を背骨側の標識とずらさないよう、背骨の景観の構築後に置く（元の順序のまま）
@@ -829,70 +666,30 @@ export class LongWorld {
       else { E(2, () => this.shutokoFukagawaSigns()); E(4, () => this.shutokoDaibaSigns()); E(12, () => this.shutokoHanedaSigns()); E(5, () => this.shutokoC1NorthSignsW()); E(8, () => this.shutokoYogaSigns()); E(9, () => this.shutokoC2NWSigns()); }
       E(1, () => drawUeno(this)); E(2, () => drawFukagawa(this));
       // R4-1：深川線の PLATEAU（江東区）。路線弧長 s を 2,500m 窓に分けた edge ユニット（背骨 bandUnits の枝版）。pts は窓内の中心線サンプル（約250m）
-      { const R2 = this.routes[2], lo = PLATEAU_FUKAGAWA_KOTO[0].s, hi = PLATEAU_FUKAGAWA_KOTO[PLATEAU_FUKAGAWA_KOTO.length - 1].s;
-        for (let a = Math.floor(lo / BRANCH_WIN) * BRANCH_WIN; a <= hi; a += BRANCH_WIN) { const b = a + BRANCH_WIN, last = b > hi, pts = [];
-          for (let s = a; s < b; s += 250) { const i = Math.min(R2.N - 1, Math.round(s / R2.step)); pts.push(R2.X[i], R2.Z[i]); }
-          const ie = Math.min(R2.N - 1, Math.round(Math.min(b, hi) / R2.step)); pts.push(R2.X[ie], R2.Z[ie]);
-          U('edge', () => drawPlateauLod2(this, PLATEAU_FUKAGAWA_KOTO.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(PLATEAU_FUKAGAWA_KOTO) }), { route: 2, s0: a, s1: b, pts }); } } E(3, () => drawMukojima(this)); E(4, () => drawDaiba(this));
+      areaUnits(this.routes[2], 2, BRANCH_WIN, ['plateau_fukagawa_koto']); E(3, () => drawMukojima(this)); E(4, () => drawDaiba(this));
       // R4-4：台場線 routes[4] の PLATEAU（港区。江東区は dedup 後 0 棟のためファイル無し）。深川線・湾岸線と同方式：路線弧長 s を 2,500m 窓に分けた edge ユニット。pts は窓内の中心線サンプル（約250m）
-      { const R4 = this.routes[4];
-        for (const DATA of [PLATEAU_DAIBA_MINATO]) { const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / BRANCH_WIN) * BRANCH_WIN; a <= hi; a += BRANCH_WIN) { const b = a + BRANCH_WIN, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(R4.N - 1, Math.round(s / R4.step)); pts.push(R4.X[i], R4.Z[i]); }
-            const ie = Math.min(R4.N - 1, Math.round(Math.min(b, hi) / R4.step)); pts.push(R4.X[ie], R4.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: 4, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[4], 4, BRANCH_WIN, ['plateau_daiba_minato']);
       E(5, () => drawC1North(this));
       E(6, () => { drawIkebukuro(this); drawIkebukuroSigns(this); });
       E(7, () => drawMeguro(this)); E(8, () => drawYoga(this)); E(9, () => drawC2NW(this)); E(10, () => drawC2East(this)); /* R4-3：C2東側 routes[10] の PLATEAU（板橋区・北区・荒川区・足立区・葛飾区＝自治体ごと1ファイル）。深川線・湾岸線と同方式：路線弧長 s を 2,500m 窓に分けた edge ユニット */
-      { const R10 = this.routes[10];
-        for (const DATA of [PLATEAU_C2E_ITABASHI, PLATEAU_C2E_KITA, PLATEAU_C2E_ARAKAWA, PLATEAU_C2E_ADACHI, PLATEAU_C2E_KATSUSHIKA]) { const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / BRANCH_WIN) * BRANCH_WIN; a <= hi; a += BRANCH_WIN) { const b = a + BRANCH_WIN, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(R10.N - 1, Math.round(s / R10.step)); pts.push(R10.X[i], R10.Z[i]); }
-            const ie = Math.min(R10.N - 1, Math.round(Math.min(b, hi) / R10.step)); pts.push(R10.X[ie], R10.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: 10, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[10], 10, BRANCH_WIN, ['plateau_c2e_itabashi', 'plateau_c2e_kita', 'plateau_c2e_arakawa', 'plateau_c2e_adachi', 'plateau_c2e_katsushika']);
       E(11, () => drawWangan(this)); // R4-2：湾岸線（西）routes[11] の PLATEAU（江東区・港区・品川区・大田区＝自治体ごと1ファイル）。深川線と同方式：路線弧長 s を 2,500m 窓に分けた edge ユニット。pts は窓内の中心線サンプル（約250m）
-      { const R11 = this.routes[11];
-        for (const DATA of [PLATEAU_WANGAN_KOTO, PLATEAU_WANGAN_MINATO, PLATEAU_WANGAN_SHINAGAWA, PLATEAU_WANGAN_OTA]) { const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / BRANCH_WIN) * BRANCH_WIN; a <= hi; a += BRANCH_WIN) { const b = a + BRANCH_WIN, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(R11.N - 1, Math.round(s / R11.step)); pts.push(R11.X[i], R11.Z[i]); }
-            const ie = Math.min(R11.N - 1, Math.round(Math.min(b, hi) / R11.step)); pts.push(R11.X[ie], R11.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: 11, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[11], 11, BRANCH_WIN, ['plateau_wangan_koto', 'plateau_wangan_minato', 'plateau_wangan_shinagawa', 'plateau_wangan_ota']);
       E(19, () => drawWanganEast(this)); E(20, () => drawC2Kasai(this)); E(12, () => drawHaneda(this)); E(13, () => drawC2S(this));
       // R4-5：羽田線 routes[12]（港区・品川区）と羽田線南側 routes[59]（品川区・大田区）の PLATEAU。2路線は別 route。自治体ごと1ファイル、路線弧長 s を 2,500m 窓に分けた edge ユニット（深川線・湾岸線と同方式）。pts は窓内の中心線サンプル（約250m）
-      for (const [RI, FILES] of [[12, [PLATEAU_HANEDA_MINATO, PLATEAU_HANEDA_SHINAGAWA]], [59, [PLATEAU_HANEDA_SOUTH_SHINAGAWA, PLATEAU_HANEDA_SOUTH_OTA]]]) { const RR = this.routes[RI];
-        for (const DATA of FILES) { const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / BRANCH_WIN) * BRANCH_WIN; a <= hi; a += BRANCH_WIN) { const b = a + BRANCH_WIN, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
-            const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: RI, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[12], 12, BRANCH_WIN, ['plateau_haneda_minato', 'plateau_haneda_shinagawa']);
+      areaUnits(this.routes[59], 59, BRANCH_WIN, ['plateau_haneda_south_shinagawa', 'plateau_haneda_south_ota']);
       // R4-6：C1北半分 routes[5]（千代田区・中央区・港区。自治体ごと1ファイル）の PLATEAU。路線弧長 s を窓に分けた edge ユニット（深川線・羽田線と同方式）。千代田区の丸の内〜大手町（s≈8,000〜10,500）が極端に密（窓2,500mだと1ユニット約36万頂点）なため、この路線だけ窓を 1,000m にして起動負荷を分散する（描画内容は不変）。pts は窓内の中心線サンプル（約250m）
-      { const R5 = this.routes[5], W5 = 1000;
-        for (const DATA of [PLATEAU_C1N_MINATO, PLATEAU_C1N_CHIYODA, PLATEAU_C1N_CHUO]) { const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / W5) * W5; a <= hi; a += W5) { const b = a + W5, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(R5.N - 1, Math.round(s / R5.step)); pts.push(R5.X[i], R5.Z[i]); }
-            const ie = Math.min(R5.N - 1, Math.round(Math.min(b, hi) / R5.step)); pts.push(R5.X[ie], R5.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: 5, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[5], 5, 1000, ['plateau_c1n_minato', 'plateau_c1n_chiyoda', 'plateau_c1n_chuo']);
       // R4-7：5号池袋線 routes[6]（千代田区・新宿区・文京区・豊島区・板橋区・北区パッケージ）と池袋線延伸 routes[17]（板橋区・戸田市パッケージ）の PLATEAU。2路線は別 route。ファイル名＝select 順の初出パッケージ（mesh ファイルは区をまたいで同一建物を含む）。路線弧長 s を窓に分けた edge ユニット（C1北と同方式）。文京区〜豊島区（s≈7,000〜9,500）が密なため池袋線は窓 1,000m、延伸は 2,500m。pts は窓内の中心線サンプル（約250m）
-      for (const [RI, W7, FILES] of [[6, 1000, [PLATEAU_IKE_CHIYODA, PLATEAU_IKE_SHINJUKU, PLATEAU_IKE_BUNKYO, PLATEAU_IKE_TOSHIMA, PLATEAU_IKE_ITABASHI, PLATEAU_IKE_KITA]], [17, 2500, [PLATEAU_IKN_ITABASHI, PLATEAU_IKN_TODA]]]) { const RR = this.routes[RI];
-        for (const DATA of FILES) { if (!DATA.length) continue; const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / W7) * W7; a <= hi; a += W7) { const b = a + W7, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
-            const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: RI, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[6], 6, 1000, ['plateau_ike_chiyoda', 'plateau_ike_shinjuku', 'plateau_ike_bunkyo', 'plateau_ike_toshima', 'plateau_ike_itabashi', 'plateau_ike_kita']);
+      areaUnits(this.routes[17], 17, 2500, ['plateau_ikn_itabashi', 'plateau_ikn_toda']);
       // R4-8：6号向島線 routes[3]（墨田区・台東区・荒川区パッケージ）と1号上野線 routes[1]（台東区・千代田区・中央区パッケージ）の PLATEAU。ファイル名＝select 順の初出パッケージ（区の実帰属は buildingID）。路線弧長 s を窓 2,500m に分けた edge ユニット。pts は窓内の中心線サンプル（約250m）
-      for (const [RI, W8, FILES] of [[3, 2500, [PLATEAU_MUKO_SUMIDA, PLATEAU_MUKO_TAITO, PLATEAU_MUKO_ARAKAWA]], [1, 2500, [PLATEAU_UENO_TAITO, PLATEAU_UENO_CHIYODA, PLATEAU_UENO_CHUO]]]) { const RR = this.routes[RI];
-        for (const DATA of FILES) { if (!DATA.length) continue; const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / W8) * W8; a <= hi; a += W8) { const b = a + W8, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
-            const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: RI, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[3], 3, 2500, ['plateau_muko_sumida', 'plateau_muko_taito', 'plateau_muko_arakawa']);
+      areaUnits(this.routes[1], 1, 2500, ['plateau_ueno_taito', 'plateau_ueno_chiyoda', 'plateau_ueno_chuo']);
       // R4-9：6号三郷線 routes[15]（足立区・八潮市・三郷市パッケージ）と S1川口線 routes[16]（足立区・川口市パッケージ）の PLATEAU。2路線は別 route。八潮・三郷・川口は LOD1 のみ（元データの提供状況）。ファイル名＝select 順の初出パッケージ。路線弧長 s を窓 2,500m に分けた edge ユニット。pts は窓内の中心線サンプル（約250m）
-      for (const [RI, W9, FILES] of [[15, 2500, [PLATEAU_MISATO_ADACHI, PLATEAU_MISATO_YASHIO, PLATEAU_MISATO_MISATO]], [16, 2500, [PLATEAU_KAWAGUCHI_ADACHI, PLATEAU_KAWAGUCHI_KAWAGUCHI]]]) { const RR = this.routes[RI];
-        for (const DATA of FILES) { if (!DATA.length) continue; const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / W9) * W9; a <= hi; a += W9) { const b = a + W9, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
-            const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: RI, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[15], 15, 2500, ['plateau_misato_adachi', 'plateau_misato_yashio', 'plateau_misato_misato']);
+      areaUnits(this.routes[16], 16, 2500, ['plateau_kawaguchi_adachi', 'plateau_kawaguchi_kawaguchi']);
       // R4-18：アクアライン routes[32]（木更津市 s 20,804〜21,872 の 112 棟）も同ループ。川崎側は新規0棟のため投入なし。
       // R4-17：神奈川本線群 K6川崎線 routes[31]（川崎市）・K3狩場線 [38]・K5大黒線 [40]・K7横浜北線 [48]・K2三ツ沢線 [54]（いずれも横浜市）・湾岸分岐線 [61]（大田区）も同ループ（窓 2,500m）。0棟の大田区(K6)・品川区(分岐線)は投入なし。
       // R4-14：用賀延伸 routes[8]（世田谷区・渋谷区、s 0〜9,371）も同ループ。
@@ -904,12 +701,28 @@ export class LongWorld {
       // R4-12：C2西側 routes[9]（渋谷・新宿・中野・豊島・板橋の5ファイル、s 0〜12,218）も同ループ（窓 2,500m）。
       // R4-11：京葉道路 routes[34]（江戸川区パッケージ、s 122〜1,711）も同ループ。東関東道 routes[33] は PLATEAU 提供なし／回廊外のため投入0棟（BRANCH_REAL にも入れない）。
       // R4-10：10号晴海線 routes[24]（江東区パッケージ）・C2葛西区間 routes[20]（葛飾区・江戸川区パッケージ）・7号小松川線接続区間 routes[21]（江戸川区パッケージ）の PLATEAU。3路線は別 route。ファイル名＝select 順の初出パッケージ。路線弧長 s を窓 2,500m に分けた edge ユニット。pts は窓内の中心線サンプル（約250m）
-      for (const [RI, W10, FILES] of [[24, 2500, [PLATEAU_HARUMI_KOTO]], [20, 2500, [PLATEAU_C2KASAI_KATSUSHIKA, PLATEAU_C2KASAI_EDOGAWA]], [21, 2500, [PLATEAU_KEIYO_EDOGAWA]], [34, 2500, [PLATEAU_KEIYODOURO_EDOGAWA]], [9, 2500, [PLATEAU_C2NW_SHIBUYA, PLATEAU_C2NW_SHINJUKU, PLATEAU_C2NW_NAKANO, PLATEAU_C2NW_TOSHIMA, PLATEAU_C2NW_ITABASHI]], [13, 2500, [PLATEAU_C2S_SHINAGAWA, PLATEAU_C2S_MEGURO, PLATEAU_C2S_SHIBUYA]], [7, 2500, [PLATEAU_MEGURO_MINATO, PLATEAU_MEGURO_MEGURO, PLATEAU_MEGURO_SHINAGAWA]], [14, 2500, [PLATEAU_SHINJUKU4_CHIYODA, PLATEAU_SHINJUKU4_MINATO, PLATEAU_SHINJUKU4_SHINJUKU]], [29, 2500, [PLATEAU_YAESU_CHIYODA]], [58, 2500, [PLATEAU_KK_CHIYODA, PLATEAU_KK_CHUO]], [8, 2500, [PLATEAU_YOGA_SETAGAYA, PLATEAU_YOGA_SHIBUYA]], [18, 2500, [PLATEAU_OMIYA_TODA, PLATEAU_OMIYA_SAITAMA]], [30, 2500, [PLATEAU_S2_SAITAMA]], [35, 2500, [PLATEAU_YOKOHANE_KAWASAKI, PLATEAU_YOKOHANE_YOKOHAMA]], [11, 2500, [PLATEAU_WANGAN_KAWASAKI, PLATEAU_WANGAN_YOKOHAMA]], [31, 2500, [PLATEAU_K6_KAWASAKI]], [38, 2500, [PLATEAU_K3_YOKOHAMA]], [40, 2500, [PLATEAU_K5_YOKOHAMA]], [48, 2500, [PLATEAU_K7_YOKOHAMA]], [54, 2500, [PLATEAU_K2_YOKOHAMA]], [61, 2500, [PLATEAU_BUNKI_OTA]], [32, 2500, [PLATEAU_AQUA_KISARAZU]]]) { const RR = this.routes[RI];
-        for (const DATA of FILES) { if (!DATA.length) continue; const lo = DATA[0].s, hi = DATA[DATA.length - 1].s;
-          for (let a = Math.floor(lo / W10) * W10; a <= hi; a += W10) { const b = a + W10, last = b > hi, pts = [];
-            for (let s = a; s < b; s += 250) { const i = Math.min(RR.N - 1, Math.round(s / RR.step)); pts.push(RR.X[i], RR.Z[i]); }
-            const ie = Math.min(RR.N - 1, Math.round(Math.min(b, hi) / RR.step)); pts.push(RR.X[ie], RR.Z[ie]);
-            U('edge', () => drawPlateauLod2(this, DATA.filter(q => q.s >= a && (last || q.s < b)), { branch: true, app: PLATEAU_AREA.get(DATA) }), { route: RI, s0: a, s1: b, pts }); } } }
+      areaUnits(this.routes[24], 24, 2500, ['plateau_harumi_koto']);
+      areaUnits(this.routes[20], 20, 2500, ['plateau_c2kasai_katsushika', 'plateau_c2kasai_edogawa']);
+      areaUnits(this.routes[21], 21, 2500, ['plateau_keiyo_edogawa']);
+      areaUnits(this.routes[34], 34, 2500, ['plateau_keiyodouro_edogawa']);
+      areaUnits(this.routes[9], 9, 2500, ['plateau_c2nw_shibuya', 'plateau_c2nw_shinjuku', 'plateau_c2nw_nakano', 'plateau_c2nw_toshima', 'plateau_c2nw_itabashi']);
+      areaUnits(this.routes[13], 13, 2500, ['plateau_c2s_shinagawa', 'plateau_c2s_meguro', 'plateau_c2s_shibuya']);
+      areaUnits(this.routes[7], 7, 2500, ['plateau_meguro_minato', 'plateau_meguro_meguro', 'plateau_meguro_shinagawa']);
+      areaUnits(this.routes[14], 14, 2500, ['plateau_shinjuku4_chiyoda', 'plateau_shinjuku4_minato', 'plateau_shinjuku4_shinjuku']);
+      areaUnits(this.routes[29], 29, 2500, ['plateau_yaesu_chiyoda']);
+      areaUnits(this.routes[58], 58, 2500, ['plateau_kk_chiyoda', 'plateau_kk_chuo']);
+      areaUnits(this.routes[8], 8, 2500, ['plateau_yoga_setagaya', 'plateau_yoga_shibuya']);
+      areaUnits(this.routes[18], 18, 2500, ['plateau_omiya_toda', 'plateau_omiya_saitama']);
+      areaUnits(this.routes[30], 30, 2500, ['plateau_s2_saitama']);
+      areaUnits(this.routes[35], 35, 2500, ['plateau_yokohane_kawasaki', 'plateau_yokohane_yokohama']);
+      areaUnits(this.routes[11], 11, 2500, ['plateau_wangan_kawasaki', 'plateau_wangan_yokohama']);
+      areaUnits(this.routes[31], 31, 2500, ['plateau_k6_kawasaki']);
+      areaUnits(this.routes[38], 38, 2500, ['plateau_k3_yokohama']);
+      areaUnits(this.routes[40], 40, 2500, ['plateau_k5_yokohama']);
+      areaUnits(this.routes[48], 48, 2500, ['plateau_k7_yokohama']);
+      areaUnits(this.routes[54], 54, 2500, ['plateau_k2_yokohama']);
+      areaUnits(this.routes[61], 61, 2500, ['plateau_bunki_ota']);
+      areaUnits(this.routes[32], 32, 2500, ['plateau_aqua_kisarazu']);
       E(14, () => { drawShinjuku4(this); drawShinjuku4Signs(this); });
       E(15, () => { drawMisato(this); drawMisatoSigns(this); }); E(16, () => { drawKawaguchi(this); drawKawaguchiSigns(this); }); E(17, () => { drawIkebukuroNorth(this); drawIkebukuroNorthSigns(this); });
       E(20, () => drawC2KasaiSigns(this)); E(18, () => drawOmiya(this)); E(21, () => { drawKeiyo(this); drawKeiyoSigns(this); });

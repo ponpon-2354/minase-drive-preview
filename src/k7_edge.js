@@ -1,12 +1,12 @@
 // N10v-b: K7神奈川7号横浜北線エッジ（routes[48]。生麦JCT〜横浜港北JCT）の構築・路面・トンネル・標識。
 // 中心線は k7_center.js（統括生成）。縦断は Y=11.93 一定（暫定）。生麦JCTの接続は独立ランプ（k7_ramp_edge.js）。
-import { Route } from './route.js?v=0.9.20';
-import { L } from './textures.js?v=0.9.20';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.20';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.20';
-import { groundAt } from './shuto_ground.js?v=0.9.20';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.20';
-import { K7_X, K7_Z, K7_Y, K7_STEP, K7_N } from './k7_center.js?v=0.9.20';
+import { Route } from './route.js?v=0.9.21';
+import { L } from './textures.js?v=0.9.21';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.21';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.21';
+import { groundAt } from './shuto_ground.js?v=0.9.21';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.21';
+import { K7_X, K7_Z, K7_Y, K7_STEP, K7_N } from './k7_center.js?v=0.9.21';
 
 export { K7_STEP, K7_N };
 export const K7_EDGE_ID = 'k7', K7_ROUTE_INDEX = 48;

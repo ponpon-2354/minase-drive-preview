@@ -1,9 +1,9 @@
 // N10k-b S2: 小松川JCT のランプ2本（routes[22]=ランプA 背骨→C2葛西 右折、routes[23]=ランプB C2葛西→背骨 左折）。
 // 中心線は komatsugawa_ramp_center.js（gen_komatsugawa_ramp.py 生成。設計コネクタ＝3次ベジェを弧長再サンプリング）。両端とも他エッジへ接続するため drawEdgeEnd は付けない。
-import { Route } from './route.js?v=0.9.20';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.20';
-import { groundAt } from './shuto_ground.js?v=0.9.20';
-import { RAMPA_X, RAMPA_Z, RAMPA_STEP, RAMPA_N, RAMPA_Y0, RAMPA_Y1, RAMPB_X, RAMPB_Z, RAMPB_STEP, RAMPB_N, RAMPB_Y0, RAMPB_Y1 } from './komatsugawa_ramp_center.js?v=0.9.20';
+import { Route } from './route.js?v=0.9.21';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.21';
+import { groundAt } from './shuto_ground.js?v=0.9.21';
+import { RAMPA_X, RAMPA_Z, RAMPA_STEP, RAMPA_N, RAMPA_Y0, RAMPA_Y1, RAMPB_X, RAMPB_Z, RAMPB_STEP, RAMPB_N, RAMPB_Y0, RAMPB_Y1 } from './komatsugawa_ramp_center.js?v=0.9.21';
 
 export { RAMPA_STEP, RAMPA_N, RAMPB_STEP, RAMPB_N };
 export const RAMPA_ROUTE_INDEX = 22, RAMPB_ROUTE_INDEX = 23;

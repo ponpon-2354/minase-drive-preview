@@ -1,10 +1,10 @@
 // 首都高の高架下：本線の下を通る一般道（京葉道路・国道246号・甲州街道など）と歩道、高架の床版の側面と裏面。
-import { L } from './textures.js?v=0.9.20';
-import { kit, K } from './shuto_kit.js?v=0.9.20';
-import { plazaEdge } from './shuto_toll.js?v=0.9.20';
-import { wetAt, groundAt, trenchAt } from './shuto_ground.js?v=0.9.20';
-import { closedBranches, endState } from './shuto_jct.js?v=0.9.20';
-import { deckHit } from './shuto_pier.js?v=0.9.20';
+import { L } from './textures.js?v=0.9.21';
+import { kit, K } from './shuto_kit.js?v=0.9.21';
+import { plazaEdge } from './shuto_toll.js?v=0.9.21';
+import { wetAt, groundAt, trenchAt } from './shuto_ground.js?v=0.9.21';
+import { closedBranches, endState } from './shuto_jct.js?v=0.9.21';
+import { deckHit } from './shuto_pier.js?v=0.9.21';
 
 // 路側に出す通り名 [km, 名前]
 const NAMES = [[1.3, '京葉道路'], [14.3, '海岸通り'], [16.33, '桜田通り'], [19.0, '六本木通り'], [22.3, '国道246号'], [28.7, '甲州街道'], [31.9, '甲州街道']];

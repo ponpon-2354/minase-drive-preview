@@ -1,8 +1,8 @@
 // PLATEAU 建物（9号深川線・辰巳側）の描画。出典: 国土交通省 Project PLATEAU の3D都市モデル（2023年度 江東区 CityGML LOD1）。
 // データは plateau_tatsumi.js（生成済み）。壁＝輪郭の各辺 quad、屋根＝輪郭の耳切り三角形分割。当たり判定は足さない（路外の建物）。
 // 底は fukagawaGround()（暫定の平坦な地面）、屋根は 底+h。PLATEAU の標高は使わない。
-import { PLATEAU_TATSUMI } from './plateau_tatsumi.js?v=0.9.20';
-import { fukagawaGround } from './fukagawa_edge.js?v=0.9.20';
+import { PLATEAU_TATSUMI } from './plateau_tatsumi.js?v=0.9.21';
+import { fukagawaGround } from './fukagawa_edge.js?v=0.9.21';
 
 // 高さ帯 c → [壁色, 屋根色]（屋根は壁より少し暗く/明るく）
 const COL = [

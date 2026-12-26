@@ -1,10 +1,10 @@
 // 首都高 7号小松川線：荒川大橋（斜張橋）→ 住宅密集地と竪川 → 小松川JCT → 錦糸町。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.20';
-import { rng } from './math.js?v=0.9.20';
-import { kit, K } from './shuto_kit.js?v=0.9.20';
-import { plazaEdge } from './shuto_toll.js?v=0.9.20';
-import { groundAt } from './shuto_ground.js?v=0.9.20';
-import { inRealSection } from './plateau_sections.js?v=0.9.20';
+import { L } from './textures.js?v=0.9.21';
+import { rng } from './math.js?v=0.9.21';
+import { kit, K } from './shuto_kit.js?v=0.9.21';
+import { plazaEdge } from './shuto_toll.js?v=0.9.21';
+import { groundAt } from './shuto_ground.js?v=0.9.21';
+import { inRealSection } from './plateau_sections.js?v=0.9.21';
 
 export const reservedArakawa = s => s < K(8.0) + 25;
 // 渡河位置は OSM 座標：中川 1.875km、荒川 2.23km。橋（桁）は 1.80〜2.45km
