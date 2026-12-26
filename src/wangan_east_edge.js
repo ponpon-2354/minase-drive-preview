@@ -1,11 +1,11 @@
 // N10i-b: 湾岸線東延伸エッジ（routes[19]、辰巳→葛西→高谷、東行き）の構築と描画。
 // 設計要点: 始点＝深川線終端ノード（辰巳で深川線・湾岸線西と3方向接続）。縦断は暫定で Y=11.93 一定、地面も暫定（wanganGround と同じ）。
 // 葛西JCTは通過点（枝は N10i-a 実測 s=5294.7）、高谷は通過点（N10q-b で東関東道へ直通）。制限速度は OSM maxspeed 実測（60→80）。
-import { Route } from './route.js?v=0.9.22';
-import { groundAt } from './shuto_ground.js?v=0.9.22';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.22';
-import { WANGAN_EAST_X, WANGAN_EAST_Z, WANGAN_EAST_STEP, WANGAN_EAST_Y, WANGAN_EAST_N } from './wangan_east_center.js?v=0.9.22';
+import { Route } from './route.js?v=0.9.23';
+import { groundAt } from './shuto_ground.js?v=0.9.23';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.23';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.23';
+import { WANGAN_EAST_X, WANGAN_EAST_Z, WANGAN_EAST_STEP, WANGAN_EAST_Y, WANGAN_EAST_N } from './wangan_east_center.js?v=0.9.23';
 
 export { WANGAN_EAST_STEP, WANGAN_EAST_N };
 export const WANGAN_EAST_EDGE_ID = 'wangan_east', WANGAN_EAST_ROUTE_INDEX = 19;

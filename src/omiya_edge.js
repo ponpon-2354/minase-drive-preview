@@ -1,10 +1,10 @@
 // N10g-b s2: 埼玉大宮線（美女木JCT→与野JCT）エッジ（routes[18]）。中心線データは omiya_center.js。
 // 始端（edge s=0）は ikebukuro_north（routes[17]）の終点（美女木）。終端（与野JCT）は N10n-b で S2埼玉新都心線（routes[30]）への通過点になった。
-import { Route } from './route.js?v=0.9.22';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.22';
-import { c2eGround } from './c2e_edge.js?v=0.9.22';
-import { OMIYA_X, OMIYA_Z, OMIYA_Y, OMIYA_STEP, OMIYA_N } from './omiya_center.js?v=0.9.22';
-import { IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.22';
+import { Route } from './route.js?v=0.9.23';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.23';
+import { c2eGround } from './c2e_edge.js?v=0.9.23';
+import { OMIYA_X, OMIYA_Z, OMIYA_Y, OMIYA_STEP, OMIYA_N } from './omiya_center.js?v=0.9.23';
+import { IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.23';
 
 export { OMIYA_STEP, OMIYA_N };
 export const OMIYA_EDGE_ID = 'omiya', OMIYA_ROUTE_INDEX = 18;

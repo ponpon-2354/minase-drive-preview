@@ -1,7 +1,7 @@
 // 自動車教習モード第2部（首都高）の判定器（K-i）。LD（長距離ドライブ）基盤の LongWorld の上で動く。
 // 外部形は第1部 KyoshuJudge と同じ（records / cps / score() / reset() / update(dt, w)）なので KyoshuUI がそのまま読める。
-import { LANE_U } from './ld_world.js?v=0.9.22';
-import { C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.22';
+import { LANE_U } from './ld_world.js?v=0.9.23';
+import { C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.23';
 
 export const KYOSHU_LD_COURSE = {
   checkpoints: [

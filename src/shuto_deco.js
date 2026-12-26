@@ -1,12 +1,12 @@
 // 首都高の追加地物（修正ラウンド3）：区間ごとの街の顔（銀座は c1、永福は west）、箱崎の街区、
 // 4号・中央道の遮音壁の上端・金属防護柵・トラス門型標識・送電鉄塔・中央の照明、高井戸IC の南側ランプ。
 // 形は実写の雰囲気合わせで、個々の位置は地図と照合していない（要確認）。
-import { L } from './textures.js?v=0.9.22';
-import { rng } from './math.js?v=0.9.22';
-import { kit, K } from './shuto_kit.js?v=0.9.22';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.22';
-import { closedBranches } from './shuto_jct.js?v=0.9.22';
-import { inRealSection } from './plateau_sections.js?v=0.9.22';
+import { L } from './textures.js?v=0.9.23';
+import { rng } from './math.js?v=0.9.23';
+import { kit, K } from './shuto_kit.js?v=0.9.23';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.23';
+import { closedBranches } from './shuto_jct.js?v=0.9.23';
+import { inRealSection } from './plateau_sections.js?v=0.9.23';
 
 export function buildDeco(w) {
   const { place, land, along, P, G, bx, board, ramp } = kit(w);

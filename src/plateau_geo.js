@@ -3,6 +3,7 @@
 // 旧来は src/plateau_*.js（合計約432MB）を ld_world.js が静的 import していたため、起動前に全量の取得・解析が必要で
 // v0.9.20 が読み込み画面で固まった（FREEZE_V0920_INVESTIGATION.md）。ここではエリア単位で必要なときだけ
 // app/geo/<name>.bin を fetch して復号する。復号結果は元の JS データと等価な棟配列。
+import { forgetPlateauCmds } from './plateau_draw_lod2.js?v=0.9.23';
 const TYPE_NAME = ['ground', 'wall', 'roof', 'install', 'ceiling', 'closure', 'floor'];
 
 export function decodePlateauGeo(buf) {
@@ -17,12 +18,16 @@ export function decodePlateauGeo(buf) {
   p = 4;
   const kind = u8(), n = uvarint(), out = new Array(n);
   const points = () => {
-    const cnt = uvarint(), pts = new Array(cnt);
+    // LDMEM-2：頂点列は [x,y,z] 配列の入れ子ではなくフラットな Float64Array（x,y,z の繰り返し）で保持する。
+    // 座標の復元経路（×100 整数化→/100）と値そのものは従来と完全同一（Float64Array は double をそのまま保持する）。
+    // Float32Array にしない理由：float32 の丸めで、面積ゼロの退化面（従来は Newell 法線の長さ < 1e-9 で棄却）が
+    // 誤って受理され、三角形数まで変わってしまうことを等価性検証で確認したため。保持コストは点ごとの配列オブジェクトが消える分だけ減る。
+    const cnt = uvarint(), pts = new Float64Array(cnt * 3);
     let X = 0, Y = 0, Z = 0;
     for (let i = 0; i < cnt; i++) {
       if (i === 0) { X = Math.round(i32q() * 100); Y = Math.round(i32q() * 100); Z = Math.round(i32q() * 100); }
       else { X += svarint(); Y += svarint(); Z += svarint(); }
-      pts[i] = [X / 100, Y / 100, Z / 100];
+      pts[3 * i] = X / 100; pts[3 * i + 1] = Y / 100; pts[3 * i + 2] = Z / 100;
     }
     return pts;
   };
@@ -83,15 +88,80 @@ export function plateauGeoData(name) {
   return null;
 }
 
+// ---- LDMEM-1：遠いエリアの復号データの破棄と復帰 ----
+// 登録の記録：drawPlateauArea の呼び出し（world×fn）を覚え、実行時に増えた cmd と、その cmd を受けたチャンクの中心座標を捕捉する。
+// 破棄：全ての登録の最近傍が EVICT_R より遠いエリアについて、cmd をチャンクから取り除き（構築済みチャンクは dirty）、
+//   復号データを手放して AREAS を idle に戻し、破棄フック（外観データの破棄など）を呼ぶ。
+// 復帰：登録の最近傍が REVIVE_R 未満になったら、保存した (world, fn) で drawPlateauArea を再実行する（再 fetch・再復号）。
+// 閾値の根拠：登録・構築の半径は最大で約1,600m＋α（ld_world regEnsure/regPump）。EVICT_R=3,500 はその2倍超で、
+//   表示中の街並み（描画距離 1,000m 級）を巻き込まない。ヒステリシス（3,500 / 2,000）で境界での破棄⇔復帰の往復を防ぐ。
+const EVICT_R = 3500, REVIVE_R = 2000;
+const REGS = new Map(); // name → Set<reg>、reg = { world, fn, ran, active, added: Map<ch, cmd[]>, spots: [[x,z]...] }
+const EVICT_HOOKS = [];
+export function onPlateauAreaEvict(fn) { EVICT_HOOKS.push(fn); }
+export function resetPlateauGeoRegs() { REGS.clear(); }
+function regFor(world, name, fn) {
+  let set = REGS.get(name); if (!set) REGS.set(name, set = new Set());
+  for (const r of set) if (r.world === world && r.fn === fn) return r;
+  const r = { world, fn, ran: false, active: false, added: new Map(), spots: [] };
+  set.add(r); return r;
+}
+function regMinDist(reg, x, z) {
+  let d = Infinity;
+  for (const s of reg.spots) { const dd = Math.hypot(s[0] - x, s[1] - z); if (dd < d) d = dd; }
+  return d;
+}
+function evictArea(name, set) {
+  for (const reg of set) for (const ch of reg.added.keys()) if (ch.pend) return false; // 構築途中チャンクがあるエリアは次回へ見送る
+  for (const reg of set) {
+    for (const [ch, cmds] of reg.added) {
+      if (!cmds.length) continue;
+      const drop = new Set(cmds);
+      ch.cmds = ch.cmds.filter(c => !drop.has(c));
+      forgetPlateauCmds(ch, drop);
+      if (ch.m) ch.dirty = true;
+    }
+    reg.added.clear(); reg.active = false; // spots は復帰判定用に残す
+  }
+  const a = AREAS.get(name); if (a) { a.data = null; a.st = 'idle'; a.queue = []; }
+  for (const fn of EVICT_HOOKS) { try { fn(name); } catch (e) { console.warn('plateau evict hook failed', name, e); } }
+  return true;
+}
+// 走行中は longdrive から周期的に呼ぶ。破棄と復帰の判定だけを行い、描画中のエリア（登録半径内）は触らない。
+export function plateauGeoPump(x, z) {
+  for (const [name, set] of REGS) {
+    if (!set.size) continue;
+    let anyActive = false, anyInactive = false, dActive = Infinity, dInactive = Infinity;
+    for (const reg of set) {
+      if (!reg.ran) continue;
+      const d = regMinDist(reg, x, z);
+      if (reg.active) { anyActive = true; if (d < dActive) dActive = d; }
+      else { anyInactive = true; if (d < dInactive) dInactive = d; }
+    }
+    const a = AREAS.get(name);
+    if (anyActive && a && a.st === 'ready' && dActive > EVICT_R) { evictArea(name, set); continue; }
+    if (anyInactive && dInactive < REVIVE_R && (!a || a.st !== 'loading')) {
+      for (const reg of [...set]) if (reg.ran && !reg.active) drawPlateauArea(reg.world, name, reg.fn);
+    }
+  }
+}
+
 // 描画の遅延実行：ready なら即、未 ready なら到着時に登録順で実行する。
 // 実行の前後でチャンクの cmds 数を比べ、構築済み（m/pend あり）のチャンクに増分があれば dirty を立てる
 // （後から建物が増えたチャンクを作り直すため。shuto_infill.js の既存方式と同じ考え方）。
+// LDMEM-1：実行は登録として記録され、増えた cmd とチャンク中心を捕捉する（破棄・復帰のため）。
 export function drawPlateauArea(world, name, fn) {
+  const reg = regFor(world, name, fn);
   const run = data => {
     const W = world.W, before = new Map();
     for (const ch of W.chunks) before.set(ch, ch.cmds.length);
     fn(data);
-    for (const ch of W.chunks) if ((ch.m || ch.pend) && ch.cmds.length !== (before.get(ch) ?? 0)) ch.dirty = true;
+    reg.ran = true; reg.active = true; reg.added.clear(); reg.spots = [];
+    for (const ch of W.chunks) {
+      const b0 = before.get(ch) ?? 0;
+      if ((ch.m || ch.pend) && ch.cmds.length !== b0) ch.dirty = true;
+      if (ch.cmds.length > b0) { reg.added.set(ch, ch.cmds.slice(b0)); reg.spots.push([ch.x, ch.z]); }
+    }
   };
   const data = plateauGeoData(name);
   if (data) run(data);
@@ -99,4 +169,4 @@ export function drawPlateauArea(world, name, fn) {
 }
 
 // テスト用
-export const _geoTest = { AREAS, reset() { AREAS.clear(); } };
+export const _geoTest = { AREAS, REGS, reset() { AREAS.clear(); REGS.clear(); } };

@@ -1,8 +1,8 @@
 // R7 大2：高井戸IC。右側（u<0、実形データのランプ）の足元に地上の側道を通し、環八との交差・ランプの接続を見せる。
 // 側道は地上（groundAt）の2車線＋歩道。ランプの接地点（s=32.96/33.24、u≈-20）から斜めの取り付け路で側道につなぐ。
-import { L } from './textures.js?v=0.9.22';
-import { kit, K } from './shuto_kit.js?v=0.9.22';
-import { groundAt } from './shuto_ground.js?v=0.9.22';
+import { L } from './textures.js?v=0.9.23';
+import { kit, K } from './shuto_kit.js?v=0.9.23';
+import { groundAt } from './shuto_ground.js?v=0.9.23';
 
 const A = 32.72, B = 34.06, U0 = 24, U1 = 31, SW = 35;
 export function buildTakaido(w) {

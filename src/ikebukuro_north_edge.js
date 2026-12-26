@@ -1,9 +1,9 @@
 // N10g-b s2: 5号池袋線延伸（板橋JCT→美女木JCT）エッジ（routes[17]）。中心線データは ikebukuro_north_center.js。
 // 始端（edge s=0）は c2e（routes[10]）edge s=IKE_NORTH_JOIN_S の板橋分岐ノード。終端（美女木）は omiya（routes[18]）へ直通。
-import { Route } from './route.js?v=0.9.22';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
-import { c2eGround } from './c2e_edge.js?v=0.9.22';
-import { IKE_NORTH_X, IKE_NORTH_Z, IKE_NORTH_Y, IKE_NORTH_STEP, IKE_NORTH_N } from './ikebukuro_north_center.js?v=0.9.22';
+import { Route } from './route.js?v=0.9.23';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.23';
+import { c2eGround } from './c2e_edge.js?v=0.9.23';
+import { IKE_NORTH_X, IKE_NORTH_Z, IKE_NORTH_Y, IKE_NORTH_STEP, IKE_NORTH_N } from './ikebukuro_north_center.js?v=0.9.23';
 
 export { IKE_NORTH_STEP, IKE_NORTH_N };
 export const IKE_NORTH_EDGE_ID = 'ikebukuro_north', IKE_NORTH_ROUTE_INDEX = 17;

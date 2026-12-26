@@ -1,10 +1,10 @@
 // N10y-b: 八潮連結路（routes[60]。大井JCT: 湾岸線 dir-1 → 羽田線 dir-1 の連結ランプ）。
 // 中心線は yashio_ramp_center.js（Y配列あり）。両端とも他エッジへ接続するため drawEdgeEnd は付けない。
-import { Route } from './route.js?v=0.9.22';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
-import { groundAt } from './shuto_ground.js?v=0.9.22';
-import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.22';
-import { YASHIO_X, YASHIO_Z, YASHIO_Y, YASHIO_STEP, YASHIO_N } from './yashio_ramp_center.js?v=0.9.22';
+import { Route } from './route.js?v=0.9.23';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.23';
+import { groundAt } from './shuto_ground.js?v=0.9.23';
+import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.23';
+import { YASHIO_X, YASHIO_Z, YASHIO_Y, YASHIO_STEP, YASHIO_N } from './yashio_ramp_center.js?v=0.9.23';
 
 export { YASHIO_STEP, YASHIO_N };
 export const YASHIO_ROUTE_INDEX = 60;

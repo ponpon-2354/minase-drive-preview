@@ -1,10 +1,10 @@
 // N5-b: C1都心環状線・北半分エッジ（routes[5]。谷町→江戸橋・外回り）の構築・路面。
 // 中心線データは c1north_center.js（gen_c1north_center.py 生成）。縦断は点ごとの高さ C1N_Y（谷町の立体交差部で 16.20 に上がる）。
 // 両端とも背骨へ合流するので、終端の壁・終点標識（drawEdgeEnd）は置かない。
-import { Route } from './route.js?v=0.9.22';
-import { groundAt } from './shuto_ground.js?v=0.9.22';
-import { drawEdgeDeck } from './ueno_edge.js?v=0.9.22';
-import { C1N_X, C1N_Z, C1N_Y, C1N_STEP, C1N_N } from './c1north_center.js?v=0.9.22';
+import { Route } from './route.js?v=0.9.23';
+import { groundAt } from './shuto_ground.js?v=0.9.23';
+import { drawEdgeDeck } from './ueno_edge.js?v=0.9.23';
+import { C1N_X, C1N_Z, C1N_Y, C1N_STEP, C1N_N } from './c1north_center.js?v=0.9.23';
 
 export { C1N_STEP, C1N_N };
 export const C1N_EDGE_ID = 'c1north', C1N_ROUTE_INDEX = 5;

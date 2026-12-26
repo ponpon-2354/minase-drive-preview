@@ -31,26 +31,31 @@ function triangulate(p) {
 // 重複頂点（座標が三角形の頂点と一致）は内包判定から除く
 const same = (p, q, ...vs) => vs.some(v => p[2 * v] === p[2 * q] && p[2 * v + 1] === p[2 * q + 1]);
 
-// 面 pts([[x,y,z]...]) → { tris:[[P0,P1,P2]...], N } 。三角形の巻きは Newell 法線の向き（quadN と同じ規則：(P1-P0)×(P2-P0)·N >= 0）
+// 面 pts（フラットな Float64Array：x,y,z の繰り返し。LDMEM-2）→ { tris:[[i0,i1,i2]...], N, ti } 。
+// tris は頂点そのものではなく pts への添字の三つ組（ti と同一。UV を三角形化に追随させる用 R5I-3）。
+// 三角形の巻きは Newell 法線の向き（quadN と同じ規則：(P1-P0)×(P2-P0)·N >= 0）。計算手順は従来と同一。
 export function polyTris(pts) {
-  const n = pts.length; if (n < 3) return null;
+  const n = pts.length / 3; if (n < 3) return null;
   let nx = 0, ny = 0, nz = 0;
-  for (let i = 0; i < n; i++) { const a = pts[i], b = pts[(i + 1) % n]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
+  for (let i = 0; i < n; i++) { const a = 3 * i, b = 3 * ((i + 1) % n); nx += (pts[a + 1] - pts[b + 1]) * (pts[a + 2] + pts[b + 2]); ny += (pts[a + 2] - pts[b + 2]) * (pts[a] + pts[b]); nz += (pts[a] - pts[b]) * (pts[a + 1] + pts[b + 1]); }
   const L = Math.hypot(nx, ny, nz); if (L < 1e-9) return null;
   let N = [nx / L, ny / L, nz / L];
   if (Math.abs(N[1]) >= WALL_NY && N[1] < 0) N = [-N[0], -N[1], -N[2]]; // 法線ベース：水平寄り（|N.y|>=0.5）の面は上向きに揃える。壁（|N.y|<0.5）は反転しない
   // 支配軸を落として 2D へ。ccw に揃える
   const ax = Math.abs(N[0]), ay = Math.abs(N[1]), az = Math.abs(N[2]);
-  const proj = ay >= ax && ay >= az ? q => [q[0], q[2]] : ax >= az ? q => [q[1], q[2]] : q => [q[0], q[1]];
-  let order = [...Array(n).keys()], flat = []; for (const i of order) flat.push(...proj(pts[i]));
+  const proj = ay >= ax && ay >= az ? (o, f, i) => { f[2 * i] = pts[o]; f[2 * i + 1] = pts[o + 2]; } : ax >= az ? (o, f, i) => { f[2 * i] = pts[o + 1]; f[2 * i + 1] = pts[o + 2]; } : (o, f, i) => { f[2 * i] = pts[o]; f[2 * i + 1] = pts[o + 1]; };
+  let order = [...Array(n).keys()], flat = new Float64Array(2 * n); // 2D 射影も double のまま（float32 にすると絶対座標の丸めで耳切りの判定が変わり三角形分割がずれる）
+  const fill = () => { for (let i = 0; i < n; i++) proj(3 * order[i], flat, i); };
+  fill();
   let a2 = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n; a2 += flat[2 * i] * flat[2 * j + 1] - flat[2 * j] * flat[2 * i + 1]; }
-  if (a2 < 0) { order = order.reverse(); flat = []; for (const i of order) flat.push(...proj(pts[i])); }
-  const tris = [], ti = []; // ti：各三角形の元頂点番号（pts の添字）。UV を三角形化に追随させる用（R5I-3）
+  if (a2 < 0) { order = order.reverse(); fill(); }
+  const tris = [], ti = [];
   for (const [a, b, c] of triangulate(flat)) {
-    let P0 = pts[order[a]], P1 = pts[order[b]], P2 = pts[order[c]], i0 = order[a], i1 = order[b], i2 = order[c];
-    const ux = P1[0] - P0[0], uy = P1[1] - P0[1], uz = P1[2] - P0[2], vx = P2[0] - P0[0], vy = P2[1] - P0[1], vz = P2[2] - P0[2];
-    if ((uy * vz - uz * vy) * N[0] + (uz * vx - ux * vz) * N[1] + (ux * vy - uy * vx) * N[2] < 0) { [P1, P2] = [P2, P1]; [i1, i2] = [i2, i1]; }
-    tris.push([P0, P1, P2]); ti.push([i0, i1, i2]);
+    let i0 = order[a], i1 = order[b], i2 = order[c];
+    const o0 = 3 * i0, o1 = 3 * i1, o2 = 3 * i2;
+    const ux = pts[o1] - pts[o0], uy = pts[o1 + 1] - pts[o0 + 1], uz = pts[o1 + 2] - pts[o0 + 2], vx = pts[o2] - pts[o0], vy = pts[o2 + 1] - pts[o0 + 1], vz = pts[o2 + 2] - pts[o0 + 2];
+    if ((uy * vz - uz * vy) * N[0] + (uz * vx - ux * vz) * N[1] + (ux * vy - uy * vx) * N[2] < 0) { const t = i1; i1 = i2; i2 = t; }
+    tris.push([i0, i1, i2]); ti.push([i0, i1, i2]);
   }
   return { tris, N, ti };
 }
@@ -103,6 +108,12 @@ export function plateauChunksNeeding(keys) {
   return out;
 }
 export function resetPlateauChunkInfo() { CHUNK_REC.clear(); }
+// LDMEM-1：エリア破棄時に、そのエリアが登録した cmd の要求記録を消す（cmd への強参照を残さない）
+export function forgetPlateauCmds(ch, cmdSet) {
+  const m = CHUNK_REC.get(ch); if (!m) return;
+  for (const c of cmdSet) m.delete(c);
+  if (!m.size) CHUNK_REC.delete(ch);
+}
 export function plateauRecordedChunks() { return [...CHUNK_REC.keys()]; } // R5W-3：記録のある全 plateau チャンク（外観 map 差し替え時の全作り直し用）
 // R5W-3：エリア別外観の遅延読み込みフック（循環 import 回避）。drawPlateauLod2 が opts.app を受けたら登録済み fn(app) を呼ぶ
 let APP_ENSURER = null;
@@ -112,7 +123,7 @@ export function setPlateauAppEnsurer(fn) { APP_ENSURER = fn || null; }
 // opts.branch=true（枝路線用）：背骨グリッド外へ出る建物でも clamp で誤チャンクに入らないよう、w.branchChunkAt でチャンクを引き ch.cmds.push(cmd) で登録する
 // （旧 drawPlateauTatsumi と同じ方式）。opts 無し（背骨）の挙動は従来のまま。
 // R5W-2：外観（平均色・UV・層）は登録時でなく cmd 実行時（チャンク構築時）に解決する。登録時は幾何（polyTris）と統計だけ。
-//   item は { r, col(法線ベースの従来色), gmlId, li(0=polys/1=inst), pi(面 index), npts(頂点数) } を持ち、APP/POOL は実行時点のものを参照する。
+//   item は { r, col(法線ベースの従来色), gmlId, li(0=polys/1=inst), pi(面 index), npts(頂点数), pts(面の Float64Array) } を持ち、APP/POOL は実行時点のものを参照する。
 //   APP_STATS は実行時点の集計（検証用カウンタ。cmd 実行のたびに加算され、drawPlateauLod2 の呼び出しでのみ 0 に戻る）。
 export function drawPlateauLod2(w, buildings, opts) {
   const branch = !!(opts && opts.branch);
@@ -129,9 +140,10 @@ export function drawPlateauLod2(w, buildings, opts) {
         if (p.type === 'ground') continue;
         const r = polyTris(p.pts); if (!r) continue;
         const col = colorForNormal(r.N);
-        let cx = 0, cz = 0; for (const q of p.pts) { cx += q[0]; cz += q[2]; } cx /= p.pts.length; cz /= p.pts.length;
+        const P = p.pts, np = P.length / 3;
+        let cx = 0, cz = 0; for (let i = 0; i < P.length; i += 3) { cx += P[i]; cz += P[i + 2]; } cx /= np; cz /= np;
         const ch = branch ? w.branchChunkAt(cx, cz) : w.chunkAt(cx, cz); let g = groups.get(ch); if (!g) groups.set(ch, g = { x: cx, z: cz, items: [] });
-        g.items.push({ r, col, gmlId: b.gmlId, li, npts: p.pts.length, pi });
+        g.items.push({ r, col, gmlId: b.gmlId, li, npts: np, pi, pts: P });
         LOD2_STATS.polys++; LOD2_STATS.tris += r.tris.length; LOD2_STATS.verts += r.tris.length * 3; LOD2_STATS[col === COL.wall ? 'wall' : 'roof']++;
       }
     }
@@ -148,8 +160,8 @@ export function drawPlateauLod2(w, buildings, opts) {
         let look = null;
         if (l2) { const f = (it.li ? l2.inst || [] : l2.faces)[it.pi]; look = faceLook(f, r, it.npts, col, need); if (look.kind) { APP_STATS.appFaces++; if (look.kind === 2) APP_STATS.texFaces++; else APP_STATS.avgOnlyFaces++; } }
         else if (l1) { const c = col === COL.roof ? l1.roof : l1.wall; if (c) { look = { col: to01(c), uvs: null, mat: 0, lay: 0 }; APP_STATS.appFaces++; APP_STATS.lod1Faces++; } }
-        if (!look) { for (const t of r.tris) for (const q of t) gb.s.vert(q, r.N, col, [0, 0], 0, 0); continue; }
-        for (let k = 0; k < r.tris.length; k++) { const t = r.tris[k]; for (let j = 0; j < 3; j++) gb.s.vert(t[j], r.N, look.col, look.uvs ? look.uvs[k][j] : [0, 0], look.mat, look.lay); }
+        if (!look) { for (const t of r.tris) for (const vi of t) gb.s.vert(it.pts.subarray(3 * vi, 3 * vi + 3), r.N, col, [0, 0], 0, 0); continue; }
+        for (let k = 0; k < r.tris.length; k++) { const t = r.tris[k]; for (let j = 0; j < 3; j++) gb.s.vert(it.pts.subarray(3 * t[j], 3 * t[j] + 3), r.N, look.col, look.uvs ? look.uvs[k][j] : [0, 0], look.mat, look.lay); }
       }
       let m = CHUNK_REC.get(ch); if (!m) CHUNK_REC.set(ch, m = new Map());
       m.set(cmd, need);

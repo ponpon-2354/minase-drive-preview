@@ -7,7 +7,7 @@
 export class TexPool {
   constructor(renderer, baseUrl, opts = {}) {
     this.r = renderer; this.base = baseUrl.replace(/\/?$/, '/'); this.manifest = null;
-    this.cap = Math.min(opts.layers || 1024, renderer ? renderer.poolLayers : 1024); // R5L-5：既定層数 512→1,024（千葉決定 2026-12-26）
+    this.cap = Math.min(opts.layers || 256, renderer ? renderer.poolLayers : 256); // LDMEM-3：既定層数 1,024→256（GPU確保の削減。LRU 入れ替えが増えるだけで表示は破綻しない）
     this.map = new Map();      // key → { layer, w, h, state:'loading'|'ready'|'failed' }  （Map の挿入順＝LRU 順。使うたびに末尾へ）
     this.free = []; for (let i = this.cap - 1; i >= 0; i--) this.free.push(i);
     this.maxInflight = opts.maxInflight || 6; this.inflight = 0; this.queue = [];
