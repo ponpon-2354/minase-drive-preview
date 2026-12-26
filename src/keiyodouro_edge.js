@@ -1,11 +1,11 @@
 // N10r-b: 京葉道路エッジ（routes[34]。7号小松川線 keiyo（routes[21]）終端＝京葉口（edge s=KEIYO_LEN）から 宮野木JCT まで）の構築・路面・標識。
 // 中心線データは keiyodouro_center.js（gen_keiyodouro_center.py 生成）。縦断は KEIYODOURO_Y（8.0→11.93 へ smoothstep）。京葉口は終端ではなく通過点。
 // 宮野木JCT は routes[33]（東関東道）と切り替えない（可能な切替が登録上不可の東京方面同士に一致するため）。両路線とも宮野木JCT 地点を終端とする。
-import { Route } from './route.js?v=0.9.21';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.21';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.21';
-import { keiyoGround, KEIYO_LEN } from './keiyo_edge.js?v=0.9.21';
-import { KEIYODOURO_X, KEIYODOURO_Z, KEIYODOURO_Y, KEIYODOURO_STEP, KEIYODOURO_N } from './keiyodouro_center.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.22';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.22';
+import { keiyoGround, KEIYO_LEN } from './keiyo_edge.js?v=0.9.22';
+import { KEIYODOURO_X, KEIYODOURO_Z, KEIYODOURO_Y, KEIYODOURO_STEP, KEIYODOURO_N } from './keiyodouro_center.js?v=0.9.22';
 
 export { KEIYODOURO_STEP, KEIYODOURO_N };
 export const KEIYODOURO_EDGE_ID = 'keiyodouro', KEIYODOURO_ROUTE_INDEX = 34;

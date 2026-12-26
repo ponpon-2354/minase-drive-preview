@@ -2,8 +2,8 @@
 //   地面：groundAt(s)（東部の低地は平ら。山の手だけ緩く上がり、渋谷は谷）
 //   水面：世界座標の川筋（地面をその形に切り抜き、護岸を立てる。水面は地面の1.6下）
 //   掘割：路面が地面より低い区間だけ、地面を車道幅で切り抜いて擁壁を立てる
-import { L } from './textures.js?v=0.9.21';
-import { shibuyaDip } from './shuto_shibuya.js?v=0.9.21';
+import { L } from './textures.js?v=0.9.22';
+import { shibuyaDip } from './shuto_shibuya.js?v=0.9.22';
 
 const K = km => km * 60000 / 41.3;
 // [s, 地面の絶対高さ]

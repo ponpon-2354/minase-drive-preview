@@ -1,10 +1,10 @@
 // N8c-b s2: C2中央環状線・東側エッジ（routes[10]）。始点＝熊野町M（c2nw/池袋線の終点）、終点＝堀切D（向島線 H→D コネクタの終点）。
 // 中心線データは c2e_center.js（gen_c2e_center.py 生成）。両端とも他エッジに接続するため終端処理（drawEdgeEnd）は付けない。
-import { Route } from './route.js?v=0.9.21';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.21';
-import { groundAt } from './shuto_ground.js?v=0.9.21';
-import { MUKOJIMA_JOIN_S } from './mukojima_edge.js?v=0.9.21';
-import { C2E_X, C2E_Z, C2E_Y, C2E_STEP, C2E_N } from './c2e_center.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
+import { groundAt } from './shuto_ground.js?v=0.9.22';
+import { MUKOJIMA_JOIN_S } from './mukojima_edge.js?v=0.9.22';
+import { C2E_X, C2E_Z, C2E_Y, C2E_STEP, C2E_N } from './c2e_center.js?v=0.9.22';
 
 export { C2E_STEP, C2E_N };
 export const C2E_EDGE_ID = 'c2e', C2E_ROUTE_INDEX = 10;

@@ -1,10 +1,10 @@
 // 湾岸分岐線（昭和島〜東海）エッジ（N10z-b）。中心線は wangan_bunki_center.js。
-import { Route } from './route.js?v=0.9.21';
-import { BUNKI_X, BUNKI_Z, BUNKI_Y, BUNKI_STEP } from './wangan_bunki_center.js?v=0.9.21';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.21';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.21';
-import { groundAt } from './shuto_ground.js?v=0.9.21';
-import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { BUNKI_X, BUNKI_Z, BUNKI_Y, BUNKI_STEP } from './wangan_bunki_center.js?v=0.9.22';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.22';
+import { groundAt } from './shuto_ground.js?v=0.9.22';
+import { HANEDA_JOIN_S } from './haneda_edge.js?v=0.9.22';
 
 export const BUNKI_ROUTE_INDEX = 61;
 export const BUNKI_EDGE_ID = 'wangan_bunki';

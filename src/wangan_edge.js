@@ -3,13 +3,13 @@
 // 大井（WANGAN_OI_S＝旧終端）・川崎浮島（s=WANGAN_UKISHIMA_S 付近）は通過点（羽田線・C2品川線・K6・アクアラインが接続）。終端は大黒側の暫定終端（s=WANGAN_LEN≒46417）。
 // N10u2-b：川崎浮島→大黒の延伸（wangan_center.js に追記済み）を組み込み。川崎航路トンネル・鶴見つばさ橋（簡略主塔）・大黒JCT予告標識を追加。
 // 延伸部（大井以西）の制限速度は WANGAN_WEST_SPEED（80km/h、実測）。トンネル坑口フェイスは未作成（暫定）。
-import { Route } from './route.js?v=0.9.21';
-import { L } from './textures.js?v=0.9.21';
-import { groundAt } from './shuto_ground.js?v=0.9.21';
-import { drawEdgeDeck, drawEdgeEnd, drawRouteSign } from './ueno_edge.js?v=0.9.21';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.21';
-import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.21';
-import { WANGAN_X, WANGAN_Z, WANGAN_Y, WANGAN_STEP, WANGAN_N } from './wangan_center.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { L } from './textures.js?v=0.9.22';
+import { groundAt } from './shuto_ground.js?v=0.9.22';
+import { drawEdgeDeck, drawEdgeEnd, drawRouteSign } from './ueno_edge.js?v=0.9.22';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.22';
+import { FUKAGAWA_JOIN_S } from './fukagawa_edge.js?v=0.9.22';
+import { WANGAN_X, WANGAN_Z, WANGAN_Y, WANGAN_STEP, WANGAN_N } from './wangan_center.js?v=0.9.22';
 
 export { WANGAN_STEP, WANGAN_N };
 export const WANGAN_EDGE_ID = 'wangan', WANGAN_ROUTE_INDEX = 11;

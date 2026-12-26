@@ -1,12 +1,12 @@
 // N10m-b: 八重洲線エッジ（routes[29]。C1北半分 c1north（routes[5]）の edge s=8850.3 の分岐ゴア → 八重洲トンネル → 西銀座JCT）の構築・路面・トンネル・標識。
 // 中心線データは yaesu_center.js（gen_yaesu_center.py 生成）。縦断はトンネル区間を地下（y=-4）に置く暫定設計。
 // 接続相手は枝エッジ c1north（routes[5]）なので、drawEdgeDeck には nearRi:5 を渡す。西銀座は東京高速道路（KK線・routes[58]）への接続点（N10x-b で通過点化）。
-import { Route } from './route.js?v=0.9.21';
-import { L } from './textures.js?v=0.9.21';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.21';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.21';
-import { c1northGround } from './c1north_edge.js?v=0.9.21';
-import { YAESU_X, YAESU_Z, YAESU_Y, YAESU_STEP, YAESU_N } from './yaesu_center.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { L } from './textures.js?v=0.9.22';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.22';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.22';
+import { c1northGround } from './c1north_edge.js?v=0.9.22';
+import { YAESU_X, YAESU_Z, YAESU_Y, YAESU_STEP, YAESU_N } from './yaesu_center.js?v=0.9.22';
 
 export { YAESU_STEP, YAESU_N };
 export const YAESU_EDGE_ID = 'yaesu', YAESU_ROUTE_INDEX = 29;

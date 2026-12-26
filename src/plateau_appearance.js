@@ -1,7 +1,7 @@
 // R5W-3：PLATEAU 外観の本番配線。エリア別 appearance.bin（R5L-1 で JSON からバイナリ化）の遅延読み込み、単一 TexPool の所有、ready/evict 時のチャンク dirty 化。
 // 再構築のトリガーは onReady／onEvict／エリアデータのマージの3つだけ（pending は使わない）。dirty は構築済み（ch.m あり）のチャンクだけに立てる。
-import { TexPool } from './plateau_texpool.js?v=0.9.21';
-import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks } from './plateau_draw_lod2.js?v=0.9.21';
+import { TexPool } from './plateau_texpool.js?v=0.9.22';
+import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks } from './plateau_draw_lod2.js?v=0.9.22';
 
 let POOL = null, INITED = false;
 const MERGED = Object.create(null); // gmlId → 要素（全エリア統合。描画側が APP[gmlId] で引くので素のオブジェクト）

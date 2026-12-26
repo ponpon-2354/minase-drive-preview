@@ -1,32 +1,32 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.21';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.21';
-import { GB } from './geo.js?v=0.9.21';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.21';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.21';
-import { Player, SmartAssist } from './player.js?v=0.9.21';
-import { Traffic } from './traffic.js?v=0.9.21';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.21';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.21';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.21';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.21';
-import { districtCoverage } from './districts.js?v=0.9.21';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.21';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.21';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.21';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.21';
-import { Cutscene } from './cutscene.js?v=0.9.21';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.21';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.21';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.21';
-import { LDMusic } from './ld_music.js?v=0.9.21';
-import { ambienceSeason } from './ld_world.js?v=0.9.21';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.21';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.21';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.21';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.21';
-import { initPlateauAppearance } from './plateau_appearance.js?v=0.9.21';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.21';
+import { Renderer } from './renderer.js?v=0.9.22';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.22';
+import { GB } from './geo.js?v=0.9.22';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.22';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.22';
+import { Player, SmartAssist } from './player.js?v=0.9.22';
+import { Traffic } from './traffic.js?v=0.9.22';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.22';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.22';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.22';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.22';
+import { districtCoverage } from './districts.js?v=0.9.22';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.22';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.22';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.22';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.22';
+import { Cutscene } from './cutscene.js?v=0.9.22';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.22';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.22';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.22';
+import { LDMusic } from './ld_music.js?v=0.9.22';
+import { ambienceSeason } from './ld_world.js?v=0.9.22';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.22';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.22';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.22';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.22';
+import { initPlateauAppearance } from './plateau_appearance.js?v=0.9.22';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.22';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -102,7 +102,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.21', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.22', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -932,11 +932,25 @@ function drawWorld(env, planes, pM, lightsOn) {
   if (meshes.skytree) r.draw(meshes.skytree, skytreeMatrix(cam.p));
   r.decal(1); r.draw(meshes.gdecal); r.decal(0);
   const vis = [];
+  // LD開始修正2：判定球（yc/yr）の初回計算は、近いチャンクから・1フレーム約2msの予算内だけ行う。
+  // 全チャンク（LDは6,624個）を最初のフレームで一括計算すると描画ループが長時間返らず、読み込みが止まるため。
+  // 予算切れ・距離ゲート（S.draw+2600m：遠景シルエットの表示上限2600mを覆う）の外のチャンクは、計算が済むまで
+  // 保守的な既定球（中心高150m・半径520m。実計算の球より大きく取り、見えている地形を落とさない側に倒す）で判定する。
+  const YC_DEF_Y = 150, YC_DEF_R = 520;
+  let ycPend = null;
+  for (const c of city.chunks) { const d = Math.hypot(c.x - cam.p[0], c.z - cam.p[2]); c.dd = d; if (c.yc == null && d < S.draw + 2600) (ycPend || (ycPend = [])).push(c); }
+  if (ycPend) {
+    ycPend.sort((a, b) => a.dd - b.dd);
+    const ycT0 = performance.now();
+    for (const c of ycPend) {
+      // 修正81：チャンクの判定球は地形の実際の高さ（山間部は最大300m級）に合わせる。y=10固定だと見下ろし・見上げで山のチャンクを落として透けていた
+      let lo = 1e9, hi = -1e9; for (let a = -125; a <= 125; a += 31.25) for (let b = -125; b <= 125; b += 31.25) { const y = city.terrainY(c.x + a, c.z + b); lo = Math.min(lo, y); hi = Math.max(hi, y); } c.yc = (lo + hi) / 2 + 15; c.yr = Math.hypot(177, (hi - lo) / 2 + 40);
+      if (performance.now() - ycT0 > 2) break; // 最低でも1チャンクは進める（計算後に判定）
+    }
+  }
   for (const c of city.chunks) {
-    const d = Math.hypot(c.x - cam.p[0], c.z - cam.p[2]); c.dd = d;
-    // 修正81：チャンクの判定球は地形の実際の高さ（山間部は最大300m級）に合わせる。y=10固定だと見下ろし・見上げで山のチャンクを落として透けていた
-    if (c.yc == null) { let lo = 1e9, hi = -1e9; for (let a = -125; a <= 125; a += 31.25) for (let b = -125; b <= 125; b += 31.25) { const y = city.terrainY(c.x + a, c.z + b); lo = Math.min(lo, y); hi = Math.max(hi, y); } c.yc = (lo + hi) / 2 + 15; c.yr = Math.hypot(177, (hi - lo) / 2 + 40); }
-    const inV = M4.sphereIn(planes, c.x, c.yc, c.z, c.yr);
+    const d = c.dd;
+    const inV = M4.sphereIn(planes, c.x, c.yc == null ? YC_DEF_Y : c.yc, c.z, c.yc == null ? YC_DEF_R : c.yr);
     if (c.m && d < S.draw + 180 && inV) vis.push(c);
     else if (inV) { // 読み込み前・範囲外のチャンクは低ポリの地形とシルエットで埋める（霧で見えない距離は描かない）
       if (c.farT && d < S.draw + 400) r.draw(c.farT);

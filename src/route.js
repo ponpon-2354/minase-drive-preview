@@ -1,6 +1,6 @@
 // 路線（中心線）の抽象。S/X/Z/Y/Hd は等間隔 step の Float32Array、空間ハッシュ（40m格子）つき。
 // N0-a: LongWorld.buildRoute() から切り出した。計算は従来と同一（座標ダンプ完全一致が条件）。
-import { clamp, lerp } from './math.js?v=0.9.21';
+import { clamp, lerp } from './math.js?v=0.9.22';
 
 export class Route {
   constructor({ S, X, Z, Y, Hd, N, sStart, step }) {
@@ -66,13 +66,19 @@ function better(a, b) {
   return Math.abs(a.u) < Math.abs(b.u);
 }
 export const makeRouteState = () => ({ cur: 0, cool: PROJ_SWITCH_COOLDOWN }); // 初回から切替可
+// LD開始修正1：路線の bb（中心線の外接矩形±700m）から 80m 以上外れた点では、Route.project の探索
+// （空間ハッシュのリング12段＝到達上限は対角でも約735m）が届かず candidate は必ず null になる
+// （work-shots/city-audit/ldfix_predicate.mjs で約18万件実測し違反0件）。その路線は呼ばずに棄却する。
+// 棄却した路線では project の副作用（lastI の更新）も起きないため、結果・状態遷移は従来と同一になる。
+const PROJ_BB_INFL = 80;
+const outsideBB = (R, x, z) => { const b = R.bb; return x < b.x0 - PROJ_BB_INFL || x > b.x1 + PROJ_BB_INFL || z < b.z0 - PROJ_BB_INFL || z > b.z1 + PROJ_BB_INFL; };
 // state = { cur, cool }（cur=現在エッジ index、cool=最後の切替からの呼び出し回数）。戻り {route,s,u}
 export function projectMulti(routes, state, x, z, y = null) {
   state.cool++;
   const c0 = candidate(routes[state.cur], state.cur, x, z, y);
   if (c0 && c0.inRoad && (y == null || c0.dy <= PROJ_GOOD_DY)) return { route: c0.route, s: c0.s, u: c0.u };
   let best = c0;
-  for (let k = 0; k < routes.length; k++) { if (k === state.cur) continue; const c = candidate(routes[k], k, x, z, y); if (c && (!best || better(c, best))) best = c; }
+  for (let k = 0; k < routes.length; k++) { if (k === state.cur || outsideBB(routes[k], x, z)) continue; const c = candidate(routes[k], k, x, z, y); if (c && (!best || better(c, best))) best = c; }
   if (!best) return { route: state.cur, s: 0, u: 9999 };
   if (best.route !== state.cur) {
     // 切替の許可：クールダウン経過、かつ現エッジ候補が無い／コストが MARGIN 以上劣る

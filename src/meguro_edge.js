@@ -1,9 +1,9 @@
 // N7-b: 2号目黒線エッジ（routes[7]。背骨 s=25100 の A0 から設計コネクタで分岐 → 戸越）の構築・路面。
 // 中心線データは meguro_center.js（gen_meguro_center.py 生成。コネクタ363.2m＋本体）。接続相手は背骨（nearRi 既定0）。
-import { Route } from './route.js?v=0.9.21';
-import { groundAt } from './shuto_ground.js?v=0.9.21';
-import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.21';
-import { MEG_X, MEG_Z, MEG_Y, MEG_STEP, MEG_N, MEG_CONN_S } from './meguro_center.js?v=0.9.21';
+import { Route } from './route.js?v=0.9.22';
+import { groundAt } from './shuto_ground.js?v=0.9.22';
+import { drawEdgeDeck, drawEdgeEnd } from './ueno_edge.js?v=0.9.22';
+import { MEG_X, MEG_Z, MEG_Y, MEG_STEP, MEG_N, MEG_CONN_S } from './meguro_center.js?v=0.9.22';
 
 export { MEG_STEP, MEG_N };
 export const MEG_EDGE_ID = 'meguro', MEG_ROUTE_INDEX = 7;
