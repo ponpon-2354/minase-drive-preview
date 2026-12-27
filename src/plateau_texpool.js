@@ -7,7 +7,7 @@
 export class TexPool {
   constructor(renderer, baseUrl, opts = {}) {
     this.r = renderer; this.base = baseUrl.replace(/\/?$/, '/'); this.manifest = null;
-    this.cap = Math.min(opts.layers || 1024, renderer ? renderer.poolLayers : 1024); // FLICKER-4：層数を 1,024 に戻す（GPU確保 256MiB）。LDMEM-3 の 256 化はスラッシングで点滅の増幅要因になったため取りやめ
+    this.cap = Math.min(opts.layers || 512, renderer ? renderer.poolLayers : 512); // POOL512：千葉の決定で層数を 512 に戻す（GPU確保 128MiB）。点滅対策1〜3と近傍キー保護は維持
     this.map = new Map();      // key → { layer, w, h, state:'loading'|'ready'|'failed' }  （Map の挿入順＝LRU 順。使うたびに末尾へ）
     this.free = []; for (let i = this.cap - 1; i >= 0; i--) this.free.push(i);
     this.maxInflight = opts.maxInflight || 6; this.inflight = 0; this.queue = [];
