@@ -1,8 +1,10 @@
 // R5W-3：PLATEAU 外観の本番配線。エリア別 appearance.bin（R5L-1 で JSON からバイナリ化）の遅延読み込み、単一 TexPool の所有、ready/evict 時のチャンク dirty 化。
 // 再構築のトリガーは onReady／onEvict／エリアデータのマージの3つだけ（pending は使わない）。dirty は構築済み（ch.m あり）のチャンクだけに立てる。
-import { TexPool } from './plateau_texpool.js?v=0.9.26';
-import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks, plateauChunksWithGids, plateauKeysNear } from './plateau_draw_lod2.js?v=0.9.26';
-import { onPlateauAreaEvict, onPlateauAreaRevive } from './plateau_geo.js?v=0.9.26';
+// LDWAVE-1/3：dirty は発生源を問わず全て間引きキュー（queueTexDirty）を通す。即時に全件立てる経路は残していない
+// （開始直後にマージ・プール初期化由来の dirty が一斉に swap 化し、再構築の波が LD 読み込みのピークに重なるのを防ぐ）。
+import { TexPool } from './plateau_texpool.js?v=0.9.27';
+import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks, plateauChunksWithGids, plateauKeysNear } from './plateau_draw_lod2.js?v=0.9.27';
+import { onPlateauAreaEvict, onPlateauAreaRevive } from './plateau_geo.js?v=0.9.27';
 
 let POOL = null, INITED = false;
 const MERGED = Object.create(null); // gmlId → 要素（全エリア統合。描画側が APP[gmlId] で引くので素のオブジェクト）
@@ -14,7 +16,6 @@ const PENDING_KEYS = new Set();
 let flushQueued = false;
 
 const later = fn => (typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(fn, 16));
-function markDirty(chs) { for (const ch of chs) if (ch && ch.m) ch.dirty = true; } // 構築途中（ch.pend のみ）は触らない
 function flush() {
   flushQueued = false; if (!PENDING_KEYS.size) return;
   const keys = [...PENDING_KEYS]; PENDING_KEYS.clear();
@@ -22,9 +23,11 @@ function flush() {
 }
 function queueKey(key) { PENDING_KEYS.add(key); if (!flushQueued) { flushQueued = true; later(flush); } }
 
-// FLICKER-2：テクスチャ ready／evict 由来の dirty の間引き。対象チャンクをキューに溜め、
-// 1フレームに最大1件だけ、プレイヤーに近い順に dirty を立てる。チャンクごとにクールダウン（3秒）を置き、
-// 走行中にテクスチャイベントが連続発火しても近傍チャンクが常時作り直され続けないようにする。
+// FLICKER-2＋LDWAVE-1/3：全ての dirty の間引きキュー。テクスチャ ready／evict 由来に加え、プール初期化由来・
+// エリアマージ由来・エリア破棄由来の dirty もここを通す（LDWAVE-1）。対象チャンクをキューに溜め、
+// 1フレームに最大1件だけ、プレイヤーに近い順に dirty を立てる。チャンクごとにクールダウン（3秒）を置き（LDWAVE-3：
+// マージ由来にも同じクールダウンが効くため、開始時に同一チャンクが短時間に何度も swap 化されない）、
+// 走行中にイベントが連続発火しても近傍チャンクが常時作り直され続けないようにする。
 // 差し替え方式（FLICKER-1）と合わせ、作り直しの間も旧メッシュが残るため点滅にはならない。
 const DIRTY_Q = new Map();    // ch → dirty を立ててよい時刻（クールダウン込み）
 const LAST_DIRTY = new Map(); // ch → テクスチャ由来 dirty を最後に立てた時刻
@@ -67,7 +70,7 @@ export function initPlateauAppearance(renderer) {
     const pool = new TexPool(renderer, 'app/');
     pool.onReady = key => queueKey(key);
     pool.onEvict = key => queueKey(key);
-    pool.init().then(() => { POOL = pool; if (mergedN) { setPlateauAppearance(MERGED, POOL); markDirty(plateauRecordedChunks()); } }).catch(e => console.warn('plateau texpool init failed', e));
+    pool.init().then(() => { POOL = pool; if (mergedN) { setPlateauAppearance(MERGED, POOL); queueTexDirty(plateauRecordedChunks()); } }).catch(e => console.warn('plateau texpool init failed', e)); // LDWAVE-1：プール初期化由来も間引きキューへ（従来は記録済み全チャンクへ即時）
     // FLICKER-4：2秒ごとに、プレイヤー近傍（900m）のチャンクが使うテクスチャキーをプールの保護集合へ渡す
     setInterval(() => { if (POOL && focusFn) { const f = focusFn(); if (f) POOL.protectedKeys = plateauKeysNear(f[0], f[1], 900); } }, 2000);
   } catch (e) { console.warn('plateau appearance init failed', e); }
@@ -135,7 +138,7 @@ export function ensurePlateauArea(area) {
     }
     AREA.set(area, 'done');
     setPlateauAppearance(MERGED, POOL);
-    markDirty(plateauChunksWithGids(new Set(keys))); // FLICKER-2：作り直すのは、このエリアの建物を実際に含むチャンクだけ（従来は全 plateau チャンク）
+    queueTexDirty(plateauChunksWithGids(new Set(keys))); // FLICKER-2：作り直すのは、このエリアの建物を実際に含むチャンクだけ（従来は全 plateau チャンク）。LDWAVE-1/3：即時ではなく間引きキュー＋クールダウン経由
   }).catch(e => { AREA.set(area, 'failed'); console.warn('plateau appearance load failed', area, e); });
 }
 setPlateauAppEnsurer(ensurePlateauArea);
@@ -154,7 +157,7 @@ export function evictPlateauAppearanceArea(area) {
     if (k in MERGED) { delete MERGED[k]; mergedN--; removedGids.push(k); }
   }
   // FLICKER-2：破棄時の作り直しは、このエリアの建物を実際に含んでいたチャンクだけに限る（近傍の無関係なチャンクには触れない）
-  if (removedGids.length) { setPlateauAppearance(MERGED, POOL); markDirty(plateauChunksWithGids(new Set(removedGids))); }
+  if (removedGids.length) { setPlateauAppearance(MERGED, POOL); queueTexDirty(plateauChunksWithGids(new Set(removedGids))); } // LDWAVE-1：破棄由来も間引きキューへ
 }
 onPlateauAreaEvict(evictPlateauAppearanceArea);
 

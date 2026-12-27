@@ -1,32 +1,32 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.26';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.26';
-import { GB } from './geo.js?v=0.9.26';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.26';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.26';
-import { Player, SmartAssist } from './player.js?v=0.9.26';
-import { Traffic } from './traffic.js?v=0.9.26';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.26';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.26';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.26';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.26';
-import { districtCoverage } from './districts.js?v=0.9.26';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.26';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.26';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.26';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.26';
-import { Cutscene } from './cutscene.js?v=0.9.26';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.26';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.26';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.26';
-import { LDMusic } from './ld_music.js?v=0.9.26';
-import { ambienceSeason } from './ld_world.js?v=0.9.26';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.26';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.26';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.26';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.26';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.26';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.26';
+import { Renderer } from './renderer.js?v=0.9.27';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.27';
+import { GB } from './geo.js?v=0.9.27';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.27';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.27';
+import { Player, SmartAssist } from './player.js?v=0.9.27';
+import { Traffic } from './traffic.js?v=0.9.27';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.27';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.27';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.27';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.27';
+import { districtCoverage } from './districts.js?v=0.9.27';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.27';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.27';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.27';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.27';
+import { Cutscene } from './cutscene.js?v=0.9.27';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.27';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.27';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.27';
+import { LDMusic } from './ld_music.js?v=0.9.27';
+import { ambienceSeason } from './ld_world.js?v=0.9.27';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.27';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.27';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.27';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.27';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.27';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.27';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -102,7 +102,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.26', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.27', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -871,6 +871,12 @@ function streamChunks() {
   const ax = tp[0] + Math.sin(player.yaw) * sp * 4, az = tp[2] + Math.cos(player.yaw) * sp * 4; // 約4秒先
   const loadR = S.draw + 280 + sp * 4, freeR = S.draw + 560 + sp * 4;
   const t0 = performance.now(), budget = MOBILE ? 6 : 8;
+  // LDWAVE-2：差し替え再構築（swap）の同時実行は1件まで。構築途中の swap チャンク（旧メッシュを保持したまま
+  // 新ジオメトリを ch.pend に組み立て中で、二重保持になっている）がある間は、別のチャンクの swap を開始しない。
+  // これで二重保持のピークは「同時に1チャンク分」に天井が付く。通常構築（旧メッシュが無い）は制限しない。
+  // 大きなチャンクを従来方式（解放→構築）へ戻すハイブリッドは採らない（判断理由は LDWAVE_FIX_REPORT.md）。
+  const swapBusy = () => { for (const c of city.chunks) if (c.swap && c.pend) return c; return null; };
+  let sb = swapBusy();
   let want = null, wd = 1e9;
   for (const c of city.chunks) {
     const d = Math.hypot(c.x - tp[0], c.z - tp[2]);
@@ -878,6 +884,7 @@ function streamChunks() {
     // 構築途中（pend のみ）のチャンクに dirty が来たら、完成した直後にもう一度差し替える（again）。
     if (c.dirty) { c.dirty = false; if (c.m) c.swap = true; else if (c.pend) c.again = true; }
     if (c.m) { if (d > freeR) { city.freeChunk(c, R); c.pend = null; continue; } if (!c.swap) continue; }
+    if (c.swap && sb && c !== sb) continue; // LDWAVE-2：別の swap が構築途中なら、この swap は開始しない
     if (c.pend && d > freeR) { c.pend = null; c.again = false; continue; }
     if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 - (c.pend ? 200 : 0) + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } // swap は表示済みなので新規構築より少し優先度を下げる
   }
@@ -887,8 +894,8 @@ function streamChunks() {
     if (DEV) (streamChunks.prof = streamChunks.prof || []).push([Math.round(want.x), Math.round(want.z), +(performance.now() - ts).toFixed(1), done ? 1 : 0]);
     if (done && want.again) { want.again = false; want.swap = true; } // 構築中に来た dirty を差し替えでもう一度反映する
     if (!done || performance.now() - t0 > budget) break;
-    want = null; wd = 1e9;
-    for (const c of city.chunks) { if (c.m && !c.swap) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } }
+    want = null; wd = 1e9; sb = swapBusy(); // LDWAVE-2：再選択でも同時実行1件を守る（完了済みなら次の swap を始めてよい）
+    for (const c of city.chunks) { if (c.m && !c.swap) continue; if (c.swap && sb && c !== sb) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } }
   }
 }
 function trainBanner(stopped, dt) {
