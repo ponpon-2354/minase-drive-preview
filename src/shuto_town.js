@@ -1,14 +1,14 @@
 // 首都高：沿道の帯の外側に広がる市街地（地面の区画色＋低い建物の面）。
 // 世界座標の格子で置くので、カーブの内側や路線が近づく所でも重ならない。
-import { L } from './textures.js?v=0.9.25';
-import { rng } from './math.js?v=0.9.25';
-import { K } from './shuto_kit.js?v=0.9.25';
-import { underBridge, KANPACHI, kanpachiDz } from './shuto_west.js?v=0.9.25';
-import { RAIL_KM } from './shuto_shibuya.js?v=0.9.25';
-import { closedBranches } from './shuto_jct.js?v=0.9.25';
-import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.25';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.25';
-import { inRealSection, NEAR_REAL, nearRealBranch } from './plateau_sections.js?v=0.9.25';
+import { L } from './textures.js?v=0.9.26';
+import { rng } from './math.js?v=0.9.26';
+import { K } from './shuto_kit.js?v=0.9.26';
+import { underBridge, KANPACHI, kanpachiDz } from './shuto_west.js?v=0.9.26';
+import { RAIL_KM } from './shuto_shibuya.js?v=0.9.26';
+import { closedBranches } from './shuto_jct.js?v=0.9.26';
+import { rampStreets, rampBlocked } from './shuto_street.js?v=0.9.26';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.26';
+import { inRealSection, NEAR_REAL, nearRealBranch } from './plateau_sections.js?v=0.9.26';
 
 const CELL = 46, NEAR = 62, FAR = 560;
 // 川・公園・墓地など建物を置かない帯 [km0, km1, 側(0=両側), 離れの上限, 緑にする]
