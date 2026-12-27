@@ -3,11 +3,11 @@
 // 縦断は点ごとの高さ DAIBA_Y（コネクタ y=11.28 → 橋区間 y=43 平坦 → 有明 y=11.28）。地面は暫定の一定高さ（daibaGround）。
 // 有明JCTで湾岸線（routes[11]）へ合流（設計コネクタ DAIBA_CONN_S 以降）。
 // 描画は当面 drawEdgeDeck＋案内標識のみ（レインボーブリッジの主塔・ケーブル・水面は次セッション）。
-import { Route } from './route.js?v=0.9.27';
-import { L } from './textures.js?v=0.9.27';
-import { groundAt } from './shuto_ground.js?v=0.9.27';
-import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.27';
-import { DAIBA_X, DAIBA_Z, DAIBA_Y, DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y, DAIBA_CONN_S } from './daiba_center.js?v=0.9.27';
+import { Route } from './route.js?v=0.9.28';
+import { L } from './textures.js?v=0.9.28';
+import { groundAt } from './shuto_ground.js?v=0.9.28';
+import { drawEdgeDeck, drawRouteSign } from './ueno_edge.js?v=0.9.28';
+import { DAIBA_X, DAIBA_Z, DAIBA_Y, DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y, DAIBA_CONN_S } from './daiba_center.js?v=0.9.28';
 
 export { DAIBA_STEP, DAIBA_N, DAIBA_BRIDGE_S0, DAIBA_BRIDGE_S1, DAIBA_BRIDGE_Y };
 export const DAIBA_EDGE_ID = 'daiba', DAIBA_ROUTE_INDEX = 4;
@@ -69,6 +69,24 @@ function drawBridge(w, R) {
       if (k < K && k > 0) reg(s, g => g.det.beam(pt(s, sd * 11.0, y), pt(s, sd * 11.0, yd + 0.9), 0.07, CABLE)); // 吊り材（主径間のみ）
       prev = p; }
     cab(top(T[0]), P4(DAIBA_BRIDGE_S0, sd, yd + 2), 0.4); cab(top(T[1]), P4(DAIBA_BRIDGE_S1, sd, yd + 2), 0.4); // 側径間は直線
+  }
+  // 補剛トラス＋下層デッキ（STRICT_AUDIT_20261227 の B1 対応）：実物は2層デッキの吊橋で、上層（首都高）を
+  // 両側面の補剛トラスが支え、トラスの下弦位置に下層デッキ（ゆりかもめ・一般道）がある。トラス高は実物の約9m。
+  const TRUSS_D = 9; // トラス高（橋面から下弦＝下層デッキ面まで）
+  for (let s = DAIBA_BRIDGE_S0, j = 0; s < DAIBA_BRIDGE_S1; s += 46, j++) {
+    const e = Math.min(DAIBA_BRIDGE_S1, s + 46);
+    reg((s + e) / 2, g => {
+      for (const sd of [1, -1]) {
+        g.s.beam(pt(s, sd * 11, yd + 0.9), pt(e, sd * 11, yd + 0.9), 0.55, STEEL); // 上弦（橋面の縁）
+        g.s.beam(pt(s, sd * 11, yd - TRUSS_D), pt(e, sd * 11, yd - TRUSS_D), 0.55, STEEL); // 下弦
+        g.s.beam(pt(s, sd * 11, yd - TRUSS_D), pt(s, sd * 11, yd + 0.9), 0.4, STEEL); // 鉛直材
+        if (j % 2 === 0) g.s.beam(pt(s, sd * 11, yd - TRUSS_D), pt(e, sd * 11, yd + 0.9), 0.35, STEEL); // 斜材（ワーレン型に交互）
+        else g.s.beam(pt(s, sd * 11, yd + 0.9), pt(e, sd * 11, yd - TRUSS_D), 0.35, STEEL);
+      }
+      // 下層デッキの床版と、その下の横桁
+      g.s.quadN(pt(s, -9, yd - TRUSS_D), pt(s, 9, yd - TRUSS_D), pt(e, 9, yd - TRUSS_D), pt(e, -9, yd - TRUSS_D), [0, 1, 0], { c: [0.42, 0.43, 0.45] });
+      g.s.beam(pt(s, -11, yd - TRUSS_D - 0.8), pt(s, 11, yd - TRUSS_D - 0.8), 0.7, STEEL);
+    });
   }
 }
 // 橋周辺の海面（背骨の地面が届かない範囲）。edge に沿う帯を 100m ごとのパネルで張り、各パネルの位置のチャンクへ登録する
