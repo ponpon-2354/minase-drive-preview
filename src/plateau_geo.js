@@ -3,7 +3,7 @@
 // 旧来は src/plateau_*.js（合計約432MB）を ld_world.js が静的 import していたため、起動前に全量の取得・解析が必要で
 // v0.9.20 が読み込み画面で固まった（FREEZE_V0920_INVESTIGATION.md）。ここではエリア単位で必要なときだけ
 // app/geo/<name>.bin を fetch して復号する。復号結果は元の JS データと等価な棟配列。
-import { forgetPlateauCmds } from './plateau_draw_lod2.js?v=0.9.31';
+import { forgetPlateauCmds } from './plateau_draw_lod2.js?v=0.9.32';
 const TYPE_NAME = ['ground', 'wall', 'roof', 'install', 'ceiling', 'closure', 'floor'];
 
 export function decodePlateauGeo(buf) {
