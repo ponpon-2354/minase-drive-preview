@@ -1,7 +1,7 @@
 // 長距離ドライブモード：同乗者・運転者のキャラクター（性別・年齢・服装・表情）と、車内の座席配置
 // キャラクターはローポリの汎用人形（実在の人物・キャラクターではない）。年齢は体格・髪・顔・服装の細部に反映する
-import { rng } from './math.js?v=0.9.29';
-import { ambienceSeason } from './ld_world.js?v=0.9.29';
+import { rng } from './math.js?v=0.9.30';
+import { ambienceSeason } from './ld_world.js?v=0.9.30';
 
 export const AGE_OPTS = [['child', '子ども（約9歳）'], ['10', '10代'], ['20', '20代'], ['30', '30代'], ['40', '40代'], ['50', '50代'], ['60', '60代以上']];
 export const OUTFIT_OPTS = [
@@ -320,7 +320,8 @@ export function charHeight(ch) { return look(ch).H; }
 // ---- 車内の座席 ----
 // 車体座標：運転席は右（x=-0.36）、助手席は左（x=+0.36）。修正113：前席の座面 y=0.47（z=-0.68〜-0.22、背もたれの前面 z=-0.70）、後席の座面 y=0.45（z=-1.52〜-1.1、背もたれの前面 z=-1.54）。同乗者の座席は左右の内張りに当たらないよう中央へ2cm寄せる
 // 腰（hip）は座面の値から z を -0.04 した位置。胴の背面は腰の約0.14後ろ＝背もたれの前面に接する（旧値 driver/front z=-0.86、rear z=-1.36）
-export const SEAT_POS = { driver: [-0.36, 0.47, -0.52], front: [0.34, 0.47, -0.52], rearR: [-0.34, 0.45, -1.36], rearL: [0.34, 0.45, -1.36] };
+// 修正125（v0.9.30）：Tripo 車体に合わせて後席を前方へ（座面 z=-1.46〜-1.04、背もたれの前面 z=-1.46）。後席の SEAT_POS も z=-1.36→-1.28 に連動
+export const SEAT_POS = { driver: [-0.36, 0.47, -0.52], front: [0.34, 0.47, -0.52], rearR: [-0.34, 0.45, -1.28], rearL: [0.34, 0.45, -1.28] };
 export function buildPassengersInCar(gb, passengers, season) {
   for (const p of passengers) {
     const sp = SEAT_POS[p.seat]; if (!sp) continue;
