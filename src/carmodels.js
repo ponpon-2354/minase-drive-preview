@@ -1,9 +1,9 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.28';
-import { clamp } from './math.js?v=0.9.28';
-import { L } from './textures.js?v=0.9.28';
-import { F40G } from './miraf40_data.js?v=0.9.28';
+import { GB, hex } from './geo.js?v=0.9.29';
+import { clamp } from './math.js?v=0.9.29';
+import { L } from './textures.js?v=0.9.29';
+import { TRIPOG } from './tripo_data.js?v=0.9.29';
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
   W: ['ホワイト', '#eeeeec'], PW: ['パールホワイト', '#e9e6dc'], S: ['シルバー', '#b4b8bc'], BK: ['ブラック', '#151517'],
@@ -143,7 +143,7 @@ export function pickColor(m, R) {
 }
 
 // プレイヤー：ダイハツ ミライース（LA350S型の寸法を参考）
-export const MIRA = { ...CAT.kei, name: 'ミライース', L: 3.395, W: 1.475, H: 1.5, wb: 2.455, belt: 0.97, hood: 0.77, ws: 0.9975, wsT: 1.5775, rgb: 0.14, rg: 0.34, r: 0.278, light: 'slim', grille: 0.15, _zf: 1.2, _zr: -1.255 };
+export const MIRA = { ...CAT.kei, name: 'ミライース', L: 3.395, W: 1.475, H: 1.5, wb: 2.267, belt: 0.97, hood: 0.77, ws: 0.9975, wsT: 1.5775, rgb: 0.14, rg: 0.34, r: 0.288, light: 'slim', grille: 0.15, _zf: 1.2, _zr: -1.255 };
 export const MIRA_COLORS = [
   { name: 'セラミックグリーンメタリック', hex: '#9dbcae' },
   { name: 'スカイブルーメタリック', hex: '#9ccbd8' },
@@ -1408,22 +1408,22 @@ function buildMiraHeadlights(gb, rows) {
       for (let i = i0; i < i1; i++) { const A0 = onDome(a[i], 0.0015), A1 = onDome(a[i + 1], 0.0015), B0 = onDome(b[i], 0.0015), B1 = onDome(b[i + 1], 0.0015); T3(A0, A1, B1, cl, cl, cl, 2); T3(A0, B1, B0, cl, cl, cl, 2); } }
   }
 }
-// ---- ミライース F40（2026-12-25 千葉合格モデル。試作生成器 mira_genF40.js の出力を変換して取り込み） ----
-// 生成器は実行時生成に時間がかかるため、頂点データは量子化して miraf40_data.js に同梱する。
-// 変換（minase-gemini-poly/convert_f40.mjs）：2色生成の差分で塗装面を判定してゲームの tint（mat 1）へ寄せ、
-// ガラス（生成器 mat 2）は glass グループへ分離、ヘッドライトの明るい反射面は mat 2（発光）、
-// テールの赤レンズは mat 4 へ写像済み。寸法は生成器の実測どおり全長3.395×全幅1.475×全高1.500、
-// ホイール中心 (±0.6475, 0.2775, ±1.23)、タイヤ径 0.555（いずれも F40 自身の実測）。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
-let _f40 = null;
-function f40Data() {
-  if (_f40) return _f40;
+// ---- ミライース Tripo 変換モデル（2026-12-29 千葉承認で試験搭載。F40 から差し替え） ----
+// Tripo 生成 GLB を glb-check/convert.py でゲーム形式へ変換し、頂点データを量子化して tripo_data.js に同梱する。
+// 塗装面はゲームの tint（mat 1）、ガラスは glass グループへ分離、ヘッドライト明部は mat 2（発光）、
+// テールの赤レンズは mat 4 へ写像済み。ウインカー材料（mat 10/11）はこのモデルに無いため点滅は割り当てていない。
+// 寸法は変換時の実測どおり全長3.395×全幅1.4757（ミラー除く）、ホイール中心 前(±0.585, 0.288, +1.129)／後(±0.551, 0.293, -1.137)、
+// タイヤ径 約0.576（実測 y 半径 0.288）。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
+let _tripo = null;
+function tripoData() {
+  if (_tripo) return _tripo;
   const dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
-  _f40 = {};
-  for (const k of Object.keys(F40G)) { const g = F40G[k]; _f40[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
-  return _f40;
+  _tripo = {};
+  for (const k of Object.keys(TRIPOG)) { const g = TRIPOG[k]; _tripo[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
+  return _tripo;
 }
-function f40Push(gb, grp, mirrorX = false) {
-  const { n, d, m } = f40Data()[grp], sx = mirrorX ? -1 : 1;
+function tripoPush(gb, grp, mirrorX = false) {
+  const { n, d, m } = tripoData()[grp], sx = mirrorX ? -1 : 1;
   const V = i => { const q = i * 9; return [[sx * d[q] / 4000, d[q + 1] / 4000, d[q + 2] / 4000], [sx * d[q + 3] / 32767, d[q + 4] / 32767, d[q + 5] / 32767], [d[q + 6] / 1000, d[q + 7] / 1000, d[q + 8] / 1000], m[i]]; };
   for (let t = 0; t < n; t += 3) {
     const a = V(t), b = V(t + 1), c = V(t + 2);
@@ -1431,9 +1431,9 @@ function f40Push(gb, grp, mirrorX = false) {
   }
 }
 export function buildMira(gb, glassGB, opt = {}) {
-  f40Push(gb, 'body');
-  if (glassGB) f40Push(glassGB, 'glass'); else f40Push(gb, 'glass');
-  if (!opt.player) f40Push(gb, 'wheels');
+  tripoPush(gb, 'body');
+  if (glassGB) tripoPush(glassGB, 'glass'); else tripoPush(gb, 'glass');
+  if (!opt.player) tripoPush(gb, 'wheels');
 }
 // アルミ調ホイール（8本スポーク）
 export function miraWheel(gb, side) {
@@ -1457,7 +1457,7 @@ export function buildPlayerCar() {
   const body = new GB(), glass = new GB(), interior = new GB(), wheelG = new GB(), wheelR = new GB(), steer = new GB(), needle = new GB();
   buildMira(body, glass, { player: true });
   body.flat(-0.64, -1.5, 0.64, 1.5, 0.05, { c: [0.05, 0.05, 0.055], mat: 5 });
-  f40Push(wheelG, 'wheelF'); f40Push(wheelR, 'wheelF', true);
+  tripoPush(wheelG, 'wheelF'); tripoPush(wheelR, 'wheelF', true);
   const Wh = p.W / 2, belt = p.belt, zW = p.L / 2 - p.ws;
   const trim = { c: [0.16, 0.16, 0.17] }, beige = { c: [0.3, 0.3, 0.31] };
   // 内装：ダッシュボード
@@ -1522,7 +1522,7 @@ export function buildPlayerCar() {
   steer.beam([0, 0, 0.02], [0, 0, 0.35], 0.03, { c: [0.1, 0.1, 0.1] });
   needle.box(-0.003, 0, -0.002, 0.003, 0.055, 0.002, { c: [1, 0.3, 0.1], mat: 5 });
   const meterGlow = new GB(); meterGlow.quadN([dx - 0.07, belt - 0.095, zW - 0.653], [dx + 0.07, belt - 0.095, zW - 0.653], [dx + 0.07, belt + 0.045, zW - 0.653], [dx - 0.07, belt + 0.045, zW - 0.653], [0, 0, -1], { c: [0.2, 1, 0.45], mat: 8 }); // エコ運転中のグリーン照明
-  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, -0.51], /* 修正113・114：旧 [dx, 1.16, -0.42]（座面より前に浮いていた） */ wheelPos: [[-0.6475, 1.23, 1], [0.6475, 1.23, 1], [-0.6475, -1.23, 0], [0.6475, -1.23, 0]], steerPos: [dx, 0.85, -0.15], meterGlow, meterPos: [dx, belt - 0.025, zW - 0.656] }; // 修正114：旧 steerPos [dx, belt-0.19, zW-0.76]、meterPos [dx, belt+0.03, zW-0.656]
+  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, -0.51], /* 修正113・114：旧 [dx, 1.16, -0.42]（座面より前に浮いていた） */ wheelPos: [[-0.585, 1.129, 1], [0.585, 1.129, 1], [-0.551, -1.137, 0], [0.551, -1.137, 0]], steerPos: [dx, 0.85, -0.15], meterGlow, meterPos: [dx, belt - 0.025, zW - 0.656] }; // 修正114：旧 steerPos [dx, belt-0.19, zW-0.76]、meterPos [dx, belt+0.03, zW-0.656]
 }
 
 // v0.5.1 セミトレーラー：トラクタ（けん引車）は buildHull に車長 tL で作り、トレーラー（バン型・後3軸）は別メッシュ。描画時に連結角を付けて並べる
