@@ -1,10 +1,10 @@
 // 首都高 山手トンネル → 4号新宿線 → 中央道（調布ICまで）。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.30';
-import { rng } from './math.js?v=0.9.30';
-import { kit, K } from './shuto_kit.js?v=0.9.30';
-import { plazaEdge } from './shuto_toll.js?v=0.9.30';
-import { groundAt } from './shuto_ground.js?v=0.9.30';
-import { inRealSection } from './plateau_sections.js?v=0.9.30';
+import { L } from './textures.js?v=0.9.31';
+import { rng } from './math.js?v=0.9.31';
+import { kit, K } from './shuto_kit.js?v=0.9.31';
+import { plazaEdge } from './shuto_toll.js?v=0.9.31';
+import { groundAt } from './shuto_ground.js?v=0.9.31';
+import { inRealSection } from './plateau_sections.js?v=0.9.31';
 
 // 左右とも汎用の街並みは使わず、ここで置く
 export const reservedWest = s => s > K(27.5) - 25;
