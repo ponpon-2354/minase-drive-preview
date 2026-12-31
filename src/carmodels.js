@@ -1,11 +1,11 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.35';
-import { clamp } from './math.js?v=0.9.35';
-import { L } from './textures.js?v=0.9.35';
-import { KEIG } from './kei_data.js?v=0.9.35';
-import { PRIUSG } from './prius_data.js?v=0.9.35';
-import { HIJETG } from './hijet_data.js?v=0.9.35';
+import { GB, hex } from './geo.js?v=0.9.36';
+import { clamp } from './math.js?v=0.9.36';
+import { L } from './textures.js?v=0.9.36';
+import { KEIG } from './kei_data.js?v=0.9.36';
+import { PRIUSG } from './prius_data.js?v=0.9.36';
+import { HIJETG } from './hijet_data.js?v=0.9.36';
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
   W: ['ホワイト', '#eeeeec'], PW: ['パールホワイト', '#e9e6dc'], S: ['シルバー', '#b4b8bc'], BK: ['ブラック', '#151517'],
