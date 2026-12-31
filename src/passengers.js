@@ -1,7 +1,7 @@
 // 長距離ドライブモード：同乗者・運転者のキャラクター（性別・年齢・服装・表情）と、車内の座席配置
 // キャラクターはローポリの汎用人形（実在の人物・キャラクターではない）。年齢は体格・髪・顔・服装の細部に反映する
-import { rng } from './math.js?v=0.9.34';
-import { ambienceSeason } from './ld_world.js?v=0.9.34';
+import { rng } from './math.js?v=0.9.35';
+import { ambienceSeason } from './ld_world.js?v=0.9.35';
 
 export const AGE_OPTS = [['child', '子ども（約9歳）'], ['10', '10代'], ['20', '20代'], ['30', '30代'], ['40', '40代'], ['50', '50代'], ['60', '60代以上']];
 export const OUTFIT_OPTS = [
@@ -333,6 +333,8 @@ export function charHeight(ch) { return look(ch).H; }
 //  後席座面 z=-1.02〜-0.58・背もたれ前面 z=-1.10）に連動。前席 z=0.25→0.06（腰 0.02、胴背面 -0.12 で背もたれに接する）、
 //  後席 z=-0.97→-0.92（腰 -0.96、胴背面 -1.10 で背もたれに接する）。頭は前席≈0.16（前窓開口内）、後席≈-0.82（後窓内）。
 export const SEAT_POS = { driver: [-0.36, 0.47, 0.06], front: [0.34, 0.47, 0.06], rearR: [-0.34, 0.45, -0.92], rearL: [0.34, 0.45, -0.92] };
+// 修正133（v0.9.35）：プレイヤー車の車種切り替えに連動して座席位置を差し替える（値は carmodels.js の PLAYER_CARS[].seatPos）
+export function setSeatPos(pos) { for (const k of Object.keys(SEAT_POS)) if (pos[k]) SEAT_POS[k] = pos[k].slice(); }
 export function buildPassengersInCar(gb, passengers, season) {
   for (const p of passengers) {
     const sp = SEAT_POS[p.seat]; if (!sp) continue;

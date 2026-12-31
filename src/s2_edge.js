@@ -1,11 +1,11 @@
 // N10n-b: S2埼玉新都心線エッジ（routes[30]。omiya（routes[18]）終端＝与野JCT（edge s=OMIYA_LEN）から さいたま見沼 まで）の構築・路面・トンネル・標識。
 // 中心線データは s2_center.js（gen_s2_center.py 生成）。縦断は S2_Y をそのまま使う（可変）。与野JCTは終端ではなく通過点。
-import { Route } from './route.js?v=0.9.34';
-import { L } from './textures.js?v=0.9.34';
-import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.34';
-import { drawRouteSignRev } from './misato_edge.js?v=0.9.34';
-import { omiyaGround, OMIYA_LEN } from './omiya_edge.js?v=0.9.34';
-import { S2_X, S2_Z, S2_Y, S2_STEP, S2_N } from './s2_center.js?v=0.9.34';
+import { Route } from './route.js?v=0.9.35';
+import { L } from './textures.js?v=0.9.35';
+import { drawEdgeDeck, drawRouteSign, drawEdgeEnd } from './ueno_edge.js?v=0.9.35';
+import { drawRouteSignRev } from './misato_edge.js?v=0.9.35';
+import { omiyaGround, OMIYA_LEN } from './omiya_edge.js?v=0.9.35';
+import { S2_X, S2_Z, S2_Y, S2_STEP, S2_N } from './s2_center.js?v=0.9.35';
 
 export { S2_STEP, S2_N };
 export const S2_EDGE_ID = 's2', S2_ROUTE_INDEX = 30;

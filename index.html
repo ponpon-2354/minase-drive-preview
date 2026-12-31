@@ -27,15 +27,18 @@ h2{margin:0 0 12px;font-size:20px;color:var(--amb);font-weight:800}
 button{font:inherit;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.18);border-radius:4px;min-height:44px;padding:8px 14px;cursor:pointer;font-weight:700;letter-spacing:.06em}
 button:hover,button:focus-visible{border-color:var(--amb);color:var(--amb);outline:none}
 button.pri{background:var(--amb);color:#1a1205;border-color:var(--amb)}
-#title{flex-direction:column;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))}
+#title{flex-direction:column;justify-content:flex-start;overflow-y:auto;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(0,0,0,.55))}
 #title .menu button{background:rgba(10,12,16,.82)}#title .menu button.pri{background:var(--amb)}
-#title .note{position:fixed;bottom:10px;left:0;right:0;text-align:center;font-size:12px;opacity:.7}
+#title .note{position:static;flex:none;margin:12px auto 6px;max-width:min(600px,94vw);text-align:center;font-size:12px;opacity:.7}
 .row{display:grid;grid-template-columns:9em minmax(0,1fr);gap:10px;align-items:center;margin:8px 0}
 .row label{font-size:14px;opacity:.9}
 select,input[type=range]{width:100%;font:inherit;font-size:16px;min-height:36px;background:#1b1e26;color:var(--ink);border:1px solid #3a3e48;border-radius:4px}
 .chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
 .chip{width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.3);padding:0}
 .chip.on{border-color:var(--amb);box-shadow:0 0 0 3px rgba(255,182,58,.3)}
+.carbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.carbtn{padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font-weight:700;font-size:14px}
+.carbtn.on{border-color:var(--amb);box-shadow:0 0 0 3px rgba(255,182,58,.3)}
 #select{align-items:flex-end}
 #select .panel{text-align:center;margin-bottom:4px;padding:10px 14px}#select h2{font-size:16px;margin-bottom:4px}#select .chip{width:44px;height:44px}#select .chips{margin:6px 0}
 .drv{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0}.drv select{width:auto;min-height:32px}.drv label{font-size:13px;opacity:.85}
@@ -177,6 +180,26 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
 #kfeed.bad{background:rgba(165,32,22,.9)}#kfeed.ok{background:rgba(18,105,58,.9)}#kfeed.note{background:rgba(52,56,66,.92)}
 #kclear .panel{text-align:center}#kclear .ldt{text-align:left}.kpass,.kfail{font-size:clamp(40px,9vw,72px);font-weight:900;letter-spacing:.12em}.kpass{color:#7fe08a}.kfail{color:#ff8a6a}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* 修正133：画面UIの重なり整理（2026-12-31 千葉の実機写真：運転画面の上部とタイトルメニュー） */
+#title .logo,#title .menu{flex:none}
+#ldhud .r{flex-wrap:nowrap}
+#ldhud .r>*{white-space:nowrap;min-width:0}
+#ldhud .r span{overflow:hidden;text-overflow:ellipsis}
+@media (orientation:portrait){
+  /* 長距離：上部の置き場所を固定する（ミニマップの右＝運行情報／その下＝音楽／その下＝ボタン列／通知はさらに下） */
+  body.ld:not(.pc) #ldhud{left:148px;right:max(10px,env(safe-area-inset-right));width:auto;top:calc(max(8px,env(safe-area-inset-top)))}
+  body.ld:not(.pc) #ldMus{top:calc(max(8px,env(safe-area-inset-top)) + 123px);left:148px;right:max(10px,env(safe-area-inset-right));justify-content:flex-end}
+  body.ld:not(.pc) .tops{top:calc(max(8px,env(safe-area-inset-top)) + 157px);left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));flex-wrap:nowrap}
+  body.ld:not(.pc) #toast{top:calc(max(8px,env(safe-area-inset-top)) + 205px);max-width:86vw}
+  /* 下部：速度表示をキープボタンの上へ逃がす。字幕は幅を確保して上へ */
+  #spd{bottom:calc(98px + env(safe-area-inset-bottom))}
+  #ldSub{width:min(480px,64vw);bottom:calc(262px + env(safe-area-inset-bottom))}
+  body.whl #bKeep{left:calc(var(--sl) + 160px);right:auto;bottom:calc(var(--sb) + 170px)}
+}
+@media (orientation:landscape){
+  /* 横画面：速度表示をキープボタンの左へずらす */
+  #spd{right:calc(max(12px,env(safe-area-inset-right)) + 176px)}
+}
 </style>
 </head>
 <body>
@@ -198,17 +221,18 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
     <button id="mSettings">SETTINGS</button>
     <button id="mHow">HOW TO PLAY</button>
   </div>
-  <div class="note">開発版 v0.9.34（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋プレイヤー車をプリウス（60系・実物GLB変換モデル）へ差し替え／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
+  <div class="note">開発版 v0.9.35（首都高を実物の線形・景色に作り込み、辛口採点8ラウンドで改善＋プレイヤー車を3台（ミライース／プリウス／ハイゼットカーゴ・実物GLB変換モデル）から選べる方式へ変更／市街地散策：約4km四方 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
 </div>
 
 <div id="select" class="scr">
   <div class="panel">
-    <h2>VEHICLE SELECT　トヨタ プリウス</h2>
+    <h2 id="selTitle">VEHICLE SELECT　トヨタ プリウス</h2>
+    <div class="carbtns" id="carBtns"></div>
     <div class="chips" id="chips"></div>
     <div class="cname" id="cname"></div>
     <div class="drv"><label>運転者</label><select id="dAge"><option value="0">青年</option><option value="1">壮年</option><option value="2">老人</option></select><select id="dSex"><option value="0">男性</option><option value="1">女性</option></select><select id="dOut"><option value="0">普段着</option><option value="1">カジュアル</option><option value="2">スーツ</option></select></div>
     <div class="btns"><button id="selBack">もどる</button><button id="selOk" class="pri">この色で決定</button></div>
-    <div class="small">※車両はローポリの仮モデルです（実車ロゴ・エンブレムなし）。運転者は18通りから選べます</div>
+    <div class="small">※車種は3台から選べます（ミライース／プリウス／ハイゼットカーゴ、いずれも実物GLB変換モデル・実車ロゴなし）。運転者は18通りから選べます</div>
   </div>
 </div>
 
@@ -314,6 +338,6 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
   <div class="tops"><div class="tb" id="tCam">視点</div><div class="tb" id="tLight">ライト</div><div class="tb" id="tAcc">ACC</div><div class="tb" id="tHorn">ホーン</div><div class="tb" id="tBgm">BGM</div><div class="tb" id="tMap">地図</div><div class="tb" id="tMenu">II</div></div>
 </div>
 
-<script type="module" src="src/main.js?v=0.9.34"></script>
+<script type="module" src="src/main.js?v=0.9.35"></script>
 </body>
 </html>
