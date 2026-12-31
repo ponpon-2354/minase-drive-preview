@@ -1,7 +1,8 @@
 // プレイヤー車両（ミライース）の物理：自転車モデル＋タイヤ横力（摩擦円）＋CVT
 // v0.3：後退旋回の修正、クリープ／坂道、壁でのスライド、路面種別、スタック自動復帰
-import { clamp } from './math.js?v=0.9.35';
-import { MIRA } from './carmodels.js?v=0.9.35';
+import { clamp } from './math.js?v=0.9.36';
+import { wallPush, inEastRiver, eastRiverDist, RIVER_BANK } from './bounds.js?v=0.9.36';
+import { MIRA } from './carmodels.js?v=0.9.36';
 
 // 路面種別：0=草地・畑 1=舗装 2=歩道 3=砂利・敷地
 // 路面：草地・砂利は少し滑りやすく、アクセルは約50km/hで効かなくなる（ブレーキはかけない）。住宅街は zoneCap（約70km/h）。制限速度リミッターは前進のみ
@@ -188,13 +189,17 @@ export class Player {
   collide(ox, oz, npcs, dt = 0.008) {
     const city = this.city;
     // 市の外周と川：見えない壁として扱い、壁と同じく法線方向だけ止めて滑らせる（位置を戻して止める方式だと抜け出せなくなる）
-    if (!city.ld) { const Lb = 2040; let bn = null; // 長距離ドライブのコース（city.ld）には市の外周・水瀬川の見えない壁はない
+    if (!city.ld) { let bn = null; // 長距離ドライブのコース（city.ld）には市の外周・水瀬川の見えない壁はない
       for (const p of this.corners()) {
-        let nx = 0, nz = 0, d = 0;
-        if (p[0] > Lb) { nx = -1; d = p[0] - Lb; } else if (p[0] < -Lb) { nx = 1; d = -Lb - p[0]; }
-        else if (p[1] > Lb) { nz = -1; d = p[1] - Lb; } else if (p[1] < -Lb) { nz = 1; d = -Lb - p[1]; }
-        else if (p[1] > 530 && p[1] < 600 && this.y < 0.6 && !(city.bridges || []).some(b => Math.abs(p[0] - b.x) < b.hw + 0.4)) { if (this.z < 565) { nz = -1; d = p[1] - 530; } else { nz = 1; d = 600 - p[1]; } }
-        if (d > 0 && (!bn || d > bn.d)) bn = { nx, nz, d, river: Math.abs(p[0]) <= Lb && Math.abs(p[1]) <= Lb };
+        let nx = 0, nz = 0, d = 0, river = false;
+        const w = wallPush(p[0], p[1]); // 走行可能範囲（bounds.js：R0＋各翼。海側は汀線の手前）
+        if (w) { nx = w.nx; nz = w.nz; d = w.d; }
+        else if (p[0] <= 2040 && p[1] > 530 && p[1] < 600 && this.y < 0.6 && !(city.bridges || []).some(b => Math.abs(p[0] - b.x) < b.hw + 0.4)) { river = true; if (this.z < 565) { nz = -1; d = p[1] - 530; } else { nz = 1; d = 600 - p[1]; } }
+        else if (p[0] > 2040 && this.y < 0.6 && inEastRiver(p[0], p[1]) && !(city.bridges || []).some(b => b.axis === 'ew' ? (Math.abs(p[1] - b.z) < b.hw + 0.4 && p[0] >= b.x0 - 5 && p[0] <= b.x1 + 5) : (Math.abs(p[0] - b.x) < b.hw + 0.4 && (b.z0 == null || (p[1] >= b.z0 - 5 && p[1] <= b.z1 + 5))))) { // 東の川（下流・南流）
+          const r = eastRiverDist(p[0], p[1]), q = eastRiverDist(this.x, this.z); river = true; // 車の中心がいる側（川の中心線から見た向き）へ押し戻す
+          nx = q.nx; nz = q.nz; d = r.hw + RIVER_BANK - r.d * (r.nx * q.nx + r.nz * q.nz);
+        }
+        if (d > 0 && (!bn || d > bn.d)) bn = { nx, nz, d, river };
       }
       if (bn) { this.x += bn.nx * bn.d; this.z += bn.nz * bn.d; this.contact(bn.nx, bn.nz, bn.d, dt); this.edgeHit = bn.river ? 2 : 1; }
     }

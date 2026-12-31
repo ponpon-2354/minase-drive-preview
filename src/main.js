@@ -1,32 +1,33 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.35';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.35';
-import { GB } from './geo.js?v=0.9.35';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.35';
-import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar } from './carmodels.js?v=0.9.35';
-import { Player, SmartAssist } from './player.js?v=0.9.35';
-import { Traffic } from './traffic.js?v=0.9.35';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.35';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.35';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.35';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.35';
-import { districtCoverage } from './districts.js?v=0.9.35';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.35';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.35';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.35';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.35';
-import { Cutscene } from './cutscene.js?v=0.9.35';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.35';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.35';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.35';
-import { LDMusic } from './ld_music.js?v=0.9.35';
-import { ambienceSeason } from './ld_world.js?v=0.9.35';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.35';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.35';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.35';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.35';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.35';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.35';
+import { Renderer } from './renderer.js?v=0.9.36';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.36';
+import { GB } from './geo.js?v=0.9.36';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.36';
+import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar } from './carmodels.js?v=0.9.36';
+import { Player, SmartAssist } from './player.js?v=0.9.36';
+import { Traffic } from './traffic.js?v=0.9.36';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.36';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.36';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.36';
+import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.36';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.36';
+import { districtCoverage } from './districts.js?v=0.9.36';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.36';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.36';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.36';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.36';
+import { Cutscene } from './cutscene.js?v=0.9.36';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.36';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.36';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.36';
+import { LDMusic } from './ld_music.js?v=0.9.36';
+import { ambienceSeason } from './ld_world.js?v=0.9.36';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.36';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.36';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.36';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.36';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.36';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.36';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -50,7 +51,7 @@ const S0 = { ...S };
 const DEV = new URLSearchParams(location.search).has('dev');
 const START = { x: -60, z: -379.9, yaw: Math.PI / 2 };
 // ワープ先：座標は目安。実際の出現位置は lanePos() で最寄り道路の左端車線に合わせる
-const WARPS = [['駅前（スタート地点）', -60, -379.9, Math.PI / 2], ['国道ロードサイド（片側3車線）', 620, -8, Math.PI / 2], ['バイパス（高架の手前）', 1005, -420, 0], ['みなせ峠 入口', -501, -1020, Math.PI], ['道の駅 みなせ峠', 'pad'], ['水瀬川の橋', 2, 470, 0], ['田園地帯', -998, 1300, 0], ['水瀬工業団地', -1700, -5, Math.PI / 2], ['郊外住宅地', -998, -760, 0], ['本町通り（旧路面電車通り・片側3車線）', -300, 6, -Math.PI / 2], ['学園地区（水瀬大学前）', 250, 1252, Math.PI / 2], ['ニュータウン（若葉台）', 1120, 1333, Math.PI / 2], ['水瀬駅 北口（ホームの電車が見える）', 40, -504.9, Math.PI / 2]];
+const WARPS = [['駅前（スタート地点）', -60, -379.9, Math.PI / 2], ['国道ロードサイド（片側3車線）', 620, -8, Math.PI / 2], ['バイパス（高架の手前）', 1005, -420, 0], ['みなせ峠 入口', -501, -1020, Math.PI], ['道の駅 みなせ峠', 'pad'], ['水瀬川の橋', 2, 470, 0], ['田園地帯', -998, 1300, 0], ['水瀬工業団地', -1700, -5, Math.PI / 2], ['郊外住宅地', -998, -760, 0], ['本町通り（旧路面電車通り・片側3車線）', -300, 6, -Math.PI / 2], ['学園地区（水瀬大学前）', 250, 1252, Math.PI / 2], ['ニュータウン（若葉台）', 1120, 1333, Math.PI / 2], ['水瀬駅 北口（ホームの電車が見える）', 40, -504.9, Math.PI / 2], ['宮前（田舎町の中心）', -2680, 1130, -Math.PI / 2], ['水瀬東大橋（水瀬川下流）', 2600, 520, 0], ['海辺の町・磯辺（海岸道路）', 485, 2448, Math.PI / 2], ['水瀬漁港（港町）', 1640, 2388, Math.PI / 2], ['水瀬川河口（河口堤防道）', 3316, 2320, 0]];
 let color = 0, state = 'load', R, city, player, traffic, snd, music, car = {}, npcMesh = [], npcLod = [], meshes = {}, sa = new SmartAssist();
 const bootT = {}; // 起動の段階ごとの時刻（ms、performance.now）。開発用の G.bootT() で参照（計測のみ）
 let gameMin = 7 * 60 + 30, weather = 'clear', wetK = 0, cloudK = 0, rainK = 0, weatherT = 240;
@@ -102,7 +103,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.35', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.36', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -170,6 +171,7 @@ async function boot() {
     meshes.mtn = R.mesh(city.mountains.build()); meshes.train = R.mesh(city.trainGeo.build());
     meshes.sky = R.mesh(skyDome()); meshes.lamps = R.mesh(lampGeo()); meshes.rain = R.mesh(rainGeo(), R.gl.LINES); meshes.studio = R.mesh(studioGeo());
     { const g = new GB(); g.cbox(0, 0.12, 0, 0.5, 0.22, 0.18, { c: [1, 0.85, 0.35], mat: 18 }); g.cbox(0, 0.005, 0, 0.56, 0.03, 0.22, { c: [0.15, 0.15, 0.15] }); meshes.andon = R.mesh(g.build()); } // タクシーの行灯
+    { const mkB = c => { const g = new GB(); g.cyl(0, -0.5, 0, 0.65, 1.0, 8, { c, mat: 18 }); return R.mesh(g.build()); }; meshes.beaconW = mkB([1.0, 0.96, 0.68]); meshes.beaconR = mkB([1.0, 0.24, 0.16]); } // 灯台の夜間点滅光（harbor.js）
     bar.style.width = '60%'; msg.textContent = '周辺エリアを読み込み中…'; await frame();
     player = new Player(city); { const w = warpPos(START.x, START.z, START.yaw); player.reset(w.x, w.z, w.yaw); }
     nav = installNav(city, { $, toast, get player() { return player; } });
@@ -196,7 +198,7 @@ async function boot() {
     { let nx = null; try { nx = JSON.parse(sessionStorage.getItem('ldNext') || 'null'); sessionStorage.removeItem('ldNext'); } catch (e) { /* none */ } // クリア画面の「同じ季節でもう一度」「別の季節で」
       if (nx && nx.cfg) { if (nx.same) startLD(nx.cfg, null); else openLDSet({ ...nx.cfg, otherSeason: true }); } }
     console.log('city stats', city.stats, 'lotsAI', city.stats.lotsAI, 'aabbs', city.aabbs.length, 'variations', VARIATIONS);
-    if (DEV) window.G = { M4, meshes, auditGround: (st = 5) => auditGround(city, st), auditLaneBlock: (st = 2) => auditLaneBlock(city, st), perf: (p, r) => { perfK = p; resK = r; S.auto = false; }, perfV: () => [perfK, resK], trains: t => trains(t ?? T), fumikiri: t => fumikiriState(t ?? T), T: () => T, peds: () => peds, car, odo, hist: () => loop.hist, prof: () => streamChunks.prof, models: MODELS, get player() { return player; }, get traffic() { return traffic; }, get city() { return city; }, get LD() { return LD; }, get ldMusic() { return ldMusic; }, get sa() { return sa; }, get kJudge() { return KY ? KY.judge : null; }, get kUI() { return KY ? KY.ui : null; }, get snd() { return snd; }, get S() { return S; }, get wink() { return wink; }, get saTargets() { return sa.targets; }, setWink, warpTo: (x, z, yaw) => { if (LD) return; player.reset(x, z, yaw); clearAround(x, z); lastPos = null; }, LDP, get cut() { return cut; }, startLD: (cfg, sv) => startLD(cfg, sv), cutTest: (kind, season, n, type = 'SA') => { const ps = [{ ch: driverChar(driver, season), role: 'driver', name: 'あなた' }, { ch: { sex: 1, age: '30', outfit: 'casual', seed: 21 }, role: 'p1', name: '30代女性' }, { ch: { sex: 0, age: n === 3 ? 'child' : '60', outfit: n === 3 ? 'kids' : 'coat', seed: 28 }, role: 'p2', name: n === 3 ? '男の子' : '60代男性' }].slice(0, n);
+    if (DEV) window.G = { city, player, M4, meshes, auditGround: (st = 5) => auditGround(city, st), auditLaneBlock: (st = 2) => auditLaneBlock(city, st), perf: (p, r) => { perfK = p; resK = r; S.auto = false; }, perfV: () => [perfK, resK], trains: t => trains(t ?? T), fumikiri: t => fumikiriState(t ?? T), T: () => T, peds: () => peds, car, odo, hist: () => loop.hist, prof: () => streamChunks.prof, models: MODELS, get player() { return player; }, get traffic() { return traffic; }, get city() { return city; }, get LD() { return LD; }, get ldMusic() { return ldMusic; }, get sa() { return sa; }, get kJudge() { return KY ? KY.judge : null; }, get kUI() { return KY ? KY.ui : null; }, get snd() { return snd; }, get S() { return S; }, get wink() { return wink; }, get saTargets() { return sa.targets; }, setWink, warpTo: (x, z, yaw) => { if (LD) return; player.reset(x, z, yaw); clearAround(x, z); lastPos = null; }, LDP, get cut() { return cut; }, startLD: (cfg, sv) => startLD(cfg, sv), cutTest: (kind, season, n, type = 'SA') => { const ps = [{ ch: driverChar(driver, season), role: 'driver', name: 'あなた' }, { ch: { sex: 1, age: '30', outfit: 'casual', seed: 21 }, role: 'p1', name: '30代女性' }, { ch: { sex: 0, age: n === 3 ? 'child' : '60', outfit: n === 3 ? 'kids' : 'coat', seed: 28 }, role: 'p2', name: n === 3 ? '男の子' : '60代男性' }].slice(0, n);
       startMovie(kind, { season, party: ps, fac: { id: 'x', type, name: { SA: 'テストSA', PA: 'テストPA', MICHI: '道の駅 テスト' }[type] }, from: 600, to: 645 }, () => { state = 'title'; show('title'); }); }, ldTo: (s, u = 6.1) => { const q = LD.poseAtS(s, u); if (LD.world.lazyReg) LD.world.regEnsure(q.x, q.z); player.reset(q.x, q.z, q.yaw, q.y + 1); lastPos = null; cam.mode = -1; LD.lastPos = null; }, ldset: p => openLDSet(p), setMin: m => { gameMin = m; }, S, R, setCam: m => { camMode = m; markToggles(); }, setTime: h => { gameMin = h * 60; }, setWeather: w => { S.weather = w; weather = w; }, tp: (x, z, yaw) => player.reset(x, z, yaw, 1000), warp: i => LD ? null : doWarp(i), nav: () => nav, gSpd: () => gSpd, state: () => state, bootT: () => bootT, lazy: () => ({ left: npcLazy.q.filter(k => !(k[1] ? npcLod : npcMesh)[k[0]]).length, busy: npcLazy.busy, worker: !!npcLazy.worker, dead: npcLazy.dead, err: npcLazy.err, bg: npcLazy.bg, bgMs: Math.round(npcLazy.bgMs), main: npcLazy.main, sync: npcLazy.sync, syncMs: Math.round(npcLazy.syncMs), doneAt: npcLazy.tDone ? Math.round(npcLazy.tDone - npcLazy.t0) : null }), npcGeo, sel: () => openSelect('title'), setCar: i => applyPlayerCar(i), carId: () => currentPlayerCar, stats: () => ({ fps: tick.fps, ms: loop.ms, draws: R.stats.draws, tris: R.stats.tris, npc: traffic.cars.length, target: traffic.target, parked: traffic.stats.parkedNow, chunks: city.chunks.filter(c => c.m).length, npcNear300: npcDraw.near300, npcDrawn300: npcDraw.drawn300 }), cityStats: () => ({ ...city.stats, dockSlots: city.lots.filter(l => l.truck).reduce((t, l) => t + l.slots.length, 0), dockFree: city.lots.filter(l => l.truck).reduce((t, l) => t + l.slots.filter(q => q.occ !== 'static').length, 0), dockLotsOnRoad: city.lots.filter(l => l.truck && l.edge).length }), coverage: () => districtCoverage(city) };
     requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('err').textContent = 'エラー: ' + e.message + '（再読み込みしてください）'; }
@@ -252,23 +254,26 @@ function studioGeo() {
 }
 
 // ---------------- 環境（時間・天候） ----------------
+// 半球光：朝夕昼夜の空色/地面色。壁（n.y=0）で従来の環境光と一致するよう、平均が1になる倍率として持つ（計画4.1の色を0.4倍に弱めた偏差）
+const HEMI_RAW = { d: [[0.34, 0.40, 0.48], [0.22, 0.20, 0.17]], t: [[0.30, 0.27, 0.30], [0.20, 0.15, 0.12]], n: [[0.05, 0.06, 0.11], [0.03, 0.03, 0.04]] };
+const HEMI = {}; for (const k in HEMI_RAW) { const [sk, gn] = HEMI_RAW[k], av = sk.map((x, i) => (x + gn[i]) / 2); HEMI[k] = { sky: sk.map((x, i) => 1 + 0.4 * (x / av[i] - 1)), gnd: gn.map((x, i) => 1 + 0.4 * (x / av[i] - 1)) }; }
 const KEYS = [
-  [0, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1],
-  [4.8, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1],
-  [6.0, [0.62, 0.52, 0.52], [0.32, 0.38, 0.6], [0.75, 0.5, 0.35], [0.33, 0.33, 0.4], 0.55],
-  [7.5, [0.7, 0.78, 0.86], [0.36, 0.55, 0.85], [1.0, 0.92, 0.8], [0.44, 0.46, 0.52], 0],
-  [12, [0.72, 0.8, 0.9], [0.3, 0.52, 0.88], [1.05, 1.0, 0.94], [0.47, 0.49, 0.54], 0],
-  [16.3, [0.74, 0.76, 0.82], [0.36, 0.52, 0.8], [1.0, 0.86, 0.68], [0.44, 0.43, 0.47], 0],
-  [17.6, [0.95, 0.6, 0.42], [0.35, 0.4, 0.62], [0.95, 0.55, 0.3], [0.38, 0.33, 0.36], 0.3],
-  [18.6, [0.32, 0.26, 0.38], [0.12, 0.14, 0.3], [0.3, 0.22, 0.3], [0.2, 0.2, 0.3], 0.85],
-  [19.8, [0.03, 0.04, 0.09], [0.05, 0.07, 0.17], [0.06, 0.07, 0.12], [0.13, 0.14, 0.22], 1],
-  [24, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1]
+  [0, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1, 'n'],
+  [4.8, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1, 'n'],
+  [6.0, [0.62, 0.52, 0.52], [0.32, 0.38, 0.6], [0.75, 0.5, 0.35], [0.33, 0.33, 0.4], 0.55, 't'],
+  [7.5, [0.7, 0.78, 0.86], [0.36, 0.55, 0.85], [1.0, 0.92, 0.8], [0.44, 0.46, 0.52], 0, 'd'],
+  [12, [0.72, 0.8, 0.9], [0.3, 0.52, 0.88], [1.05, 1.0, 0.94], [0.47, 0.49, 0.54], 0, 'd'],
+  [16.3, [0.74, 0.76, 0.82], [0.36, 0.52, 0.8], [1.0, 0.86, 0.68], [0.44, 0.43, 0.47], 0, 'd'],
+  [17.6, [0.95, 0.6, 0.42], [0.35, 0.4, 0.62], [0.95, 0.55, 0.3], [0.38, 0.33, 0.36], 0.3, 't'],
+  [18.6, [0.32, 0.26, 0.38], [0.12, 0.14, 0.3], [0.3, 0.22, 0.3], [0.2, 0.2, 0.3], 0.85, 't'],
+  [19.8, [0.03, 0.04, 0.09], [0.05, 0.07, 0.17], [0.06, 0.07, 0.12], [0.13, 0.14, 0.22], 1, 'n'],
+  [24, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1, 'n']
 ];
 function envAt(h) {
   let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
   const a = KEYS[i], b = KEYS[i + 1], t = clamp((h - a[0]) / (b[0] - a[0]), 0, 1);
   const mix = (u, v) => u.map((x, k) => lerp(x, v[k], t));
-  return { fog: mix(a[1], b[1]), zen: mix(a[2], b[2]), sunC: mix(a[3], b[3]), amb: mix(a[4], b[4]), night: lerp(a[5], b[5], t) };
+  return { fog: mix(a[1], b[1]), zen: mix(a[2], b[2]), sunC: mix(a[3], b[3]), amb: mix(a[4], b[4]), night: lerp(a[5], b[5], t), skyT: mix(HEMI[a[6]].sky, HEMI[b[6]].sky), gndT: mix(HEMI[a[6]].gnd, HEMI[b[6]].gnd) };
 }
 function envUniforms(dt) {
   const h = gameMin / 60;
@@ -287,7 +292,13 @@ function envUniforms(dt) {
   const sun = up > 0.05 ? norm([Math.cos(a) * 0.75, up, 0.45]) : norm([0.3, 0.8, 0.4]);
   const draw = S.draw;
   const fogN = lerp(120, 30, rainK) , fogF = lerp(draw + 220, 330, rainK);
-  return { fog, zen, sun, sunC, amb, night, wet: wetK, fogN, fogF, hour: h };
+  return { fog, zen, sun, sunC, amb, night, wet: wetK, fogN, fogF, hour: h, skyT: E.skyT, gndT: E.gndT, sunUp: up };
+}
+// 建物影：太陽の水平方向と逆へ、長さ = 高さ×1.1/tan(高度)（上限24mはシェーダー側）。夜（太陽が地平線下の代替値）は k=0
+function shadowDir(e) {
+  if (e.sunUp <= 0.05) return [0, 0, 0];
+  const hx = e.sun[0], hz = e.sun[2], hl = Math.hypot(hx, hz) || 1;
+  return [-hx / hl, -hz / hl, 1.1 * hl / Math.max(e.sun[1], 0.03)];
 }
 const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
 function autoWeather(dtMin) {
@@ -494,7 +505,7 @@ function doWarp(i) {
 }
 // ---------- 性能測定（実機で実行して結果をコピー） ----------
 let bench = null;
-const BENCH_SPOTS = [['駅前', -60, -379.9, Math.PI / 2], ['本町通り', -300, 4.9, -Math.PI / 2], ['商店街', -248.5, -200, 0], ['国道ロードサイド', 640, -5.25, Math.PI / 2], ['郊外住宅地', -998.4, -760, 0], ['水瀬川の橋', 1.6, 470, 0], ['みなせ峠', -501.5, -1100, Math.PI], ['田園地帯', -998.4, 1300, 0]];
+const BENCH_SPOTS = [['駅前', -60, -379.9, Math.PI / 2], ['本町通り', -300, 4.9, -Math.PI / 2], ['商店街', -248.5, -200, 0], ['国道ロードサイド', 640, -5.25, Math.PI / 2], ['郊外住宅地', -998.4, -760, 0], ['水瀬川の橋', 1.6, 470, 0], ['みなせ峠', -501.5, -1100, Math.PI], ['田園地帯', -998.4, 1300, 0], ['宮前', -2693.7, 1138.3, -1.097], ['水瀬東大橋', 2601.6, 520, 0], ['磯辺（海沿い）', 485.1, 2446.2, 1.541], ['水瀬漁港', 1639.9, 2386.6, 1.648]];
 function startBench() {
   bench = { i: -1, res: [] };
   show(null); state = 'drive'; setHud(true); camMode = 0; nextSpot();
@@ -559,10 +570,10 @@ function applySave(sv) {
   const num = (v, a, b) => typeof v === 'number' && isFinite(v) && v >= a && v <= b;
   if (num(sv.car, 0, PLAYER_CARS.length - 1)) applyPlayerCar(sv.car | 0);
   if (num(sv.color, 0, MIRA_COLORS.length - 1)) color = sv.color | 0;
-  if (num(sv.x, -2050, 2050) && num(sv.z, -2050, 2050) && num(sv.yaw, -100, 100)) {
+  if (num(sv.x, -SAVE_RANGE.x, SAVE_RANGE.x) && num(sv.z, SAVE_RANGE.z0, SAVE_RANGE.z1) && num(sv.yaw, -100, 100)) { // 範囲は bounds.js（x ±3700、z −2100〜3100）
     const y = num(sv.y, -5, 60) ? sv.y : 0; // v2から高さも保存（バイパス高架の上で再開できるように）
     player.reset(sv.x, sv.z, sv.yaw, y + 1);
-    if (Math.abs(player.y - y) > 3 && !city.allowed(sv.x, sv.z)) { const w = warpPos(START.x, START.z, START.yaw); player.reset(w.x, w.z, w.yaw); }
+    if (!city.allowed(sv.x, sv.z)) { /* 走れない場所（海・川・範囲外）に復元されないよう START へ */ const w = warpPos(START.x, START.z, START.yaw); player.reset(w.x, w.z, w.yaw); }
   }
   if (num(sv.time, 0, 1440)) gameMin = sv.time;
   if (sv.driver && num(sv.driver.age, 0, 2) && num(sv.driver.sex, 0, 1) && num(sv.driver.outfit, 0, 2)) { let o = sv.driver.outfit | 0; if (!(sv.v >= 3)) o = [1, 2, 0][o]; driver = { age: sv.driver.age | 0, sex: sv.driver.sex | 0, outfit: o }; rebuildDriver(); } // v2（カジュアル/スーツ/作業着）→v3（普段着/カジュアル/スーツ）
@@ -583,12 +594,12 @@ async function doSave() {
 
 // ---------------- ミニマップ ----------------
 let MM;
-let MMX0 = -2100, MMZ0 = -2100, MMS = 0.32;
+let MMX0 = MINIMAP.x0, MMZ0 = MINIMAP.z0, MMS = 0.32; // x −3700〜3700（7400m）× z −2100〜3100（5200m）
 function buildMinimap() {
-  const W = Math.ceil(4200 * MMS);
-  MM = document.createElement('canvas'); MM.width = W; MM.height = W;
+  const W = Math.ceil((MINIMAP.x1 - MINIMAP.x0) * MMS), H = Math.ceil((MINIMAP.z1 - MINIMAP.z0) * MMS);
+  MM = document.createElement('canvas'); MM.width = W; MM.height = H;
   const c = MM.getContext('2d'), X = x => (x - MMX0) * MMS, Z = z => (z - MMZ0) * MMS, rect = (r, col) => { c.fillStyle = col; c.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * MMS, (r.z1 - r.z0) * MMS); };
-  c.fillStyle = '#33452c'; c.fillRect(0, 0, W, W);
+  c.fillStyle = '#33452c'; c.fillRect(0, 0, W, H);
   c.fillStyle = '#26381f'; c.fillRect(0, 0, W, Z(-1000));
   for (const r of city.mm.green) rect(r, '#3d5a2c');
   rect({ x0: -505, x1: 505, z0: -505, z1: 505 }, '#3b3d3a');
@@ -602,7 +613,7 @@ function buildMinimap() {
     if (l.axis === 'ns') c.fillRect(X(l.c - l.w), Z(l.a - ext), 2 * l.w * MMS, (l.b - l.a + 2 * ext) * MMS);
     else c.fillRect(X(l.a - ext), Z(l.c - l.w), (l.b - l.a + 2 * ext) * MMS, 2 * l.w * MMS);
   }
-  c.fillStyle = '#9aa3b5'; c.fillRect(0, Z(-450), W, 10 * MMS);
+  c.fillStyle = '#9aa3b5'; c.fillRect(X(-2200), Z(-450), 4400 * MMS, 10 * MMS); // 高架鉄道（x ±2200）
 }
 function drawMinimap() {
   const cv = $('mm'), c = cv.getContext('2d'), W = cv.width, k = 2.4 * 0.5 / MMS * [1, 0.45, 2.0][mmZoom] * (player.kmh > 70 && mmZoom === 0 ? 0.7 : 1);
@@ -782,7 +793,7 @@ function tick(dt) {
   const litOff = hr >= 8 && hr < 19 ? 0.25 : hr < 22 && hr >= 19 ? 0.7 : 0.93;
   const urban = { center: 1, res: 0.7, sub: 0.45, farm: 0.1, mtn: 0 }[zc] * (1 - tunK);
   R.mips();
-  R.frame({ vp, fog: env.fog, sun: env.sun, sunC: env.sunC, amb: env.amb, cam: cam.p, fogN: env.fogN, fogF: env.fogF, night: env.night, wet: env.wet * (1 - tunK), hOn: lightsOn ? (city.ld && city.ld.season === 'shutoko' ? .12 + .88 * env.night : 1) : 0, hP, hD, /* 首都高は昼の点灯をほぼ見せない（防護壁が白く光るため） */ lit: [litRes, litOff], urban, time: T, landFog: city.ld && city.ld.season === 'shutoko' ? env.wet : 0 });
+  R.frame({ vp, fog: env.fog, sun: env.sun, sunC: env.sunC, amb: env.amb, sky: env.amb.map((x, k) => x * env.skyT[k]), gnd: env.amb.map((x, k) => x * env.gndT[k]), shD: shadowDir(env), cam: cam.p, fogN: env.fogN, fogF: env.fogF, night: env.night, wet: env.wet * (1 - tunK), hOn: lightsOn ? (city.ld && city.ld.season === 'shutoko' ? .12 + .88 * env.night : 1) : 0, hP, hD, /* 首都高は昼の点灯をほぼ見せない（防護壁が白く光るため） */ lit: [litRes, litOff], urban, time: T, landFog: city.ld && city.ld.season === 'shutoko' ? env.wet : 0 });
   drawWorld(env, planes, pM, lightsOn);
   // サウンド・HUD
   if (driving) {
@@ -904,6 +915,7 @@ function streamChunks() {
     // FLICKER-1：dirty は即時解放せず「作ってから差し替え」にする。旧メッシュは新しいものができるまで描画され続ける。
     // 構築途中（pend のみ）のチャンクに dirty が来たら、完成した直後にもう一度差し替える（again）。
     if (c.dirty) { c.dirty = false; if (c.m) c.swap = true; else if (c.pend) c.again = true; }
+    if (!c.m && !c.pend && !c.cmds.length) continue; // 空チャンク（海・川・北東の空き地など。格子拡大で増えた分）は組み立てない
     if (c.m) { if (d > freeR) { city.freeChunk(c, R); c.pend = null; continue; } if (!c.swap) continue; }
     if (c.swap && sb && c !== sb) continue; // LDWAVE-2：別の swap が構築途中なら、この swap は開始しない
     if (c.pend && d > freeR) { c.pend = null; c.again = false; continue; }
@@ -916,7 +928,7 @@ function streamChunks() {
     if (done && want.again) { want.again = false; want.swap = true; } // 構築中に来た dirty を差し替えでもう一度反映する
     if (!done || performance.now() - t0 > budget) break;
     want = null; wd = 1e9; sb = swapBusy(); // LDWAVE-2：再選択でも同時実行1件を守る（完了済みなら次の swap を始めてよい）
-    for (const c of city.chunks) { if (c.m && !c.swap) continue; if (c.swap && sb && c !== sb) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } }
+    for (const c of city.chunks) { if (c.m && !c.swap) continue; if (!c.m && !c.pend && !c.cmds.length) continue; if (c.swap && sb && c !== sb) continue; const d = Math.hypot(c.x - tp[0], c.z - tp[2]); if (d < loadR) { const pr = Math.hypot(c.x - ax, c.z - az) * 0.6 + d * 0.4 + (c.swap ? 150 : 0); if (pr < wd) { wd = pr; want = c; } } }
   }
 }
 function trainBanner(stopped, dt) {
@@ -946,6 +958,17 @@ function drawFumikiri(r, T) {
   const sig = [st.lampA ? 1 : 0, st.lampB ? 1 : 0, 0];
   for (const h of f.heads) r.draw(meshes.fkHead, M4.trs(h.x + h.face * 0.09, 2.9, h.z, h.face < 0 ? 0 : Math.PI), null, null, sig);
   r.gl.uniform3fv(r.u.uSig, [0, 0, 0]);
+  // 灯台・航路標識の夜間点滅（harbor.js）
+  if (env.night > 0.05 && city.beacons) {
+    for (const b of city.beacons) {
+      const ph = ((T + (b.phase || 0)) % b.period + b.period) % b.period;
+      if (ph >= b.on) continue;
+      const dx = b.x - cam.p[0], dz = b.z - cam.p[2]; if (dx * dx + dz * dz > (S.draw + 600) ** 2) continue;
+      const mm = M4.trs(b.x, b.y, b.z, 0), s = b.r || 1;
+      for (const q of [0, 1, 2, 4, 5, 6, 8, 9, 10]) mm[q] *= s;
+      r.draw(b.col && b.col[1] < 0.5 ? meshes.beaconR : meshes.beaconW, mm);
+    }
+  }
   for (let k = 0; k < FK.CARS; k++) { const c = carCenterZ(st, k); if (carVisible(c)) r.draw(meshes.fkCar, M4.trs(FK.X, 0, c, Math.PI / 2)); }
 }
 function trainInfo(T) { // デバッグ表示用：上下線それぞれ次の到着までの秒数
@@ -969,7 +992,7 @@ function drawWorld(env, planes, pM, lightsOn) {
   // 保守的な既定球（中心高150m・半径520m。実計算の球より大きく取り、見えている地形を落とさない側に倒す）で判定する。
   const YC_DEF_Y = 150, YC_DEF_R = 520;
   let ycPend = null;
-  for (const c of city.chunks) { const d = Math.hypot(c.x - cam.p[0], c.z - cam.p[2]); c.dd = d; if (c.yc == null && d < S.draw + 2600) (ycPend || (ycPend = [])).push(c); }
+  for (const c of city.chunks) { if (!c.m && !c.far && !c.farT && !c.cmds.length) continue; const d = Math.hypot(c.x - cam.p[0], c.z - cam.p[2]); c.dd = d; if (c.yc == null && d < S.draw + 2600) (ycPend || (ycPend = [])).push(c); } // 空チャンクは走査しない
   if (ycPend) {
     ycPend.sort((a, b) => a.dd - b.dd);
     const ycT0 = performance.now();
@@ -980,6 +1003,7 @@ function drawWorld(env, planes, pM, lightsOn) {
     }
   }
   for (const c of city.chunks) {
+    if (c.dd == null) continue; // 空チャンク（上で距離を計算していない）
     const d = c.dd;
     const inV = M4.sphereIn(planes, c.x, c.yc == null ? YC_DEF_Y : c.yc, c.z, c.yc == null ? YC_DEF_R : c.yr);
     if (c.m && d < S.draw + 180 && inV) vis.push(c);
@@ -994,10 +1018,10 @@ function drawWorld(env, planes, pM, lightsOn) {
   r.decal(1); for (const c of vis) r.draw(c.m.d1);
   r.decal(3); for (const c of vis) r.draw(c.m.d2); if (env.wet > 0.3) for (const c of vis) r.draw(c.m.pud); r.decal(0); // 水たまりは雨のときだけ
   // 落ち影（建物）と車の接地影
-  const shA = 0.3 * (1 - env.night * 0.75) * (1 - cloudK * 0.6) * (1 - tunK);
+  const shA = 0.3 * (1 - env.night * 0.75) * (1 - cloudK * 0.6) * (1 - tunK) * (env.sunUp > 0.05 ? Math.min(1, 0.45 + (env.sunUp - 0.05) / 0.25 * 0.55) : 0); // 高度が低いほど薄く、夜は0
   if (shA > 0.02 && !S.noSh) {
     r.blend('alpha'); r.alpha(shA); gl.depthMask(false); r.decal(2);
-    for (const c of vis) r.draw(c.m.sh);
+    r.stencilOnce(true); for (const c of vis) r.draw(c.m.sh); r.stencilOnce(false);
     const bm = new Float32Array(16);
     for (const c of traffic.cars) { const dx = c.x - cam.p[0], dz = c.z - cam.p[2]; if (dx * dx + dz * dz > 60 * 60) continue; const s = M4.trs(c.x, c.y || 0, c.z, c.yaw, 0, 0, bm); s[0] *= c.m.W * 1.05; s[1] *= c.m.W * 1.05; s[2] *= c.m.W * 1.05; s[8] *= c.m.L * 1.02; s[9] *= c.m.L * 1.02; s[10] *= c.m.L * 1.02; r.draw(meshes.blob, s); }
     { const s = M4.trs(player.x, player.y, player.z, player.yaw, player.slopeV || 0, 0, bm); for (const k of [0, 1, 2]) { s[k] *= 1.5; s[8 + k] *= 3.45; } r.draw(meshes.blob, s); }
@@ -1019,6 +1043,17 @@ function drawWorld(env, planes, pM, lightsOn) {
     r.draw(meshes.ped, M4.trs(h.x, 2.6, h.z, h.yaw), null, null, green ? [1, 0, 0] : [0, 0, 1]);
   }
   r.gl.uniform3fv(r.u.uSig, [0, 0, 0]);
+  // 灯台・航路標識の夜間点滅（harbor.js）
+  if (env.night > 0.05 && city.beacons) {
+    for (const b of city.beacons) {
+      const ph = ((T + (b.phase || 0)) % b.period + b.period) % b.period;
+      if (ph >= b.on) continue;
+      const dx = b.x - cam.p[0], dz = b.z - cam.p[2]; if (dx * dx + dz * dz > (S.draw + 600) ** 2) continue;
+      const mm = M4.trs(b.x, b.y, b.z, 0), s = b.r || 1;
+      for (const q of [0, 1, 2, 4, 5, 6, 8, 9, 10]) mm[q] *= s;
+      r.draw(b.col && b.col[1] < 0.5 ? meshes.beaconR : meshes.beaconW, mm);
+    }
+  }
   // 歩行者
   for (const q of peds.list) { if (!pedMesh[q.type]) continue; const dx = q.x - cam.p[0], dz = q.z - cam.p[2]; if (dx * dx + dz * dz > (perfK < 0.8 ? 50 : 80) ** 2 || !M4.sphereIn(planes, q.x, 1, q.z, 1.2)) continue; r.draw(pedMesh[q.type][q.moving ? ((q.t * 1.3) | 0) % 2 : 2], M4.trs(q.rx ?? q.x, q.onRoad ? 0.01 : 0.13, q.rz ?? q.z, q.yaw)); }
   // 工業団地のフォークリフトと作業員

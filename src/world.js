@@ -1,13 +1,21 @@
 // 都市の拡張部分（フェーズ4）：山間部（みなせ峠・トンネル）、地形、バイパス高架、河川と橋、
 // 郊外住宅地・工業団地・郊外ロードサイド・田園・河川敷、鉄道
-import { roadExtras } from './props.js?v=0.9.35';
-import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.35';
-import { GB } from './geo.js?v=0.9.35';
-import { L } from './textures.js?v=0.9.35';
-import { rng, clamp } from './math.js?v=0.9.35';
-import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.35';
-import { districtsPost } from './districts.js?v=0.9.35';
-import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.35';
+import { roadExtras } from './props.js?v=0.9.36';
+import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.36';
+import { GB } from './geo.js?v=0.9.36';
+import { L } from './textures.js?v=0.9.36';
+import { rng, clamp } from './math.js?v=0.9.36';
+import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.36';
+import { districtsPost } from './districts.js?v=0.9.36';
+import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.36';
+import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.36';
+import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.36';
+import { harborPost } from './harbor.js?v=0.9.36';
+import { seasidePost } from './seaside.js?v=0.9.36';
+import { inakaPost } from './inaka.js?v=0.9.36';
+import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.36';
+import { pickApt } from './palette.js?v=0.9.36';
+import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.36';
 
 const TX0 = -2600, TX1 = 2600, TZ0 = -2600, TZ1 = -1000, TS = 10; // 地形グリッド
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -162,7 +170,7 @@ function pre(city) {
     H[iz * NX + ix] = h;
   }
   city.terrainY = (x, z) => {
-    if (z >= -1009 || x < TX0 || x > TX1 || z < TZ0) return 0; // 外周道路（歩道まで）は平ら
+    if (z >= -1009 || x < TX0 || x > TX1 || z < TZ0) return riverGroundY(x, z) || coastGroundY(x, z); // 外周道路（歩道まで）は平ら（東下流高水敷・砂浜のみ傾斜）
     if (x > pad.x0 && x < pad.x1 && z > pad.z0 && z < pad.z1) return pad.y;
     const fx = (x - TX0) / TS, fz = (z - TZ0) / TS, ix = Math.min(NX - 2, fx | 0), iz = Math.min(NZ - 2, fz | 0), tx = fx - ix, tz = fz - iz;
     const h00 = H[iz * NX + ix], h10 = H[iz * NX + ix + 1], h01 = H[(iz + 1) * NX + ix], h11 = H[(iz + 1) * NX + ix + 1];
@@ -175,6 +183,7 @@ function pre(city) {
   city.bypassProps = e => bypassProps(city, e);
   // --- 橋 ---
   city.bridges = XL.map(x => { const r = city.roads.find(r => r.axis === 'ns' && r.c === x && r.a <= 520 && r.b >= 610); return r ? { x, hw: r.sp.hw + 0.1, sp: r.sp } : null; }).filter(Boolean);
+  riverPre(city, mkSpec('out', 'ns', EAST_BRIDGE_X));
 }
 
 // ============ バイパスの高架構造 ============
@@ -222,25 +231,12 @@ function post(city) {
   // v0.6 修正93：数km四方の巨大な1枚ポリゴンは、低解像度（自動調整で解像度が下がったとき）や浅い角度で深度の補間誤差が大きく、
   // 5cm下の地面が道路の上に描かれて「草原に白線」になっていた。地面は250m角のタイルに分割する
   const tflat = (x0, z0, x1, z1, y, o, tw, st = 250) => { for (let x = x0; x < x1; x += st) for (let z = z0; z < z1; z += st) G.flat(x, z, Math.min(x1, x + st), Math.min(z1, z + st), y, o, tw); };
-  tflat(-4000, -1000, 4000, 530, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20);
-  tflat(-4000, 600, 4000, 4000, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20);
+  tflat(-4000, -1000, 2000, 530, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20);
+  tflat(-4000, 600, 2000, 2000, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20); // z>=2000 は coast.js が海岸線・砂浜・海面に合わせて切り抜き生成
+  tflat(2000, -1000, 4000, 300, -0.05, { c: [1, 1, 1], lay: L.GRASS }, 20);
   for (const s of [-1, 1]) tflat(s > 0 ? TX1 : -4000, -4000, s > 0 ? 4000 : TX0, -1000, -0.05, { c: [0.6, 0.75, 0.55], lay: L.FOREST }, 30);
-  // --- 川（水瀬川）と堤防 ---
-  tflat(-4000, 536, 4000, 594, -1.9, { c: [1, 1, 1], lay: L.WATER, mat: 21 }, 10);
-  for (let x = -4000; x < 4000; x += 250) { const u0 = (x + 4000) / 20, u1 = u0 + 12.5;
-    G.quadN([x, -0.05, 530], [x + 250, -0.05, 530], [x + 250, -1.9, 538], [x, -1.9, 538], [0, 1, 0.2], { c: [0.45, 0.55, 0.32], lay: L.GRASS }, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]);
-    G.quadN([x, -1.9, 592], [x + 250, -1.9, 592], [x + 250, -0.05, 600], [x, -0.05, 600], [0, 1, -0.2], { c: [0.45, 0.55, 0.32], lay: L.GRASS }, [[u0, 0], [u1, 0], [u1, 1], [u0, 1]]); }
-  city.mm.water.push({ x0: -2000, x1: 2000, z0: 534, z1: 596 });
-  for (const b of city.bridges) {
-    const x = b.x, hw = b.hw;
-    for (const s of [-1, 1]) city.addWall(x + s * (hw + 0.2), 529, x + s * (hw + 0.2), 601, -1, 1.3);
-    city.add(x, 565, g => {
-      g.s.box(x - hw - 0.5, -1.3, 524, x + hw + 0.5, -0.02, 606, { c: [0.62, 0.62, 0.6], noTop: true });
-      for (const s of [-1, 1]) { g.s.box(x + s * (hw + 0.2) - 0.25, 0, 529, x + s * (hw + 0.2) + 0.25, 0.75, 601, { c: [0.82, 0.82, 0.8] }); g.s.box(x + s * (hw + 0.2) - 0.06, 0.75, 529, x + s * (hw + 0.2) + 0.06, 1.15, 601, { c: [0.35, 0.45, 0.6] }); }
-      for (const z of [548, 566, 584]) g.s.box(x - 1.5, -4, z - 1.2, x + 1.5, -1.3, z + 1.2, { c: [0.55, 0.55, 0.53] });
-      for (const z of [529, 601]) for (const s of [-1, 1]) g.s.cbox(x + s * (hw + 0.2), 0.9, z, 0.5, 1.8, 0.5, { c: [0.7, 0.7, 0.68] });
-    });
-  }
+  // --- 川（水瀬川）と堤防・橋（中央部は現行同一、東下流・南流・河口・東大橋は river.js） ---
+  riverPost(city);
   // --- 山間部 ---
   buildMountain(city);
   // --- 外周エリア ---
@@ -278,6 +274,7 @@ function post(city) {
     for (const l of city.mm.lanes) if (l.kind === 'lane') { if (l.axis === 'ns') G.flat(l.c - l.w, l.a, l.c + l.w, l.b, dy, asph, 8); else G.flat(l.a, l.c - l.w, l.b, l.c + l.w, dy, asph, 8); } }
   // 地区名
   city.zoneName = (x, z) => {
+    if (!inR0(x, z)) { const n = outerZoneName(x, z); if (n) return n; } // R0 の外（宮前・水瀬川下流・河口平野・海沿い）
     if (z < -1000) return city.mtnRoadAt(x, z) && city.inTunnelXZ(x, z) ? '水瀬トンネル' : '山間部（みなせ峠）';
     if (z > 528 && z < 602) return '水瀬川（河川沿い）';
     if (Math.abs(x - BYP_X) < 12 && Math.abs(z) < 300) return '水瀬バイパス（高架）';
@@ -285,36 +282,52 @@ function post(city) {
     let xa = XL[0]; for (const v of XL) if (v <= x) xa = v;
     let za = ZB[0]; for (const v of ZB) if (v <= z) za = v;
     if (Math.abs(z) < 30 && x > 500) return '国道（郊外ロードサイド）';
-    if (z >= 1000 && x >= 0) return x < 1000 ? (x > 240 && x < 810 && z > 1335 && z < 1705 ? '学園地区（水瀬大学）' : '学園地区') : 'ニュータウン（若葉台）';
+    { const g = regionAt(x, z); if (g && g.id === 'gak') return x > 240 && x < 810 && z > 1335 && z < 1705 ? '学園地区（水瀬大学）' : g.name; if (g && g.id === 'nt') return g.name; }
     return { sub: '郊外住宅地', ind: '水瀬工業団地', road: '郊外ロードサイド', farm: '田園地帯', river: z < 560 ? '水瀬川河川敷' : '郊外住宅地', river2: z < 560 ? '水瀬川河川敷' : '郊外住宅地' }[zoneOf(xa, za)] || '郊外';
   };
   const tb = city.tunnelBox;
   city.inTunnelXZ = (x, z) => x > tb.x0 && x < tb.x1 && z > tb.z0 && z < tb.z1;
   // 市の外周（見えない壁の位置）に柵を立てて、ここが行き止まりだと分かるようにする
-  { const Lb = 2041, G2 = city.global, o = { c: [0.85, 0.85, 0.82] }, po = { c: [0.55, 0.55, 0.52] };
-    for (const [ax, sgn] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]) for (let t = -Lb; t < Lb; t += 20) {
-      const P = u => ax === 'x' ? [sgn * Lb, u] : [u, sgn * Lb], a = P(t), b = P(t + 20);
-      if (ax === 'z' && sgn > 0 && false) continue;
-      const ya = city.terrainY(a[0], a[1]), yb = city.terrainY(b[0], b[1]);
-      if ((a[1] > 530 && a[1] < 600) || (b[1] > 530 && b[1] < 600)) { if (ax === 'x') continue; }
-      const n = ax === 'x' ? [-sgn, 0, 0] : [0, 0, -sgn];
-      G2.quadN([a[0], ya + 0.55, a[1]], [b[0], yb + 0.55, b[1]], [b[0], yb + 0.9, b[1]], [a[0], ya + 0.9, a[1]], n, o);
-      G2.box(a[0] - 0.08, ya - 0.2, a[1] - 0.08, a[0] + 0.08, ya + 1.0, a[1] + 0.08, po);
+  // F1：許可矩形（bounds.js）の外縁だけに置く。翼同士・R0 との接合部、海側（RS の南縁）、川の水面には置かない
+  { const G2 = city.global, o = { c: [0.85, 0.85, 0.82] }, po = { c: [0.55, 0.55, 0.52] };
+    for (const r of ALLOWED_RECTS) for (const side of ['x1', 'x0', 'z1', 'z0']) {
+      if (r.sea === side) continue; // 海側は柵なし
+      const ax = side[0], sgn = side[1] === '1' ? 1 : -1, c = r[side], t0 = ax === 'x' ? r.z0 : r.x0, t1 = ax === 'x' ? r.z1 : r.x1;
+      for (let t = t0; t < t1; t += 20) {
+        const t2 = Math.min(t + 20, t1), P = u => ax === 'x' ? [c, u] : [u, c], a = P(t), b = P(t2), m = P((t + t2) / 2);
+        const out = ax === 'x' ? [c + sgn * 1.5, m[1]] : [m[0], c + sgn * 1.5];
+        if (inAllowedRects(out[0], out[1])) continue; // 外側 1.5m が別の矩形の中なら接合部
+        if (r.sea === 'z1' && ax === 'x' && m[1] > SHORE(c) - SHORE_MARGIN) continue; // 海側の汀線より沖には柵を立てない
+        if (ax === 'x' && ((m[1] > 530 && m[1] < 600 && Math.abs(c) <= 2041) || inEastRiver(c, m[1]))) continue; // 川の水面には柵を立てない（従来どおり）
+        const ya = city.terrainY(a[0], a[1]), yb = city.terrainY(b[0], b[1]);
+        const n = ax === 'x' ? [-sgn, 0, 0] : [0, 0, -sgn];
+        G2.quadN([a[0], ya + 0.55, a[1]], [b[0], yb + 0.55, b[1]], [b[0], yb + 0.9, b[1]], [a[0], ya + 0.9, a[1]], n, o);
+        G2.box(a[0] - 0.08, ya - 0.2, a[1] - 0.08, a[0] + 0.08, ya + 1.0, a[1] + 0.08, po);
+      }
     } }
   roadExtras(city);
   townExtras(city);
+  coastPost(city);
+  harborPost(city);
+  seasidePost(city);
+  inakaPost(city);
   shadowsAndFar(city);
   // 遠景の山並み
   const M = new GB(), RM = rng(77);
-  for (let k = 0; k < 80; k++) { // 北は高い山、東西と南は低い山並み（全周）
-    const a = -Math.PI + k / 80 * Math.PI * 2, north = Math.cos(a) > 0.2, dist = (north ? 3000 : 3300) + RM() * 700;
+  for (let k = 0; k < 80; k++) { // 北は高い山、東西は低い山並み（南は海になるため撤去。F1）。乱数の消費は従来と同じに保つ（北の山並みを変えない）
+    const a = -Math.PI + k / 80 * Math.PI * 2, north = Math.cos(a) > 0.2, south = Math.cos(a) < -0.2;
+    let dist = (north ? 3000 : 3300) + RM() * 700;
+    if (!north && !south) dist = 4600 + (dist - 3300); // 東西の山は走行範囲（x ±3600）の外へ：中心 x |4500〜5300|、裾（r≤840）が x 3660 より内側へ入らない
     const cx = Math.sin(a) * dist, cz = -Math.cos(a) * dist - (north ? 600 : 0), r = 420 + RM() * 420, h = north ? 260 + RM() * 320 : 90 + RM() * 170;
     const c = [0.34 + RM() * 0.06, 0.45 + RM() * 0.06, 0.4 + RM() * 0.05];
     for (let s = 0; s < 6; s++) {
       const a0 = s / 6 * Math.PI * 2, a1 = (s + 1) / 6 * Math.PI * 2;
-      M.tri([cx + Math.cos(a0) * r, -1, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, -1, cz + Math.sin(a1) * r], [cx + RM() * 40, h, cz + RM() * 40], { c, mat: 9 }, [0, 0], [0, 0], [0, 0], [cx, h / 3, cz]);
+      const tip = [cx + RM() * 40, h, cz + RM() * 40];
+      if (south) continue;
+      M.tri([cx + Math.cos(a0) * r, -1, cz + Math.sin(a0) * r], [cx + Math.cos(a1) * r, -1, cz + Math.sin(a1) * r], tip, { c, mat: 9 }, [0, 0], [0, 0], [0, 0], [cx, h / 3, cz]);
     }
   }
+  coastIslands(M);
   city.mountains = M;
   // 電車（鉄道線）の車体
   const T = new GB();
@@ -330,8 +343,14 @@ function post(city) {
   city.trainGeo = T;
 }
 
+// R0 の外（新地区）の地区名。該当なしは null（bounds.js の REGIONS・川の表を参照）
+function outerZoneName(x, z) {
+  if (x < -2040 && z > 528 && z < 602) return '水瀬川（河川沿い）';
+  if (x > 2040 && inEastRiver(x, z)) return Math.abs(x - EAST_BRIDGE_X) < 40 ? '水瀬東大橋' : (regionAt(x, z)?.id === 'estuary' ? '河口' : '水瀬川下流');
+  const g = regionAt(x, z); return g ? g.name : null;
+}
 function zoneOf(xa, za) {
-  if (za >= 1000 && xa >= 0) return 'new'; // 学園地区・ニュータウン（districts.js）
+  if (za >= 1000 && xa >= 0 && regionAt(xa + 0.5, za + 0.5)) return 'new'; // 学園地区・ニュータウン（districts.js。bounds.js の REGIONS）
   if (za === -1000) return xa === -2000 ? 'ind' : 'sub'; // 北側の田園は工業団地の拡張と郊外住宅地に
   if (za === 500 && xa >= 1000) return 'river2';
   if (za === -500 || za === 0) return xa <= -1500 ? 'ind' : xa === -1000 ? 'sub' : xa >= 500 ? 'road' : 'core';
@@ -598,7 +617,19 @@ function suburb(city, r, R, opt) {
     else if (ir.x1 - ir.x0 > 20 && ir.z1 - ir.z0 > 20) {
       const k = R();
       if (k < 0.3) park(city, ir, R);
-      else if (k < 0.5) { const f = city.frame(ir, 's'); city.building(f, 2, f.F - 2, 2, Math.min(f.D - 2, 18), { R, floors: 3 + (R() * 6 | 0), fh: 2.95, fh0: 0, lay: L.MANSION, tw: 13.6, th: 11.8, col: PAL_WALL[R() * 10 | 0] }); }
+      else if (k < 0.5) {
+        const f = city.frame(ir, 's'), cx = (ir.x0 + ir.x1) / 2, cz = (ir.z0 + ir.z1) / 2;
+        // 計画 5.5 郊外上限：住宅地の中に脈絡のない高層マンションが立たないよう距離・幹線近接で上限を制限
+        const nearArt = Math.abs(cx) < 130 || Math.abs(cz) < 130 || Math.abs(Math.abs(cx) - 500) < 130 || Math.abs(Math.abs(cz) - 500) < 130;
+        const lim = suburbInfillLimit(cx, cz, nearArt);
+        if (lim.kind === 'apt') {
+          const ap = pickApt(R), floors = Math.min(lim.maxF, 2 + (R() < 0.45 ? 1 : 0));
+          city.building(f, 2, f.F - 2, 2, Math.min(f.D - 2, 18), { R, floors, fh: floorHeight(2.9, R), fh0: 0, lay: L.APT, tw: 13.6, th: 11.6, col: ap.wall });
+        } else {
+          const floors = Math.min(lim.maxF, 3 + (R() * Math.max(1, lim.maxF - 2) | 0));
+          city.building(f, 2, f.F - 2, 2, Math.min(f.D - 2, 18), { R, floors, fh: floorHeight(2.95, R), fh0: 0, lay: L.MANSION, tw: 13.6, th: 11.8, col: PAL_WALL[R() * PAL_WALL.length | 0] });
+        }
+      }
       else if (k < 0.7) city.homeGarden(ir, 's', R);
       else { // 空き地にしない：奥の区画も住宅・駐車場で埋める
         const dd = Math.min(17, (ir.z1 - ir.z0) / 2);

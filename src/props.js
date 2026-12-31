@@ -1,7 +1,8 @@
 // v0.3 道路わき・街の小物（標識・カーブミラー・バス停・自販機・ポスト・自転車・看板類）と、道路の細部
-import { L } from './textures.js?v=0.9.35';
-import { rng } from './math.js?v=0.9.35';
-import { MODELS as MODELS_REF } from './carmodels.js?v=0.9.35';
+import { L } from './textures.js?v=0.9.36';
+import { rng } from './math.js?v=0.9.36';
+import { inR0, regionAt } from './bounds.js?v=0.9.36';
+import { MODELS as MODELS_REF } from './carmodels.js?v=0.9.36';
 
 const BACK = { SP30: 'BACK_RND', SP40: 'BACK_RND', SP50: 'BACK_RND', SP60: 'BACK_RND', NOENTRY: 'BACK_RND', BUSSTOP: 'BACK_RND', STOP: 'BACK_TRI', CURVE: 'BACK_DIA', NOPARK: 'BACK_RND', NODIR: 'BACK_RND', PEDONLY: 'BACK_RND', JOKOSIGN: 'BACK_RND', SCHOOLWARN: 'BACK_DIA', FUMIKIRIWARN: 'BACK_DIA' };
 const WHITE = [0.95, 0.95, 0.93];
@@ -181,7 +182,7 @@ export function installProps(City) {
 }
 
 // ================= 街全体の追加設備（街区生成のあとに呼ぶ） =================
-const DEST = [['水瀬駅', 0, -420], ['市役所', 250, -250], ['みなせ峠', 0, -1450], ['水瀬川', 0, 565], ['工業団地', -1750, 0], ['水瀬IC', 1000, 300], ['田園地帯', -1000, 1300], ['道の駅', -470, -1500], ['県庁方面', 2000, 0], ['旧水瀬街道', -1250, -760]]; // 修正99-4：路面電車の電停名に由来する「西水瀬」は撤去（西側の行き先は工業団地と旧水瀬街道）
+const DEST = [['水瀬駅', 0, -420], ['市役所', 250, -250], ['みなせ峠', 0, -1450], ['水瀬川', 0, 565], ['工業団地', -1750, 0], ['水瀬IC', 1000, 300], ['田園地帯', -1000, 1300], ['道の駅', -470, -1500], ['県庁方面', 2000, 0], ['旧水瀬街道', -1250, -760], ['宮前', -2760, 1170], ['水瀬東大橋', 2600, 620], ['磯辺海岸', 620, 2450], ['水瀬漁港', 1700, 2480]]; // 修正99-4：路面電車の電停名に由来する「西水瀬」は撤去（西側の行き先は工業団地と旧水瀬街道）。G1：新地区の行き先（宮前・水瀬東大橋・磯辺海岸・水瀬漁港）を末尾に追加（既存の県庁方面 (2000,0) 等は不変）
 export function txt(ctx, s, x, y, size, col, align = 'center', w = 999) {
   ctx.font = `700 ${size}px 'Hiragino Kaku Gothic ProN','Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif`;
   const m = ctx.measureText(s).width; ctx.save(); ctx.translate(x, y); if (m > w) ctx.scale(w / m, 1);
@@ -390,10 +391,11 @@ export function roadExtras(city) {
   // ---- 橋の銘板 ----
   const BN = ['みなせばし', 'ほんまちばし', 'さくらばし', 'ひがしばし', 'かわぞえばし', 'にしばし', 'しんみなせばし'];
   for (const [i, b] of (city.bridges || []).entries()) {
-    const name = BN[i % BN.length], lay = newDyn((ctx, S) => { ctx.fillStyle = '#6b4a2b'; ctx.fillRect(0, 0, S, S); ctx.fillStyle = '#d7c49a'; ctx.fillRect(14, 14, S - 28, S - 28); txt(ctx, name, S / 2, S / 2, 46, '#3a2a18', 'center', 210); });
+    const name = b.name || BN[i % BN.length], z0 = b.z0 ?? 529, zm = b.z0 != null ? (b.z0 + b.z1) / 2 : 565;
+    const lay = newDyn((ctx, S) => { ctx.fillStyle = '#6b4a2b'; ctx.fillRect(0, 0, S, S); ctx.fillStyle = '#d7c49a'; ctx.fillRect(14, 14, S - 28, S - 28); txt(ctx, name, S / 2, S / 2, 46, '#3a2a18', 'center', 210); });
     if (lay == null) break;
-    pois.push({ t: 'bridge', x: b.x, z: 565, name });
-    city.add(b.x, 529, g => g.det.quadN([b.x - b.hw - 0.45, 1.0, 528.7], [b.x - b.hw + 0.05, 1.0, 528.7], [b.x - b.hw + 0.05, 1.5, 528.7], [b.x - b.hw - 0.45, 1.5, 528.7], [0, 0, -1], { c: [1, 1, 1], lay }));
+    pois.push({ t: 'bridge', x: b.x, z: zm, name });
+    city.add(b.x, z0, g => g.det.quadN([b.x - b.hw - 0.45, 1.0, z0 - 0.3], [b.x - b.hw + 0.05, 1.0, z0 - 0.3], [b.x - b.hw + 0.05, 1.5, z0 - 0.3], [b.x - b.hw - 0.45, 1.5, z0 - 0.3], [0, 0, -1], { c: [1, 1, 1], lay }));
   }
   zoneAndSurface(city);
 }
@@ -401,10 +403,11 @@ export function roadExtras(city) {
 // ---- 地区分類（交通量の目標）と路面種別ラスター（2mグリッド） ----
 function zoneAndSurface(city) {
   city.zoneClass = (x, z) => {
+    if (!inR0(x, z)) { const g = regionAt(x, z); return g ? g.cls : 'farm'; } // R0 の外（新地区）は bounds.js の REGIONS。従来の「z>600 は農地」はここへ流れ込まない
     if (z < -1000) return 'mtn';
     if (Math.abs(x) <= 260 && z > -470 && z < 300) return 'center';
     if (Math.abs(x) <= 500 && Math.abs(z) <= 500) return 'res';
-    if (z >= 1000 && x >= 0) return x < 1000 ? 'gak' : 'nt'; // 学園地区・ニュータウン
+    { const g = regionAt(x, z); if (g && g.r0) return g.cls; } // 学園地区・ニュータウン（REGIONS）
     if (x < -1000 && z > -1020 && z < 500) return 'ind'; // 工業団地（トラック・トレーラーが多い）
     if (z > 600 && x >= 1000) return 'sub';
     if (z > 600 && z < 1000 && x >= -1000) return 'sub'; // 川の南の住宅地
@@ -434,8 +437,12 @@ function zoneAndSurface(city) {
   city.surfaceAt = (x, z, y = 0) => {
     if (y > 1.2) return 1; // 高架・橋の上
     if (z < -1000) { const m = city.mtnRoadAt && city.mtnRoadAt(x, z); if (m) return 1; const n = city.mtnNearest && city.mtnNearest(x, z); if (n && n.d < city.mtn.hw + 3.4) return 3; const p = city.restPad; if (p && x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return 1; if (city.padLinkD && city.padLinkD(x, z) < 5) return 1; return 0; }
-    if (z > 524 && z < 606) { for (const b of city.bridges || []) if (Math.abs(x - b.x) < b.hw + 0.3) return 1; }
-    const i = (x - X0) / C | 0, j = (z - Z0) / C | 0; if (i < 0 || j < 0 || i >= N || j >= N) return 0;
-    return G[j * N + i];
+    for (const b of city.bridges || []) {
+      const bz0 = b.z0 != null ? b.z0 - 5 : 524, bz1 = b.z1 != null ? b.z1 + 5 : 606;
+      if (z > bz0 && z < bz1 && Math.abs(x - b.x) < b.hw + 0.3) return 1;
+    }
+    const i = (x - X0) / C | 0, j = (z - Z0) / C | 0;
+    const v = (i < 0 || j < 0 || i >= N || j >= N) ? 0 : G[j * N + i];
+    return v || (!inR0(x, z) && city.limitAt && city.limitAt(x, z) ? 1 : 0);
   };
 }

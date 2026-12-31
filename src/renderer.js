@@ -1,19 +1,19 @@
 // 軽量WebGL2レンダラー（PS2風：頂点カラー＋ランバート＋フォグ＋単一スポットライト）
-import { STRIDE } from './geo.js?v=0.9.35';
-import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.35';
+import { STRIDE } from './geo.js?v=0.9.36';
+import { TS, LAYER_COUNT, buildLayers } from './textures.js?v=0.9.36';
 
 const VS = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC;
 layout(location=3) in vec2 aUV; layout(location=4) in vec2 aML;
-uniform mat4 uVP, uM;
+uniform mat4 uVP, uM; uniform vec3 uShD;
 out vec3 vW, vN, vC; out vec2 vUV; flat out float vMat; flat out float vLay;
-void main(){ vec4 w=uM*vec4(aP,1.); vW=w.xyz; vN=mat3(uM)*aN; vC=aC; vUV=aUV; vMat=aML.x; vLay=aML.y; gl_Position=uVP*w; }`;
+void main(){ vec4 w=uM*vec4(aP,1.); if(aML.x>27.5&&aML.x<28.5&&aUV.y>.5) w.xz+=uShD.xy*min(aUV.x*uShD.z,24.); /* 影：屋根側の頂点だけ太陽と逆へずらす */ vW=w.xyz; vN=mat3(uM)*aN; vC=aC; vUV=aUV; vMat=aML.x; vLay=aML.y; gl_Position=uVP*w; }`;
 
 const FS = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
 in vec3 vW, vN, vC; in vec2 vUV; flat in float vMat; flat in float vLay;
 uniform sampler2DArray uTex, uTexPool;
-uniform vec3 uSun, uSunC, uAmb, uFog, uCam, uTint, uHP, uHD, uSig;
+uniform vec3 uSun, uSunC, uAmb, uSky, uGnd, uFog, uCam, uTint, uHP, uHD, uSig;
 uniform float uFogN, uFogF, uNight, uWet, uHOn, uAlpha, uLandFog;
 uniform vec4 uCarL, uPlate; uniform vec2 uLit; uniform float uRev, uUrban, uTime;
 out vec4 o;
@@ -23,6 +23,7 @@ void main(){
   if(m==17 && t.a<.5) discard;
   if(m==22 && uWet<.3) discard;
   if(m==24){ o=vec4(vC*t.rgb,uAlpha); return; }
+  if(m==28){ o=vec4(0.,0.,0.,uAlpha); return; } // 太陽追従の建物影
   if(m==26){ o=vec4(0.,0.,0.,uAlpha*vC.r); return; } // 修正97-3：柔らかい接地影（頂点色の赤＝濃さ）
   if(m==25){ o=vec4(vC*t.rgb*clamp(uAmb*1.3+uSunC*.75,0.,1.2),t.a*uAlpha); return; }
   vec3 base=vC*t.rgb; if(m==1) base*=uTint;
@@ -32,7 +33,8 @@ void main(){
   if(m==5){ vec3 c=base; float f=clamp((dist-uFogN)/(uFogF-uFogN),0.,1.); o=vec4(mix(c,uFog,f*.7),uAlpha); return; }
   vec3 n=normalize(vN); if(!gl_FrontFacing) n=-n;
   float d=max(dot(n,uSun),0.);
-  vec3 lit=base*(uAmb+uSunC*d+vec3(.16,.14,.11)*uNight*uUrban);
+  vec3 hemi=mix(uGnd,uSky,n.y*.5+.5); // 半球光：壁(n.y=0)は従来のuAmbと等価、上向きは空色、下向きは地面色
+  vec3 lit=base*(hemi+uSunC*d+vec3(.16,.14,.11)*uNight*uUrban);
   if(uHOn>0.){
     vec3 L=vW-uHP; float ds=length(L); vec3 Ld=L/max(ds,.001);
     // 修正97-2：ヘッドライトの照射範囲を実車に近い幅（左右約35度）にし、高い所（屋根・樹冠・ハウスの上）は照らさない
@@ -70,7 +72,7 @@ void main(){
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas;
-    const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance', alpha: false });
+    const gl = canvas.getContext('webgl2', { antialias: false, powerPreference: 'high-performance', alpha: false, stencil: true });
     if (!gl) throw new Error('WebGL 2.0 に対応したブラウザが必要です');
     this.gl = gl;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -78,7 +80,7 @@ export class Renderer {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     this.p = p; gl.useProgram(p);
     this.u = {};
-    for (const n of ['uVP', 'uM', 'uTex', 'uTexPool', 'uSun', 'uSunC', 'uAmb', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime', 'uLandFog']) this.u[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uVP', 'uM', 'uTex', 'uTexPool', 'uSun', 'uSunC', 'uAmb', 'uSky', 'uGnd', 'uShD', 'uFog', 'uCam', 'uTint', 'uHP', 'uHD', 'uSig', 'uFogN', 'uFogF', 'uNight', 'uWet', 'uHOn', 'uAlpha', 'uCarL', 'uPlate', 'uLit', 'uRev', 'uUrban', 'uTime', 'uLandFog']) this.u[n] = gl.getUniformLocation(p, n);
     // テクスチャ配列
     const tex = this.tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TS, TS, Math.min(LAYER_COUNT, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), 0, gl.RGBA, gl.UNSIGNED_BYTE, buildLayers());
@@ -124,9 +126,9 @@ export class Renderer {
   }
   frame(F) { // F: 環境ユニフォーム
     const gl = this.gl, u = this.u;
-    gl.clearColor(F.fog[0], F.fog[1], F.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.clearColor(F.fog[0], F.fog[1], F.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     gl.uniformMatrix4fv(u.uVP, false, F.vp);
-    gl.uniform3fv(u.uSun, F.sun); gl.uniform3fv(u.uSunC, F.sunC); gl.uniform3fv(u.uAmb, F.amb); gl.uniform3fv(u.uFog, F.fog);
+    gl.uniform3fv(u.uSun, F.sun); gl.uniform3fv(u.uSunC, F.sunC); gl.uniform3fv(u.uAmb, F.amb); gl.uniform3fv(u.uSky, F.sky || F.amb); gl.uniform3fv(u.uGnd, F.gnd || F.amb); gl.uniform3fv(u.uShD, F.shD || [0, 0, 0]); gl.uniform3fv(u.uFog, F.fog);
     gl.uniform3fv(u.uCam, F.cam); gl.uniform1f(u.uFogN, F.fogN); gl.uniform1f(u.uFogF, F.fogF);
     gl.uniform1f(u.uNight, F.night); gl.uniform1f(u.uWet, F.wet);
     gl.uniform1f(u.uHOn, F.hOn); gl.uniform3fv(u.uHP, F.hP); gl.uniform3fv(u.uHD, F.hD);
@@ -150,6 +152,8 @@ export class Renderer {
     gl.bindVertexArray(m.vao); gl.drawArrays(m.mode, 0, m.count);
     this.stats.draws++; this.stats.tris += m.count / 3;
   }
+  // 建物影の重なり二重塗り防止：1画素に1回だけ描く（blend 前に呼ぶ）
+  stencilOnce(on) { const gl = this.gl; if (on) { gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); } else gl.disable(gl.STENCIL_TEST); }
   alpha(a) { this.gl.uniform1f(this.u.uAlpha, a); }
   blend(mode) {
     const gl = this.gl;

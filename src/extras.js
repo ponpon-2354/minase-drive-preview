@@ -1,9 +1,9 @@
 // v0.4 追加：田園の作り直し（区画・畦・用水路・ため池・果樹園・茶畑・ビニールハウス・無人販売所・農道・軽トラ巡回）、
 // 桜並木、墓地、工事現場、建築中・解体中の家、公園の小物、電話ボックス・案内図・掲示板・駐輪場、雑草・落ち葉、水たまり、
 // 歩行者用信号、建物の影・遠景シルエット用データ
-import { L } from './textures.js?v=0.9.35';
-import { rng, clamp } from './math.js?v=0.9.35';
-import { MODELS, pickModel, pickColor } from './carmodels.js?v=0.9.35';
+import { L } from './textures.js?v=0.9.36';
+import { rng, clamp } from './math.js?v=0.9.36';
+import { MODELS, pickModel, pickColor } from './carmodels.js?v=0.9.36';
 
 const GRASS = { c: [0.5, 0.62, 0.36], lay: 0 };
 export function cherry(gb, x, z, R, s = 1) { // 桜（春の花の色）
@@ -13,7 +13,7 @@ export function cherry(gb, x, z, R, s = 1) { // 桜（春の花の色）
   for (const [dx, dy, dz, r] of [[0, 3.6, 0, 2.6], [1.3, 3.1, 0.6, 1.7], [-1.2, 3.2, -0.5, 1.8], [0.2, 4.4, -0.9, 1.5]]) gb.cbox(x + dx * s, dy * s, z + dz * s, r * 2 * s, r * 1.3 * s, r * 2 * s, { c });
 }
 function roundTree(gb, x, z, s, c) { gb.cyl(x, 0, z, 0.08 * s, 1.0 * s, 4, { c: [0.4, 0.3, 0.2] }, false); gb.cbox(x, 1.6 * s, z, 2.0 * s, 1.5 * s, 2.0 * s, { c, lay: L.TREE }); }
-function vinyl(gb, x0, z0, x1, z1) { // ビニールハウス（かまぼこ型）
+export function vinyl(gb, x0, z0, x1, z1) { // ビニールハウス（かまぼこ型）
   const ns = (z1 - z0) > (x1 - x0), w = ns ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = w / 2, o = { c: [0.88, 0.92, 0.93] };
   for (let k = 0; k < 8; k++) {
     const a0 = k / 8 * Math.PI, a1 = (k + 1) / 8 * Math.PI, u0 = -Math.cos(a0) * r, u1 = -Math.cos(a1) * r, y0 = Math.sin(a0) * r * 0.85, y1 = Math.sin(a1) * r * 0.85;
@@ -23,7 +23,7 @@ function vinyl(gb, x0, z0, x1, z1) { // ビニールハウス（かまぼこ型�
     for (const e of ns ? [z0, z1] : [x0, x1]) gb.tri(ns ? [cx, 0, e] : [e, 0, cz], ns ? [cx + u0, y0, e] : [e, y0, cz + u0], ns ? [cx + u1, y1, e] : [e, y1, cz + u1], { c: [0.8, 0.85, 0.86] }, [0, 0], [0, 0], [0, 0], ns ? [cx, r * 0.4, cz] : [cx, r * 0.4, cz]);
   }
 }
-function tractor(gb, x, z, yaw) {
+export function tractor(gb, x, z, yaw) {
   gb.setXf(x, 0, z, yaw);
   gb.box(-0.55, 0.6, -0.9, 0.55, 1.3, 0.9, { c: [0.85, 0.35, 0.1] });
   gb.box(-0.45, 1.3, -0.6, 0.45, 2.2, 0.2, { c: [0.25, 0.3, 0.32] });
@@ -44,12 +44,32 @@ export function farmV4(city, r, R, opt = {}) {
   xs.push(r.x1); zs.push(r.z1);
   // 農家の集落は農道・用水路と重ならない区画の内側に置く
   let hx = null, hz = null;
-  { const cand = []; for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) if (xs[i + 1] - xs[i] > 72 && zs[j + 1] - zs[j] > 60) cand.push([i, j]);
+  if (!opt.noFarmhouse) { const cand = []; for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) if (xs[i + 1] - xs[i] > 72 && zs[j + 1] - zs[j] > 60) cand.push([i, j]);
     if (cand.length) { const [i, j] = cand[R() * cand.length | 0]; hx = xs[i] + 8 + R() * Math.max(0, xs[i + 1] - xs[i] - 72); hz = zs[j] + 6 + R() * Math.max(0, zs[j + 1] - zs[j] - 60); } }
   const hr = hx == null ? { x0: 1e9, x1: 1e9, z0: 1e9, z1: 1e9 } : { x0: hx - 4, x1: hx + 58, z0: hz - 4, z1: hz + 48 };
   const gravel = { c: [0.78, 0.74, 0.64], lay: L.FIELD };
-  for (const x of xs.slice(1, -1)) { city.mm.lanes.push({ axis: 'ns', c: x, a: r.z0, b: r.z1, w: 2, kind: 'farm' }); city.add(x, (r.z0 + r.z1) / 2, g => { g.d1.flat(x - 2, r.z0, x + 2, r.z1, 0.01, gravel, 4); g.s.box(x + 2.4, -0.6, r.z0, x + 3.6, 0.05, r.z1, { c: [0.62, 0.62, 0.6], noTop: true }); g.d1.flat(x + 2.55, r.z0, x + 3.45, r.z1, -0.35, { c: [0.8, 0.9, 0.95], lay: L.WATER, mat: 21 }, 6); }); city.addBox(x + 2.4, r.z0, x + 3.6, r.z1, 'w', -50, 0.05); }
-  for (const z of zs.slice(1, -1)) { city.mm.lanes.push({ axis: 'ew', c: z, a: r.x0, b: r.x1, w: 2, kind: 'farm' }); city.add((r.x0 + r.x1) / 2, z, g => g.d1.flat(r.x0, z - 2, r.x1, z + 2, 0.012, gravel, 4)); }
+  if (opt.clipLane) {
+    for (const x of xs.slice(1, -1)) for (const [za, zb] of opt.clipLane('ns', x, r.z0, r.z1)) {
+      if (zb - za < 20) continue;
+      city.mm.lanes.push({ axis: 'ns', c: x, a: za, b: zb, w: 2, kind: 'farm' });
+      city.add(x, (za + zb) / 2, g => {
+        g.d1.flat(x - 2, za, x + 2, zb, 0.01, gravel, 4);
+        if (!opt.noCanal) {
+          g.s.box(x + 2.4, -0.6, za, x + 3.6, 0.05, zb, { c: [0.62, 0.62, 0.6], noTop: true });
+          g.d1.flat(x + 2.55, za, x + 3.45, zb, -0.35, { c: [0.8, 0.9, 0.95], lay: L.WATER, mat: 21 }, 6);
+        }
+      });
+      if (!opt.noCanal) city.addBox(x + 2.4, za, x + 3.6, zb, 'w', -50, 0.05);
+    }
+    for (const z of zs.slice(1, -1)) for (const [xa, xb] of opt.clipLane('ew', z, r.x0, r.x1)) {
+      if (xb - xa < 20) continue;
+      city.mm.lanes.push({ axis: 'ew', c: z, a: xa, b: xb, w: 2, kind: 'farm' });
+      city.add((xa + xb) / 2, z, g => g.d1.flat(xa, z - 2, xb, z + 2, 0.012, gravel, 4));
+    }
+  } else {
+    for (const x of xs.slice(1, -1)) { city.mm.lanes.push({ axis: 'ns', c: x, a: r.z0, b: r.z1, w: 2, kind: 'farm' }); city.add(x, (r.z0 + r.z1) / 2, g => { g.d1.flat(x - 2, r.z0, x + 2, r.z1, 0.01, gravel, 4); g.s.box(x + 2.4, -0.6, r.z0, x + 3.6, 0.05, r.z1, { c: [0.62, 0.62, 0.6], noTop: true }); g.d1.flat(x + 2.55, r.z0, x + 3.45, r.z1, -0.35, { c: [0.8, 0.9, 0.95], lay: L.WATER, mat: 21 }, 6); }); city.addBox(x + 2.4, r.z0, x + 3.6, r.z1, 'w', -50, 0.05); }
+    for (const z of zs.slice(1, -1)) { city.mm.lanes.push({ axis: 'ew', c: z, a: r.x0, b: r.x1, w: 2, kind: 'farm' }); city.add((r.x0 + r.x1) / 2, z, g => g.d1.flat(r.x0, z - 2, r.x1, z + 2, 0.012, gravel, 4)); }
+  }
   // 区画（25〜60m）
   const fields = [];
   for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
@@ -59,7 +79,10 @@ export function farmV4(city, r, R, opt = {}) {
   const kinds = []; let vinylN = 0, standN = 0;
   for (const f of fields) {
     if (f.x1 > hr.x0 && f.x0 < hr.x1 && f.z1 > hr.z0 && f.z0 < hr.z1) continue;
-    const k = R(), kind = opt.terrace ? 'green' : k < 0.3 ? 'water' : k < 0.6 ? 'green' : k < 0.72 ? 'harvest' : k < 0.82 ? 'crop' : k < 0.87 ? 'tea' : k < 0.92 ? 'orchard' : k < 0.96 && vinylN < 3 ? 'vinyl' : k < 0.98 ? 'pond' : 'crop';
+    if (opt.skipField && opt.skipField(f)) continue;
+    let kind;
+    if (opt.kindPick) kind = opt.kindPick(f, R);
+    else { const k = R(); kind = opt.terrace ? 'green' : k < 0.3 ? 'water' : k < 0.6 ? 'green' : k < 0.72 ? 'harvest' : k < 0.82 ? 'crop' : k < 0.87 ? 'tea' : k < 0.92 ? 'orchard' : k < 0.96 && vinylN < 3 ? 'vinyl' : k < 0.98 ? 'pond' : 'crop'; }
     if (kind === 'vinyl') vinylN++;
     kinds.push([f, kind]); F.fields++; if (kind === 'water') F.water++;
   }
@@ -96,10 +119,10 @@ export function farmV4(city, r, R, opt = {}) {
   }
   // 無人販売所（農道沿い）・トラクター
   for (const x of xs.slice(1, -1)) {
-    if (standN < 1 + (R() < 0.5 ? 1 : 0)) { let z = r.z0 + 30 + R() * (D - 60); if (zs.some(q => Math.abs(q - z) < 8)) z += 16; const sx = x - 3.3; standN++; F.stands++; city.addBox(sx - 0.6, z - 1, sx + 0.6, z + 1, 'p');
-      city.add(sx, z, g => { g.s.box(sx - 0.5, 0, z - 0.9, sx + 0.5, 1.0, z + 0.9, { c: [0.6, 0.45, 0.3] }); for (const dz of [-0.85, 0.85]) g.s.cyl(sx - 0.45, 0, z + dz, 0.05, 2.0, 4, { c: [0.5, 0.38, 0.25] }); g.s.box(sx - 0.7, 2.0, z - 1.1, sx + 0.7, 2.1, z + 1.1, { c: [0.35, 0.45, 0.5] }); for (let k = 0; k < 3; k++) g.s.cbox(sx, 1.1, z - 0.6 + k * 0.6, 0.35, 0.2, 0.35, { c: [[0.85, 0.3, 0.2], [0.4, 0.7, 0.3], [0.9, 0.7, 0.2]][k] }); g.s.panel(sx + 0.52, z - 0.8, sx + 0.52, z + 0.8, 1.4, 1.8, 0.01, [1, 0, 0], { c: [1, 1, 1], mat: 16, lay: L.SG_MUJIN }); }); }
+    if (standN < 1 + (R() < 0.5 ? 1 : 0)) { let z = r.z0 + 30 + R() * (D - 60); if (zs.some(q => Math.abs(q - z) < 8)) z += 16; const sx = x - 3.3; if (!opt.pointOk || opt.pointOk(sx, z, 2.5)) { standN++; F.stands++; city.addBox(sx - 0.6, z - 1, sx + 0.6, z + 1, 'p');
+      city.add(sx, z, g => { g.s.box(sx - 0.5, 0, z - 0.9, sx + 0.5, 1.0, z + 0.9, { c: [0.6, 0.45, 0.3] }); for (const dz of [-0.85, 0.85]) g.s.cyl(sx - 0.45, 0, z + dz, 0.05, 2.0, 4, { c: [0.5, 0.38, 0.25] }); g.s.box(sx - 0.7, 2.0, z - 1.1, sx + 0.7, 2.1, z + 1.1, { c: [0.35, 0.45, 0.5] }); for (let k = 0; k < 3; k++) g.s.cbox(sx, 1.1, z - 0.6 + k * 0.6, 0.35, 0.2, 0.35, { c: [[0.85, 0.3, 0.2], [0.4, 0.7, 0.3], [0.9, 0.7, 0.2]][k] }); g.s.panel(sx + 0.52, z - 0.8, sx + 0.52, z + 0.8, 1.4, 1.8, 0.01, [1, 0, 0], { c: [1, 1, 1], mat: 16, lay: L.SG_MUJIN }); }); } }
     const offRoad = z => !zs.some(q => Math.abs(q - z) < 8); // 横の農道の交差部には置かない
-    if (R() < 0.6) { let z = r.z0 + 20 + R() * (D - 40); if (!offRoad(z)) z += 16; const tx = x + 6; city.addBox(tx - 1, z - 1.2, tx + 1, z + 1.2, 'p'); city.add(tx, z, g => tractor(g.det, tx, z, R() * 6)); }
+    if (R() < 0.6) { let z = r.z0 + 20 + R() * (D - 40); if (!offRoad(z)) z += 16; const tx = x + 6; if (!opt.pointOk || opt.pointOk(tx, z, 2.5)) { city.addBox(tx - 1, z - 1.2, tx + 1, z + 1.2, 'p'); city.add(tx, z, g => tractor(g.det, tx, z, R() * 6)); } }
   }
   // 農家
   const Rh = rng(R() * 1e6 | 0), kt = MODELS.find(m => m.name === 'ハイゼットトラック');
@@ -120,7 +143,7 @@ export function farmV4(city, r, R, opt = {}) {
   }
   // 軽トラックが農道を巡回（周回ルート）
   if (near && xs.length > 2) { const fz = kinds.length ? kinds.map(k => k[0]).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - WP[0], (a.z0 + a.z1) / 2 - WP[1]) - Math.hypot((b.x0 + b.x1) / 2 - WP[0], (b.z0 + b.z1) / 2 - WP[1]))[0] : null; if (fz) { const tx = WP[0] < fz.x0 ? fz.x0 + 5 : fz.x1 - 5, tz = clamp(WP[1], fz.z0 + 4, fz.z1 - 4); city.addBox(tx - 1, tz - 1.2, tx + 1, tz + 1.2, 'p'); city.add(tx, tz, g => tractor(g.det, tx, tz, 1.2)); F.tractorNearWarp = [tx, tz]; } }
-  if (xs.length > 2 && zs.length > 2 && F.loops < 6 && (near || R() < 0.7)) {
+  if (!opt.noLoop && xs.length > 2 && zs.length > 2 && F.loops < 6 && (near || R() < 0.7)) {
     const x0 = xs[1] - 1, x1 = xs[2] ? Math.min(xs[2], r.x1 - 3) - 1 : r.x1 - 4, z0 = zs[1] - 1, z1 = zs[2] ? Math.min(zs[2], r.z1 - 3) - 1 : r.z1 - 4;
     if (x1 - x0 > 40 && z1 - z0 > 40) {
       const pts = [], rr = 4, corner = (cx, cz, a0) => { for (let k = 0; k <= 4; k++) { const a = a0 + k / 4 * Math.PI / 2; pts.push([cx + Math.cos(a) * rr, cz + Math.sin(a) * rr]); } };
@@ -261,8 +284,15 @@ export function shadowsAndFar(city) {
   const far = new Map();
   for (const b of city.mm.blds) {
     const h = b.h || 7, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, ch = city.chunkAt(cx, cz); if (!ch) continue;
-    const off = Math.min(9, h * 0.35);
-    city.add(cx, cz, g => { if (g.sh) g.sh.quadN([b.x0 - 0.3, 0.05, b.z0 - off], [b.x1 + 0.3, 0.05, b.z0 - off], [b.x1 + 0.3, 0.05, b.z1 - 0.5], [b.x0 - 0.3, 0.05, b.z1 - 0.5], [0, 1, 0], { c: [0, 0, 0], mat: 5 }); });
+    // 太陽追従の影：底面・屋根（頂点シェーダーで太陽と逆へずらす）と4枚の側面スイープ。uv=(高さ,屋根側フラグ)
+    city.add(cx, cz, g => {
+      if (!g.sh) return;
+      const x0 = b.x0 - 0.3, x1 = b.x1 + 0.3, z0 = b.z0 - 0.3, z1 = b.z1 + 0.3, o = { c: [0, 0, 0], mat: 28 };
+      const P = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], B = [0, 0], T = [h, 1], Y = 0.05;
+      g.sh.quadN([x0, Y, z0], [x1, Y, z0], [x1, Y, z1], [x0, Y, z1], [0, 1, 0], o, [B, B, B, B]);
+      g.sh.quadN([x0, Y, z0], [x1, Y, z0], [x1, Y, z1], [x0, Y, z1], [0, 1, 0], o, [T, T, T, T]);
+      for (let i = 0; i < 4; i++) { const a = P[i], c = P[(i + 1) % 4]; g.sh.quadN([a[0], Y, a[1]], [c[0], Y, c[1]], [c[0], Y, c[1]], [a[0], Y, a[1]], [0, 1, 0], o, [[0, 0], [0, 0], T, T]); }
+    });
     let gb = far.get(ch); if (!gb) far.set(ch, gb = []); gb.push([b.x0, b.z0, b.x1, b.z1, h]);
   }
   city.farBoxes = far;

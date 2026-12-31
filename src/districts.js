@@ -1,9 +1,11 @@
 // v0.5 新しい地区：学園地区（大学キャンパス・学生街）とニュータウン（曲線道路・袋小路・小学校・公園）、
 // 既存の郊外に旧街道（斜めに抜ける細い道）。道路は格子ではなく曲線のポリラインで、道路網（信号・NPC・ナビ）に接続する
-import { L } from './textures.js?v=0.9.35';
-import { rng, clamp } from './math.js?v=0.9.35';
-import { MODELS, pickModel, pickColor, pickPassenger, pickFit } from './carmodels.js?v=0.9.35';
-import { installDyn, txt } from './props.js?v=0.9.35';
+import { L } from './textures.js?v=0.9.36';
+import { rng, clamp } from './math.js?v=0.9.36';
+import { MODELS, pickModel, pickColor, pickPassenger, pickFit } from './carmodels.js?v=0.9.36';
+import { installDyn, txt } from './props.js?v=0.9.36';
+import { regionAt, regionById } from './bounds.js?v=0.9.36';
+import { PAL_HOUSE, pickWallRoof, pickApt } from './palette.js?v=0.9.36';
 
 // 区間の定義（両端は交差点ノード。途中点はなめらかな曲線にする）。axis は信号の位相に使う向き
 export const CURVES = [
@@ -50,7 +52,10 @@ export const CURVES = [
   { kind: 'kaido', axis: 'ns', name: '旧水瀬街道', pts: [[-1500, -1000], [-1458, -958], [-1400, -905], [-1300, -820], [-1180, -660], [-1080, -580], [-1042, -542], [-1000, -500]] }
 ];
 export const DISTRICTS = { gakuen: { x0: 0, x1: 1000, z0: 1000, z1: 2000, name: '学園地区' }, newtown: { x0: 1000, x1: 2000, z0: 1000, z1: 2000, name: 'ニュータウン' } };
-export function inNewDistrict(x, z) { return x >= -1 && z >= 999; }
+// 学園地区・ニュータウンの判定（旧：x>=-1 && z>=999。bounds.js の REGIONS 参照へ。1m の余白は従来どおり、外側の新地区（x>2040 など）は含まない）
+export function inNewDistrict(x, z) { const g = regionAt(x + 1, z + 1); return !!g && g.r0 === true; }
+// 後続トラック（roads_*.js）が曲線道路を足す連結フック：CURVES の末尾へ concat する（既存 id・乱数の種がずれないよう途中挿入はしない）
+export function addCurves(list) { CURVES.push(...list); return CURVES.length; }
 
 // Catmull-Rom で5m間隔の点列に
 export function curvePts(cp) {
@@ -84,14 +89,14 @@ function footClear(city, x, z, yaw, w, d) {
 }
 function straightHit(city, x, z) { for (const r of city.roads) { const e = r.sp.ext + 1; if (r.axis === 'ns' ? (Math.abs(x - r.c) < e && z > r.a - e && z < r.b + e) : (Math.abs(z - r.c) < e && x > r.a - e && x < r.b + e)) return true; } return false; }
 // ---------- 小さな建物ビルダー（回転可能。ローカル座標で組んで setXf で置く） ----------
-const WALLS = [[0.95, 0.94, 0.9], [0.88, 0.86, 0.82], [0.93, 0.9, 0.84], [0.8, 0.84, 0.86], [0.9, 0.88, 0.92], [0.98, 0.96, 0.92], [0.72, 0.7, 0.66], [0.86, 0.8, 0.72]];
-const ROOFS = [[0.3, 0.32, 0.36], [0.22, 0.24, 0.28], [0.45, 0.3, 0.25], [0.35, 0.4, 0.45], [0.55, 0.52, 0.48]];
+// 壁・屋根色は palette.js に統一（独自の WALLS/ROOFS は廃止。寸法は変えない）
 function aabb(x, z, yaw, w, d) { const c = Math.cos(yaw), s = Math.sin(yaw), ex = Math.abs(c) * w / 2 + Math.abs(s) * d / 2, ez = Math.abs(s) * w / 2 + Math.abs(c) * d / 2; return { x0: x - ex, x1: x + ex, z0: z - ez, z1: z + ez }; }
 // 新しい建売住宅（2階建て・片流れや陸屋根も混ぜる）。原点＝敷地の道路側中央、+z が道路と反対（奥）
 function newHouse(g, R, city, opt = {}) {
-  const w = 8.5 + R() * 2, d = 7.5 + R() * 2, H = 5.8 + R() * 0.6, wc = WALLS[R() * WALLS.length | 0], rc = ROOFS[R() * ROOFS.length | 0], z0 = 5.5, t = R();
+  const w = 8.5 + R() * 2, d = 7.5 + R() * 2, H = 5.8 + R() * 0.6, z0 = 5.5, t = R();
+  const wr = pickWallRoof(R, 'shinko', t < 0.35 ? 'flat' : t < 0.6 ? 'shed' : 'metal'), wc = wr.wall, rc = wr.roof;
   g.s.box(-w / 2, 0, z0, w / 2, H, z0 + d, { c: wc, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
-  if (t < 0.35) g.s.box(-w / 2 - 0.2, H, z0 - 0.2, w / 2 + 0.2, H + 0.35, z0 + d + 0.2, { c: [0.85, 0.85, 0.83] }); // 陸屋根
+  if (t < 0.35) g.s.box(-w / 2 - 0.2, H, z0 - 0.2, w / 2 + 0.2, H + 0.35, z0 + d + 0.2, { c: rc }); // 陸屋根
   else if (t < 0.6) g.s.quadN([-w / 2 - 0.3, H + 1.6, z0 - 0.4], [w / 2 + 0.3, H + 1.6, z0 - 0.4], [w / 2 + 0.3, H, z0 + d + 0.4], [-w / 2 - 0.3, H, z0 + d + 0.4], [0, 0.97, 0.25], { c: rc, lay: L.METAL }); // 片流れ
   else g.s.gable(-w / 2, z0, w / 2, z0 + d, H, 1.7, { c: rc, lay: L.METAL, tw: 2, gc: wc }, 0.45);
   g.s.box(-w / 2 + 0.6, 2.6, z0 - 0.9, -w / 2 + 3.6, 2.75, z0, { c: [0.85, 0.85, 0.83] }); // 玄関庇
@@ -259,7 +264,7 @@ function dorm(city, x0, z0, k) {
   city.stats.dorms = (city.stats.dorms || 0) + 1;
 }
 function oneRoom(g, R) { // ワンルームアパート（2階建て・外廊下）
-  const col = WALLS[R() * WALLS.length | 0];
+  const col = pickApt(R).wall;
   g.s.box(-7, 0, 4, 7, 5.8, 12, { c: col, mat: 3, side: { lay: L.MANSION, tw: 13.6, th: 11.8 }, top: { lay: L.ROOF, tw: 8 } });
   g.s.box(-7.2, 2.8, 2.8, 7.2, 2.95, 4, { c: [0.8, 0.8, 0.8] }); g.det.box(-7.2, 2.95, 2.8, 7.2, 3.95, 2.9, { c: [0.6, 0.62, 0.64] });
   g.det.beam([6.6, 0, 3.2], [6.6, 2.8, 0.8], 0.4, { c: [0.6, 0.62, 0.64] }); // 外階段
@@ -267,7 +272,7 @@ function oneRoom(g, R) { // ワンルームアパート（2階建て・外廊下
   return {};
 }
 function newMansion(g, R) { // 新しい分譲マンション（バルコニー・ガラスの手すり）
-  const fl = 5 + (R() * 4 | 0), H = fl * 3.0, col = [[0.93, 0.92, 0.9], [0.82, 0.8, 0.78], [0.7, 0.62, 0.55]][R() * 3 | 0];
+  const fl = 5 + (R() * 4 | 0), H = fl * 3.0, col = pickApt(R).wall;
   g.s.box(-9, 0, 4, 9, H, 20, { c: col, mat: 3, side: { lay: L.MANSION, tw: 13.6, th: 11.8 }, top: { lay: L.ROOF, tw: 8 } });
   for (let f = 1; f < fl; f++) { const y = f * 3.0; g.s.box(-9, y - 0.12, 2.6, 9, y + 0.05, 4, { c: [0.9, 0.9, 0.88] }); g.det.box(-9, y + 0.05, 2.6, 9, y + 1.05, 2.7, { c: [0.6, 0.72, 0.8] }); }
   g.s.box(-3, 0, 1.5, 3, 3.2, 4, { c: [0.55, 0.6, 0.65], mat: 3, side: { lay: L.SHOP, tw: 6, th: 3.2 } }); // エントランス
@@ -275,10 +280,10 @@ function newMansion(g, R) { // 新しい分譲マンション（バルコニー�
   return {};
 }
 function oldHouse(g, R) { // 旧街道の古い家（瓦屋根・板塀・格子戸）
-  const wc = [[0.62, 0.48, 0.34], [0.72, 0.62, 0.5], [0.8, 0.76, 0.68]][R() * 3 | 0];
+  const { wall: wc, roof: rc } = pickWallRoof(R, 'wa', 'slope');
   g.s.box(-4.5, 0, 1.0, 4.5, 3.0, 9, { c: wc, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 } });
-  g.s.gable(-4.5, 1.0, 4.5, 9, 3.0, 2.2, { c: [0.28, 0.3, 0.34], lay: L.KAWARA, tw: 2, gc: wc }, 0.7);
-  g.s.box(-4.5, 2.6, 0.2, 4.5, 2.75, 1.0, { c: [0.3, 0.32, 0.35], lay: L.KAWARA }); // 下屋
+  g.s.gable(-4.5, 1.0, 4.5, 9, 3.0, 2.2, { c: rc, lay: L.KAWARA, tw: 2, gc: wc }, 0.7);
+  g.s.box(-4.5, 2.6, 0.2, 4.5, 2.75, 1.0, { c: rc, lay: L.KAWARA }); // 下屋
   g.det.box(-4.8, 0, 9.6, 4.8, 1.8, 9.75, { c: [0.45, 0.35, 0.25] }); // 板塀
   return {};
 }
@@ -301,7 +306,7 @@ function studentShop(city, x, z, yaw, k, R) {
     for (let i = 0; i < 4; i++) if (R() < 0.65) { const m = pickFit(R, 'pass', 4.95), lx = -6 + i * 4.2, lz = 6, cx = x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, cz = z - Math.sin(yaw) * lx + Math.cos(yaw) * lz, b = i === 0 ? null : i % 3; city.addCarBox(cx, cz, yaw, m, b); city.add(cx, cz, g => city.bakeCar(b == null ? g.det : g['nc' + b], m, pickColor(m, R), cx, cz, yaw + Math.PI)); } // 24時間営業：1台は夜も残る
     return;
   }
-  const w = 9, h = 3.2 + (R() < 0.5 ? 2.8 : 0), wc = WALLS[R() * WALLS.length | 0];
+  const w = 9, h = 3.2 + (R() < 0.5 ? 2.8 : 0), wc = PAL_HOUSE[R() * PAL_HOUSE.length | 0];
   place(city, x, z, yaw, w + 1, 12, g => {
     g.s.box(-w / 2, 0, 1.5, w / 2, h, 12, { c: wc, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
     g.s.box(-w / 2 + 0.5, 0, 1.45, w / 2 - 0.5, 2.6, 1.5, { c: [1, 1, 1], mat: 3, lay: L.SHOP }); // ショーウィンドウ
@@ -400,7 +405,7 @@ function hospitalPost(city) {
 }
 
 // ================= v0.5.2 生活道路と街区の充填 =================
-const DIST_RECTS = [{ x0: 0, x1: 1000, z0: 1000, z1: 2000, k: 'gak' }, { x0: 1000, x1: 2000, z0: 1000, z1: 2000, k: 'nt' }];
+const DIST_RECTS = ['gak', 'nt'].map(id => { const r = regionById(id); return { x0: r.x0, x1: r.x1 > 2000 ? 2000 : r.x1, z0: r.z0, z1: 2000, k: id }; }); // 敷地割りの範囲（REGIONS の矩形。外周道路の手前 2000 までは従来どおり）
 function gridExt(city, axis, c) { let e = 0; for (const r of city.roads) if (!r.curve && r.axis === axis && r.c === c) e = Math.max(e, r.sp.ext); return e || 8; }
 function nearCurve(city, x, z) { // 最も近い曲線道路：中心線までの距離・向き・道路
   let bd = 1e9, dir = null, cs = null;
