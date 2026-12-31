@@ -1,7 +1,7 @@
 // 長距離ドライブモード：同乗者・運転者のキャラクター（性別・年齢・服装・表情）と、車内の座席配置
 // キャラクターはローポリの汎用人形（実在の人物・キャラクターではない）。年齢は体格・髪・顔・服装の細部に反映する
-import { rng } from './math.js?v=0.9.32';
-import { ambienceSeason } from './ld_world.js?v=0.9.32';
+import { rng } from './math.js?v=0.9.33';
+import { ambienceSeason } from './ld_world.js?v=0.9.33';
 
 export const AGE_OPTS = [['child', '子ども（約9歳）'], ['10', '10代'], ['20', '20代'], ['30', '30代'], ['40', '40代'], ['50', '50代'], ['60', '60代以上']];
 export const OUTFIT_OPTS = [
@@ -326,7 +326,10 @@ export function charHeight(ch) { return look(ch).H; }
 //  前席 z=-0.52→+0.03（座面 z=-0.13〜+0.33、背もたれ前面 z=-0.15）、後席 z=-1.28→-0.78（座面 z=-0.96〜-0.54、背もたれ前面 z=-0.96）。
 //  ※修正125の後席移動（-1.36→-1.28）自体は選択画面の運転者（buildDriver の eye 由来）には無関係だったが、
 //    後席同乗者の頭がリアガラス寄りだった点は今回の -0.78 で Tripo 自前後席の位置に一致する。
-export const SEAT_POS = { driver: [-0.36, 0.47, 0.03], front: [0.34, 0.47, 0.03], rearR: [-0.34, 0.45, -0.78], rearL: [0.34, 0.45, -0.78] };
+// 修正131（v0.9.33）：kei-hatch 車体＋修正131の内装（前席座面 z=0.09〜0.55・背もたれ前面 z=0.07、
+//  後席座面 z=-1.15〜-0.65・背もたれ前面 z=-1.18）に連動。前席 z=0.03→0.25（腰 0.21、胴背面 0.07 で背もたれに接する）、
+//  後席 z=-0.78→-0.97（腰 -1.01、胴背面 -1.15 で背もたれ前面 -1.18 の手前）。頭は前席≈0.16〜0.36（前窓開口内）、後席≈-1.06〜-0.96（後窓内）。
+export const SEAT_POS = { driver: [-0.36, 0.47, 0.25], front: [0.34, 0.47, 0.25], rearR: [-0.34, 0.45, -0.97], rearL: [0.34, 0.45, -0.97] };
 export function buildPassengersInCar(gb, passengers, season) {
   for (const p of passengers) {
     const sp = SEAT_POS[p.seat]; if (!sp) continue;

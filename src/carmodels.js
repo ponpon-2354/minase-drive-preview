@@ -1,9 +1,9 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.32';
-import { clamp } from './math.js?v=0.9.32';
-import { L } from './textures.js?v=0.9.32';
-import { TRIPOG } from './tripo_data.js?v=0.9.32';
+import { GB, hex } from './geo.js?v=0.9.33';
+import { clamp } from './math.js?v=0.9.33';
+import { L } from './textures.js?v=0.9.33';
+import { KEIG } from './kei_data.js?v=0.9.33';
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
   W: ['ホワイト', '#eeeeec'], PW: ['パールホワイト', '#e9e6dc'], S: ['シルバー', '#b4b8bc'], BK: ['ブラック', '#151517'],
@@ -143,7 +143,7 @@ export function pickColor(m, R) {
 }
 
 // プレイヤー：ダイハツ ミライース（LA350S型の寸法を参考）
-export const MIRA = { ...CAT.kei, name: 'ミライース', L: 3.395, W: 1.475, H: 1.5, wb: 2.267, belt: 0.97, hood: 0.77, ws: 0.9975, wsT: 1.5775, rgb: 0.14, rg: 0.34, r: 0.288, light: 'slim', grille: 0.15, _zf: 1.2, _zr: -1.255 };
+export const MIRA = { ...CAT.kei, name: 'ミライース', L: 3.395, W: 1.475, H: 1.5, wb: 2.455, belt: 0.97, hood: 0.77, ws: 0.9475, wsT: 1.5775, rgb: 0.14, rg: 0.34, r: 0.2775, light: 'slim', grille: 0.15, _zf: 1.2, _zr: -1.255 }; // 修正131（v0.9.33）：kei-hatch 車体の実測に合わせ wb 2.267→2.455、r 0.288→0.2775（タイヤ Ø0.555）、ws 0.9975→0.9475（ダッシュ前端 zD=1.30）
 export const MIRA_COLORS = [
   { name: 'セラミックグリーンメタリック', hex: '#9dbcae' },
   { name: 'スカイブルーメタリック', hex: '#9ccbd8' },
@@ -1408,22 +1408,25 @@ function buildMiraHeadlights(gb, rows) {
       for (let i = i0; i < i1; i++) { const A0 = onDome(a[i], 0.0015), A1 = onDome(a[i + 1], 0.0015), B0 = onDome(b[i], 0.0015), B1 = onDome(b[i + 1], 0.0015); T3(A0, A1, B1, cl, cl, cl, 2); T3(A0, B1, B0, cl, cl, cl, 2); } }
   }
 }
-// ---- ミライース Tripo 変換モデル（2026-12-29 千葉承認で試験搭載。F40 から差し替え） ----
-// Tripo 生成 GLB を glb-check/convert.py でゲーム形式へ変換し、頂点データを量子化して tripo_data.js に同梱する。
-// 塗装面はゲームの tint（mat 1）、ガラスは glass グループへ分離、ヘッドライト明部は mat 2（発光）、
-// テールの赤レンズは mat 4 へ写像済み。ウインカー材料（mat 10/11）はこのモデルに無いため点滅は割り当てていない。
-// 寸法は変換時の実測どおり全長3.395×全幅1.4757（ミラー除く）、ホイール中心 前(±0.585, 0.288, +1.129)／後(±0.551, 0.293, -1.137)、
-// タイヤ径 約0.576（実測 y 半径 0.288）。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
-let _tripo = null;
-function tripoData() {
-  if (_tripo) return _tripo;
+// ---- ミライース kei-hatch 変換モデル（修正131・v0.9.33、2026-12-31 千葉承認。Tripo 車から差し替え） ----
+// 指示書どおりに作られた GLB（kei-hatch builder）を mira-model-check/impl/convert_kei.py でゲーム形式へ変換し、
+// 頂点データを量子化して kei_data.js に同梱する。材料写像：塗装=mat 1（tint）、ガラス（glass/glassdark/レンズ）=
+// glass グループ、ヘッドライト明部（led/reflector）=mat 2（発光）、テール赤=mat 4、ウインカー=mat 10/11（点滅あり）、
+// リバースレンズ=mat 20。色は linear→sRGB 表示色へ変換して焼き込み済み。モデルの自前内装（interior/seat 材料）は
+// 落としてゲーム側内装を使う。変換時の修正：アンテナ先端 1.600→1.53m へ短縮、タイヤ外径 0.547→0.555。
+// ホイールノードは +X 側が Y軸180°回転付きのため、その変換ごと焼いてある（wheelF は +X 側＝FL の向き）。
+// 寸法は実測どおり全長3.399×ルーフ高1.4998、ホイール中心 前(±0.6525, 0.2775, +1.175)／後(±0.6475, 0.2775, -1.28)、
+// ホイールベース 2.455。旧 buildMira 一式（MIRA_SEC 等）は不使用として残置。
+let _kei = null;
+function keiData() {
+  if (_kei) return _kei;
   const dec = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u.buffer; };
-  _tripo = {};
-  for (const k of Object.keys(TRIPOG)) { const g = TRIPOG[k]; _tripo[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
-  return _tripo;
+  _kei = {};
+  for (const k of Object.keys(KEIG)) { const g = KEIG[k]; _kei[k] = { n: g.n, d: new Int16Array(dec(g.d)), m: new Uint8Array(dec(g.m)) }; }
+  return _kei;
 }
-function tripoPush(gb, grp, mirrorX = false) {
-  const { n, d, m } = tripoData()[grp], sx = mirrorX ? -1 : 1;
+function keiPush(gb, grp, mirrorX = false) {
+  const { n, d, m } = keiData()[grp], sx = mirrorX ? -1 : 1;
   const V = i => { const q = i * 9; return [[sx * d[q] / 4000, d[q + 1] / 4000, d[q + 2] / 4000], [sx * d[q + 3] / 32767, d[q + 4] / 32767, d[q + 5] / 32767], [d[q + 6] / 1000, d[q + 7] / 1000, d[q + 8] / 1000], m[i]]; };
   for (let t = 0; t < n; t += 3) {
     const a = V(t), b = V(t + 1), c = V(t + 2);
@@ -1431,9 +1434,9 @@ function tripoPush(gb, grp, mirrorX = false) {
   }
 }
 export function buildMira(gb, glassGB, opt = {}) {
-  tripoPush(gb, 'body');
-  if (glassGB) tripoPush(glassGB, 'glass'); else tripoPush(gb, 'glass');
-  if (!opt.player) tripoPush(gb, 'wheels');
+  keiPush(gb, 'body');
+  if (glassGB) keiPush(glassGB, 'glass'); else keiPush(gb, 'glass');
+  if (!opt.player) keiPush(gb, 'wheels');
 }
 // アルミ調ホイール（8本スポーク）
 export function miraWheel(gb, side) {
@@ -1457,14 +1460,15 @@ export function buildPlayerCar() {
   const body = new GB(), glass = new GB(), interior = new GB(), wheelG = new GB(), wheelR = new GB(), steer = new GB(), needle = new GB();
   buildMira(body, glass, { player: true });
   body.flat(-0.64, -1.5, 0.64, 1.5, 0.05, { c: [0.05, 0.05, 0.055], mat: 5 });
-  tripoPush(wheelG, 'wheelF'); tripoPush(wheelR, 'wheelF', true);
+  keiPush(wheelG, 'wheelF'); keiPush(wheelR, 'wheelF', true);
   const Wh = p.W / 2, belt = p.belt, zW = p.L / 2 - p.ws;
-  // 修正129（v0.9.31）：Tripo 車体の自前内装の実測（ハンドル z≈+0.52、前席背もたれ z≈-0.05〜-0.20、
-  //  前窓の開口 z∈[+0.40,-0.10]・Bピラー z∈[-0.15,-0.30]）に合わせ、運転席まわり
-  //  （ダッシュボード・メーター・コンソール・前席・eye・steerPos）を +0.55 前へ寄せる。
-  //  従来配置では運転者の頭（z -0.71〜-0.51）が後席窓の開口（z -0.35〜-0.75）の中にあり、
-  //  選択画面で「2列目に座っている」ように見えた。ダッシュボード先端だけはフロントガラス
-  //  下端（z≈0.94）を突き抜けないよう zD-0.33（=0.92）で止める。後席ベンチは +0.50。
+  // 修正131（v0.9.33）：kei-hatch 車体の実測（フロントガラス下端 y≈0.98・z≈1.03、上端 y≈1.36・z≈0.44、
+  //  前窓開口 z -0.05〜0.62、Bピラー z -0.25〜-0.05、後窓 z -1.35〜-0.30、ゲート内面 z≈-1.55）に合わせ、
+  //  内装を組み込み前に先行調整した（Tripo 車で3回手直しになった轍を踏まないため）。
+  //  ws=0.9475 の変更で zW=0.75 となり、zD は従来式のまま 1.30（ダッシュ前端 zD-0.33=0.97 が
+  //  ガラス下端 1.03 の内側）。前席は +0.22 前進（座面 0.09〜0.55）、eye z=0.26、steerPos z=0.58。
+  //  後席ベンチは自然位置へ戻し（座面 -1.15〜-0.65、背もたれ背面 -1.24）、SEAT_POS 後席 z=-0.97。
+  //  バイザー・ミラーは zFt=0.12 のまま（前端 0.38 がガラス面 0.39@x±0.25 の内側に収まることを実測確認）。
   const zD = zW + 0.55;
   const trim = { c: [0.16, 0.16, 0.17] }, beige = { c: [0.3, 0.3, 0.31] };
   // 内装：ダッシュボード
@@ -1476,8 +1480,8 @@ export function buildPlayerCar() {
     interior.quadN([-0.13, belt - 0.12, zR - 0.006], [0.13, belt - 0.12, zR - 0.006], [0.13, belt + 0.03, zR - 0.006], [-0.13, belt + 0.03, zR - 0.006], [0, 0, -1], { c: [0.06, 0.09, 0.12], mat: 5 }); // ディスプレイ
     for (const vx of [-0.2, 0.2, Wh - 0.16, -Wh + 0.16]) for (let k = 0; k < 3; k++) interior.quadN([vx - 0.05, belt - 0.07 + k * 0.025, zR - 0.006], [vx + 0.05, belt - 0.07 + k * 0.025, zR - 0.006], [vx + 0.05, belt - 0.058 + k * 0.025, zR - 0.006], [vx - 0.05, belt - 0.058 + k * 0.025, zR - 0.006], [0, 0, -1], { c: [0.05, 0.05, 0.05] }); // 吹き出し口
     interior.quadN([0.2, belt - 0.27, zR - 0.006], [Wh - 0.12, belt - 0.27, zR - 0.006], [Wh - 0.12, belt - 0.265, zR - 0.006], [0.2, belt - 0.265, zR - 0.006], [0, 0, -1], { c: [0.08, 0.08, 0.08] }); } // グローブボックスの見切り
-  // フロントガラス下端（z≈0.97）まで、ダッシュボード先端からカウルを覆う
-  interior.quadN([-Wh + 0.12, belt - 0.03, zD - 0.33], [Wh - 0.12, belt - 0.03, zD - 0.33], [Wh - 0.14, belt + 0.008, 0.94], [-Wh + 0.14, belt + 0.008, 0.94], [0, 1, 0], { c: [0.14, 0.14, 0.15] });
+  // フロントガラス下端（z≈1.03）まで、ダッシュボード先端からカウルを覆う（修正131：遠端 0.94→1.02）
+  interior.quadN([-Wh + 0.12, belt - 0.03, zD - 0.33], [Wh - 0.12, belt - 0.03, zD - 0.33], [Wh - 0.14, belt + 0.008, 1.02], [-Wh + 0.14, belt + 0.008, 1.02], [0, 1, 0], { c: [0.14, 0.14, 0.15] });
   // メーターフード（右ハンドル：運転席は -x 側）。メーターはハンドルの上から見える高さに置く
   const dx = -0.36;
   // 修正97-4：メーターとフードを低く小さくし、ハンドルを下げて、運転席の目線（y=1.16）からハンドル上部の内側にメーター全体が見えるようにする
@@ -1493,21 +1497,21 @@ export function buildPlayerCar() {
   //  後席はベンチシート（座面・やや寝た背もたれ・左右のヘッドレスト）で、前席の背もたれとの間に足元空間（大人の膝の前に約0.16m）を確保）
   const seat = { c: [1, 1, 1], side: { lay: L.SEAT, tw: 0.5, th: 0.5 }, top: { lay: L.SEAT, tw: 0.5 } }, seatD = { c: [0.78, 0.78, 0.8], side: { lay: L.SEAT, tw: 0.5, th: 0.5 }, top: { lay: L.SEAT, tw: 0.5 } };
   for (const sx of [-0.36, 0.36]) {
-    interior.box(sx - 0.23, 0.3, -0.13, sx + 0.23, 0.47, 0.33, seat); // 座面（前席）修正129：+0.55 前寄せ
-    interior.box(sx - 0.23, 0.44, -0.21, sx + 0.23, 0.82, -0.15, seat); // 背もたれ（下）
-    interior.box(sx - 0.22, 0.82, -0.26, sx + 0.22, 1.12, -0.2, seat); // 背もたれ（上・少し後ろへ寝かせる）
-    interior.box(sx - 0.13, 1.16, -0.28, sx + 0.13, 1.31, -0.22, seatD); // ヘッドレスト
-    for (const hx of [-0.08, 0.08]) interior.box(sx + hx - 0.008, 1.12, -0.25, sx + hx + 0.008, 1.16, -0.23, { c: [0.6, 0.6, 0.62] });
-    interior.box(sx - 0.18, 0.26, -0.11, sx + 0.18, 0.3, 0.29, { c: [0.1, 0.1, 0.1] }); // シートレール・脚
+    interior.box(sx - 0.23, 0.3, 0.09, sx + 0.23, 0.47, 0.55, seat); // 座面（前席）修正131：前窓開口（z -0.05〜0.62）に合わせて +0.22 前進
+    interior.box(sx - 0.23, 0.44, 0.01, sx + 0.23, 0.82, 0.07, seat); // 背もたれ（下）
+    interior.box(sx - 0.22, 0.82, -0.04, sx + 0.22, 1.12, 0.02, seat); // 背もたれ（上・少し後ろへ寝かせる）
+    interior.box(sx - 0.13, 1.16, -0.06, sx + 0.13, 1.31, 0.0, seatD); // ヘッドレスト
+    for (const hx of [-0.08, 0.08]) interior.box(sx + hx - 0.008, 1.12, -0.03, sx + hx + 0.008, 1.16, -0.01, { c: [0.6, 0.6, 0.62] });
+    interior.box(sx - 0.18, 0.26, 0.11, sx + 0.18, 0.3, 0.51, { c: [0.1, 0.1, 0.1] }); // シートレール・脚
   }
-  interior.box(-Wh + 0.1, 0.28, -0.96, Wh - 0.1, 0.45, -0.54, seat); // 後席の座面（ベンチ）修正129：+0.50 前寄せ（Tripo 自前後席の背もたれ z≈-0.85〜-0.95 に合わせる）
+  interior.box(-Wh + 0.1, 0.28, -1.15, Wh - 0.1, 0.45, -0.65, seat); // 後席の座面（ベンチ）修正131：自然位置へ（ゲート内面 z≈-1.55 に余裕）
   // 修正125（v0.9.31）：Tripo 車体は F40 よりリアゲートが大幅に前方にあり（背もたれ高さの表面 z≈-1.54〜-1.57、隅は -1.45）、
   //  修正124の寸法では背もたれがゲート外へ最大17cm突き出していた（頂点検査で216点のはみ出しを確認）。
   //  背もたれを上下2段（上段は幅を絞る）にして後面を表面の内側へ収め、座面ごと前方へ寄せた。
-  //  同乗者の座席位置（passengers.js SEAT_POS 後席 z=-1.28）も連動して前方へ。
-  interior.box(-Wh + 0.1, 0.42, -1.02, Wh - 0.1, 0.66, -0.96, seat); // 後席の背もたれ（下）修正129：+0.50
-  interior.box(-0.55, 0.66, -1.0, 0.55, 0.94, -0.95, seat); // 後席の背もたれ（上・幅を絞ってゲートの隅を避ける）
-  for (const sx of [-0.34, 0.34]) { interior.box(sx - 0.11, 0.94, -0.98, sx + 0.11, 1.03, -0.935, seatD); for (const hx of [-0.07, 0.07]) interior.box(sx + hx - 0.008, 0.92, -0.98, sx + hx + 0.008, 0.94, -0.955, { c: [0.6, 0.6, 0.62] }); } // 後席のヘッドレスト（ステー付き）
+  //  修正131（v0.9.33）：kei-hatch 車体はゲート内面が z≈-1.55 と深いため、背もたれ背面を -1.24 まで下げて自然位置に戻した。
+  interior.box(-Wh + 0.1, 0.42, -1.24, Wh - 0.1, 0.66, -1.18, seat); // 後席の背もたれ（下）修正131
+  interior.box(-0.55, 0.66, -1.22, 0.55, 0.94, -1.17, seat); // 後席の背もたれ（上・幅を絞ってゲートの隅を避ける）
+  for (const sx of [-0.34, 0.34]) { interior.box(sx - 0.11, 0.94, -1.24, sx + 0.11, 1.03, -1.195, seatD); for (const hx of [-0.07, 0.07]) interior.box(sx + hx - 0.008, 0.92, -1.24, sx + hx + 0.008, 0.94, -1.215, { c: [0.6, 0.6, 0.62] }); } // 後席のヘッドレスト（ステー付き）
   // 床（後席の足元は一段低く）・内張り・天井（後席の頭上まで）
   // 修正124：床板の角（ロッカー部）・左右の内張り（ベルトライン付近と後端）・天井の内張り（ルーフの角とリアガラス）が外板を貫通していたので、外板の内側に収める
   // 修正125（v0.9.31）：Tripo 車体では同じ寸法でも貫通が再発したため再調整。床板の後端 -1.5→-1.44、左右内張りの後端 -1.5→-1.10
@@ -1525,6 +1529,8 @@ export function buildPlayerCar() {
   //  バイザーはガラス上端の内側（y 1.341〜1.363, z 0.10〜0.38＝ガラス面から2cm以上内側、
   //  天井内張りの前端 z=0.07 のすぐ前）へ、ミラーは z 0.34〜0.38（ガラス面から4cm以上内側）へ
   //  戻し、支柱・バイザーの付け根も車内に収めた。
+  // 修正131（v0.9.33）：kei-hatch 車体でも同じ寸法が成り立つことを実測で確認済み
+  //  （ガラス面は x±0.25・y1.35 で z=0.410、バイザー前端 0.38 はその内側。中央 y1.28〜1.35 は z 0.578〜0.442）。
   const zFt = p.L / 2 - p.wsT;
   interior.box(-0.11, p.H - 0.22, zFt + 0.22, 0.11, p.H - 0.15, zFt + 0.26, { c: [0.1, 0.1, 0.1] });
   interior.beam([0, p.H - 0.115, zFt + 0.16], [0, p.H - 0.15, zFt + 0.235], 0.012, { c: [0.12, 0.12, 0.12] }); // ミラーの支柱（天井から）
@@ -1542,7 +1548,7 @@ export function buildPlayerCar() {
   steer.beam([0, 0, 0.02], [0, 0, 0.35], 0.03, { c: [0.1, 0.1, 0.1] });
   needle.box(-0.003, 0, -0.002, 0.003, 0.055, 0.002, { c: [1, 0.3, 0.1], mat: 5 });
   const meterGlow = new GB(); meterGlow.quadN([dx - 0.07, belt - 0.095, zD - 0.653], [dx + 0.07, belt - 0.095, zD - 0.653], [dx + 0.07, belt + 0.045, zD - 0.653], [dx - 0.07, belt + 0.045, zD - 0.653], [0, 0, -1], { c: [0.2, 1, 0.45], mat: 8 }); // エコ運転中のグリーン照明
-  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, 0.04], /* 修正129：旧 [dx, 1.2, -0.51]。修正113・114：旧 [dx, 1.16, -0.42]（座面より前に浮いていた） */ wheelPos: [[-0.585, 1.129, 1], [0.585, 1.129, 1], [-0.551, -1.137, 0], [0.551, -1.137, 0]], steerPos: [dx, 0.85, 0.4], meterGlow, meterPos: [dx, belt - 0.025, zD - 0.656] }; // 修正129：steerPos z -0.15→0.40、meterPos も zD 基準に連動。修正114：旧 steerPos [dx, belt-0.19, zW-0.76]、meterPos [dx, belt+0.03, zW-0.656]
+  return { p, body, glass, interior, wheel: wheelG, wheelR, steer, needle, driverX: dx, eye: [dx, 1.2, 0.26], /* 修正131：前席 +0.22 前進に連動（旧 0.04）。頭は前窓開口（z -0.05〜0.62）の中に収まる */ wheelPos: [[-0.6525, 1.175, 1], [0.6525, 1.175, 1], [-0.6475, -1.28, 0], [0.6475, -1.28, 0]], steerPos: [dx, 0.85, 0.58], meterGlow, meterPos: [dx, belt - 0.025, zD - 0.656] }; // 修正131：wheelPos は kei-hatch 実測（前 ±0.6525/z 1.175、後 ±0.6475/z -1.28）、steerPos z 0.40→0.58（eye→ハンドル 0.32、ハンドル→メーター 0.07）
 }
 
 // v0.5.1 セミトレーラー：トラクタ（けん引車）は buildHull に車長 tL で作り、トレーラー（バン型・後3軸）は別メッシュ。描画時に連結角を付けて並べる
