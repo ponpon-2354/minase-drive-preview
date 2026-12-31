@@ -1,32 +1,32 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.33';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.33';
-import { GB } from './geo.js?v=0.9.33';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.33';
-import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.33';
-import { Player, SmartAssist } from './player.js?v=0.9.33';
-import { Traffic } from './traffic.js?v=0.9.33';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.33';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.33';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.33';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.33';
-import { districtCoverage } from './districts.js?v=0.9.33';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.33';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.33';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.33';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.33';
-import { Cutscene } from './cutscene.js?v=0.9.33';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.33';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.33';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.33';
-import { LDMusic } from './ld_music.js?v=0.9.33';
-import { ambienceSeason } from './ld_world.js?v=0.9.33';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.33';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.33';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.33';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.33';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.33';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.33';
+import { Renderer } from './renderer.js?v=0.9.34';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.34';
+import { GB } from './geo.js?v=0.9.34';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.34';
+import { buildPlayerCar, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer } from './carmodels.js?v=0.9.34';
+import { Player, SmartAssist } from './player.js?v=0.9.34';
+import { Traffic } from './traffic.js?v=0.9.34';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.34';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.34';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.34';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.34';
+import { districtCoverage } from './districts.js?v=0.9.34';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.34';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.34';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.34';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.34';
+import { Cutscene } from './cutscene.js?v=0.9.34';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.34';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES } from './passengers.js?v=0.9.34';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.34';
+import { LDMusic } from './ld_music.js?v=0.9.34';
+import { ambienceSeason } from './ld_world.js?v=0.9.34';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.34';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.34';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.34';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.34';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.34';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.34';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -102,7 +102,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.33', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.34', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -503,7 +503,7 @@ function finishBench() {
   bench = null; player.reset(START.x, START.z, START.yaw); state = 'pause'; show('pause'); setHud(false);
   $('benchOut').textContent = txt; $('bench').classList.add('on');
 }
-function startDrive() { state = 'drive'; show(null); setHud(true); markToggles(); toast('水瀬市へようこそ　' + MIRA_COLORS[color].name + ' のミライース'); }
+function startDrive() { state = 'drive'; show(null); setHud(true); markToggles(); toast('水瀬市へようこそ　' + MIRA_COLORS[color].name + ' のプリウス'); }
 function openMap() { if (state !== 'drive') return; state = 'map'; show('map'); setHud(false); $('mapClear').hidden = !!LD; $('mapMsg').textContent = LD ? '長距離ドライブの路線図（休憩施設と目的地）' : '地図をドラッグで移動・ピンチ/ホイールで拡大。タップで目的地を設定'; nav.open(MM, MMX0, MMZ0, MMS); }
 function closeMap() { nav.close(); state = 'drive'; show(null); setHud(true); }
 function pause() { if (state !== 'drive') return; state = 'pause'; show('pause'); setHud(false); pauseInfo(); }
@@ -1114,7 +1114,7 @@ let ldPv = null;
 function driverText() { return `${AGES[driver.age]}・${SEXES[driver.sex]}・${OUTFITS[driver.outfit]}`; }
 function openLDSet(preset) {
   state = 'ldset'; show('ldset'); setHud(false);
-  if (!ldSetup) ldSetup = new LDSetup({ $, driverText, driver: () => ({ ...driver }), carText: () => `ミライース（${MIRA_COLORS[color].name}）`,
+  if (!ldSetup) ldSetup = new LDSetup({ $, driverText, driver: () => ({ ...driver }), carText: () => `プリウス（${MIRA_COLORS[color].name}）`,
     onChange: cfg => buildLDPreview(cfg), onStart: cfg => startLD(cfg, null), onBack: () => { state = 'title'; show('title'); } });
   ldSetup.open(preset); buildLDPreview(ldSetup.cfgOut());
 }
