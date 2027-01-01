@@ -123,7 +123,7 @@ const STUB_G = new Proxy(function () { }, { get: (t, k) => typeof k === 'symbol'
 function place(city, x, z, yaw, w, d, fn, kind = 'b') { // 回転した建物の当たり判定（AABB）と描画登録。配置台帳で重なる場合は棄却して false
   const c = Math.cos(yaw), s = Math.sin(yaw), cx = x + s * d / 2, cz = z + c * d / 2, bb = aabb(cx, cz, yaw, w, d);
   const fp = { cx, cz, hw: w / 2, hd: d / 2, yaw: -yaw };
-  if (city.footprints.hit(fp).length) { city.add(cx, cz, () => fn(STUB_G)); return false; }
+  if (city.footprints.hit(fp).length) { city.add(cx, cz, () => fn(STUB_G)); city.shrubPatch(fp, 'place-overlap'); return false; } // S12：棄却した跡は低木で埋める（既存建物にかかる点は置かない。建物ではない）
   city.footprints.add(fp, { gen: 'place', kind, site: { x0: bb.x0, z0: bb.z0, x1: bb.x1, z1: bb.z1 } });
   // v0.6 斜めの建物は外接AABB1個だと角が曲線道路にはみ出して「見えない壁」になるため、外周を約3m角のセルに分けて当たり判定を置く
   const ax = Math.abs(Math.sin(2 * yaw)) < 0.02;
@@ -641,6 +641,7 @@ export function districtCoverage(city, step = 4) {
     if (!k) for (const l of city.dLanes || []) if (l.axis === 'ns' ? Math.abs(x - l.c) < 2.5 && z >= l.a && z <= l.b : Math.abs(z - l.c) < 2.5 && x >= l.a && x <= l.b) { k = 'lane'; break; }
     if (!k) for (const r of city.usedRects) if (inR(r, x, z)) { k = 'facility'; break; }
     if (!k) for (const r of city.dFilled || []) if (inR(r, x, z)) { k = r.k === 'g' ? 'green' : 'parcel'; break; }
+    if (!k) for (const r of city.fillerRects || []) if (inR(r, x, z)) { k = 'green'; break; } // S12 穴埋めの低木（建物ではない）
     if (!k && [...city.query(x, z, 1)].length) k = 'parcel';
     cnt[k || 'empty']++;
   }

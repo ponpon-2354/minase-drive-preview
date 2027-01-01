@@ -747,7 +747,7 @@ export class City {
   house(pr, side, R, cl = null, end = null) {
     const f = this.frame(pr, side), D = Math.min(f.D, 20), set = D > 14 ? 5.4 : 3.0, setOld = D > 14 ? 5.4 : 2.2; // 浅い区画のセットバックは 2.2→3.0（v0.9.37 S6）。乱数消費は旧値（setOld）で判定して保つ
     const depth = Math.min(9.5, D - set - 1), depthOld = Math.min(9.5, D - setOld - 1), w0 = set, w1 = set + depth, [m0, m1] = this.endMargins(f.F, end, 5), u0 = m0, u1 = f.F - m1, uO0 = 1.0, uO1 = f.F - 1.0; // 乱数判定は旧余白（uO）で行い、区画割りを保つ
-    if (depthOld < 4 || uO1 - uO0 < 5) return;
+    if (depthOld < 4 || uO1 - uO0 < 5) { if (!this.dry) this.shrubPatch({ cx: (pr.x0 + pr.x1) / 2, cz: (pr.z0 + pr.z1) / 2, hw: (pr.x1 - pr.x0) / 2, hd: (pr.z1 - pr.z0) / 2, yaw: 0 }, 'house-narrow'); return; }
     const b = this.frect(f, u0, u1, w0, w1), bOld = this.frect(f, uO0, uO1, setOld, setOld + depthOld);
     if (this.railBlock(this.frect(f, 0, f.F, 0, f.D))) return;
     const floors = R() < 0.82 ? 2 : 1, H = floors * 2.8;
@@ -763,7 +763,7 @@ export class City {
     const fenceT = R() < 0.6 ? 0 : R() < 0.5 ? 1 : 2; // 0=ブロック塀 1=生垣 2=アルミフェンス
     const rcM = rc;
     const side2 = f.W(f.F - 0.6, w0 + depth * 0.6), side3 = f.W(0.5, w0 + depth * 0.4), back = f.W(f.F * 0.5, w1 + 0.4);
-    const wasDry = this.dry, veto = depth < 4 || this.roadHit(b, 0.3) || (end && ((end[0] && u0 < 3.0) || (end[1] && f.F - u1 < 3.0))); if (veto) this.dry = true; // 道路帯にかかる・浅すぎる・角の余裕 3m を確保できない敷地は登録と描画だけ抑止（乱数は引き終え済み）
+    const wasDry = this.dry, rh = this.roadHit(b, 0.3), vEnd = !!(end && ((end[0] && u0 < 3.0) || (end[1] && f.F - u1 < 3.0))), veto = depth < 4 || rh || vEnd; if (veto) this.dry = true; // 道路帯にかかる・浅すぎる・角の余裕 3m を確保できない敷地は登録と描画だけ抑止（乱数は引き終え済み）
     if (!this.dry && vacant) this.stats.vacant = (this.stats.vacant || 0) + 1;
     this.addBox(b.x0, b.z0, b.x1, b.z1);
     if (car && !this.dry) { this.addCarBox(carP[0], carP[1], carYaw, carM); this.addDriveway(this.frect(f, f.F * 0.5 - 1.8, f.F * 0.5 + 1.8, -4.3, 0.2)); }
@@ -802,6 +802,7 @@ export class City {
       }
     });
     this.dry = wasDry;
+    if (veto && !wasDry) this.shrubPatch({ cx: (pr.x0 + pr.x1) / 2, cz: (pr.z0 + pr.z1) / 2, hw: (pr.x1 - pr.x0) / 2, hd: (pr.z1 - pr.z0) / 2, yaw: 0 }, rh ? 'house-roadHit' : vEnd ? 'house-endMargin' : 'house-shallow'); // S12：建物を置けなかった区画は低木で埋める（建物ではない）
   }
   // 矩形 b が直線道路の帯（ext+m、端は半円）・曲線道路の帯（corridors、lane除く）にかかるか
   roadHit(b, m = 0.3) {
@@ -837,7 +838,7 @@ export class City {
     const floors = Math.min(fmax, 2 + (R() < 0.4 ? 1 : 0)), fh = floorHeight(2.9, R), H = floors * fh;
     const ap = pickApt(R), c = ap.wall, rc = ap.roof; // 壁・屋根は palette.js から
     const stairTower = (f.F - 2) >= 10 && R() < 0.5; // 階段室塔（RC風）と外廊下＋外階段（軽量鉄骨風）を出し分け
-    const wasDry = this.dry; if (this.roadHit(b, 0.3)) this.dry = true; // 道路帯にかかるなら登録・描画だけ抑止（抽選は回す）
+    const wasDry = this.dry, rhA = this.roadHit(b, 0.3); if (rhA) this.dry = true; // 道路帯にかかるなら登録・描画だけ抑止（抽選は回す）
     this.addBox(b.x0, b.z0, b.x1, b.z1); if (!this.dry) this.stats.buildings++; b.h = H; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'apartment', 'apartment'); }
     const cars = [];
     for (let k = 0; k < Math.floor((f.F - 2) / 2.6); k++) if (R() < 0.6) { const m = pickFit(R, 'res', 4.7, 2.2); if (m) cars.push([f.W(1.5 + k * 2.6, 0.6 + m.L / 2), m, pickColor(m, R)]); } // アパートの駐車場：乗用車・軽だけ
@@ -877,6 +878,7 @@ export class City {
       for (const [p, m, cc] of cars) this.bakeCar(g.det, m, cc, p[0], p[1], yaw);
     });
     this.dry = wasDry;
+    if (rhA && !wasDry) this.shrubPatch({ cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, hw: (b.x1 - b.x0) / 2, hd: (b.z1 - b.z0) / 2, yaw: 0 }, 'apartment-roadHit');
   }
   tsukiParking(pr, side, R) {
     const f = this.frame(pr, side);
@@ -896,7 +898,7 @@ export class City {
     const b = this.frect(f, u0, u1, w0, w1), R = o.R;
     if (b.x1 - b.x0 < 2 || b.z1 - b.z0 < 2 || this.railBlock(b)) return null;
     const fh0 = o.fh0 ?? o.fh, H = fh0 + o.floors * o.fh;
-    const wasDry = this.dry; if (this.roadHit(b, 0.3)) this.dry = true;
+    const wasDry = this.dry, rhB = this.roadHit(b, 0.3); if (rhB) this.dry = true;
     this.addBox(b.x0, b.z0, b.x1, b.z1); if (!this.dry) this.stats.buildings++; b.h = H; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'building', 'building'); }
     const n = [-f.inv[0], 0, -f.inv[1]];
     const items = [];
@@ -967,6 +969,7 @@ export class City {
       if (o.public) { for (let k = 0; k < 3; k++) { const q = f.W(u0 + 3 + k * 2.2, w0 - 4); g.det.cyl(q[0], 0, q[1], 0.05, 8, 4, { c: [0.85, 0.85, 0.85] }); g.det.cbox(q[0] + 0.6, 7.4, q[1], 1.2, 0.8, 0.02, { c: [[0.95, 0.95, 0.95], [0.2, 0.4, 0.75], [0.85, 0.25, 0.25]][k] }); } const q = f.W(u1 - 4, w0 - 3); g.det.panel(q[0] - 1, q[1], q[0] + 1, q[1], 0.8, 2.0, 0.03, n, { c: [1, 1, 1], lay: L.POSTER }); }
     });
     this.dry = wasDry;
+    if (rhB && !wasDry) this.shrubPatch({ cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, hw: (b.x1 - b.x0) / 2, hd: (b.z1 - b.z0) / 2, yaw: 0 }, 'building-roadHit');
     return b;
   }
   // 駐車場（静的に駐車車両を焼き込む。aiEdgeがあればNPCが利用できる）
@@ -1048,6 +1051,22 @@ export class City {
       }
     }
     return false;
+  }
+  // v0.9.37 S12 穴埋め：棄却・置換で建物が置けなかった区画へ低木（高さ0.9m）を点在させる。建物ではない：mm.blds・配置台帳・当たり判定へは登録せず、乱数 R も使わない（自前の rng）。
+  // 角地でも見通しを妨げない低木のみ。道路帯（余裕0.6m）・既存建物にかかる点は置かない。rect は {cx,cz,hw,hd,yaw}（footprint と同じ約束）。route は件数集計用
+  shrubPatch(rect, route) {
+    if (this.dry) return 0;
+    const c = Math.cos(rect.yaw || 0), s = Math.sin(rect.yaw || 0), Rn = rng((rect.cx * 13 + rect.cz * 7) | 0), pts = [];
+    for (let u = -rect.hw + 1.0; u <= rect.hw - 1.0 + 1e-6; u += 2.4) for (let v = -rect.hd + 1.0; v <= rect.hd - 1.0 + 1e-6; v += 2.4) {
+      const x = rect.cx + c * u - s * v, z = rect.cz + s * u + c * v, q = { x0: x - 0.8, z0: z - 0.8, x1: x + 0.8, z1: z + 0.8 };
+      if (this.roadHit(q, 0.6) || this.footprints.hit({ cx: x, cz: z, hw: 0.8, hd: 0.8, yaw: 0 }).length || this.corridorHit(q)) continue;
+      pts.push([x, z, 0.85 + Rn() * 0.3, 0.7 + Rn() * 0.3]);
+    }
+    if (!pts.length) return 0;
+    this.add(rect.cx, rect.cz, g => { for (const [x, z, w, h] of pts) g.det.cbox(x, h / 2, z, w, h, w, { c: [0.3 + (w - 0.85) * 0.3, 0.5, 0.27], lay: L.TREE }); });
+    const fr = this.fillerRects || (this.fillerRects = []); for (const [x, z] of pts) fr.push({ x0: x - 1.4, x1: x + 1.4, z0: z - 1.4, z1: z + 1.4, k: 'g' });
+    const st = this.stats.filler || (this.stats.filler = {}); st[route] = (st[route] || 0) + 1;
+    return pts.length;
   }
   greenStrip(pr) { // 植栽帯（芝・低木・高木）。広いところは木を植えて緑地らしくする
     const w = pr.x1 - pr.x0, d = pr.z1 - pr.z0, R = rng((pr.x0 * 13 + pr.z0 * 7) | 0), trees = [];
