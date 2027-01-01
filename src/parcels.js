@@ -1,6 +1,6 @@
 // 敷地割り（設計書 5.2）。純関数：帯状の街区（道路沿い長さ F）を、用途・era・種から区画リストに切る
 // 乱数は座標から作る種（6章：salt, ix, iz）で呼び出し側が rng を作って渡す。大域カウンタに依存しない
-import { ERA_KEYS, pickEraIdx, clusterPalette } from './palette.js?v=0.9.36';
+import { ERA_KEYS, pickEraIdx, clusterPalette } from './palette.js?v=0.9.37';
 
 export function hash32(a) { a = Math.imul(a ^ a >>> 16, 0x85ebca6b); a = Math.imul(a ^ a >>> 13, 0xc2b2ae35); return (a ^ a >>> 16) >>> 0; }
 // seed(salt, ix, iz) = hash32(salt*73856093 ^ ix*19349663 ^ iz*83492791)（6章）
