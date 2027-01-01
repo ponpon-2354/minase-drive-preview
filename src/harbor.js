@@ -1,11 +1,11 @@
 // 水瀬漁港（計画 3.5 / C3）：岸壁・防波堤（西・東）・灯台（夜間点滅）・漁船・魚市場・水産加工場・漁協・製氷工場
 // 位置正本：bounds.js の HARBOR（x 1560〜1840, z 2700）。BW1/BW2 許可帯は未登録のため防波堤上は走行不可とし、岸壁縁には衝突壁を置く
-import { L } from './textures.js?v=0.9.41';
-import { rng } from './math.js?v=0.9.41';
-import { HARBOR } from './bounds.js?v=0.9.41';
-import { txt } from './props.js?v=0.9.41';
-import { pickColor, pickFit } from './carmodels.js?v=0.9.41';
-import { SEA_Y, HARBOR_QUAY_Z, HARBOR_X0, HARBOR_X1 } from './coast.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { rng } from './math.js?v=0.9.42';
+import { HARBOR } from './bounds.js?v=0.9.42';
+import { txt } from './props.js?v=0.9.42';
+import { pickColor, pickFit } from './carmodels.js?v=0.9.42';
+import { SEA_Y, HARBOR_QUAY_Z, HARBOR_X0, HARBOR_X1 } from './coast.js?v=0.9.42';
 
 const SALT_HARBOR = 0x3C30;
 

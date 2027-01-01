@@ -1,10 +1,10 @@
 // 首都高 山手トンネル → 4号新宿線 → 中央道（調布ICまで）。西向きなので右（u<0）が北。
-import { L } from './textures.js?v=0.9.41';
-import { rng } from './math.js?v=0.9.41';
-import { kit, K } from './shuto_kit.js?v=0.9.41';
-import { plazaEdge } from './shuto_toll.js?v=0.9.41';
-import { groundAt } from './shuto_ground.js?v=0.9.41';
-import { inRealSection } from './plateau_sections.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { rng } from './math.js?v=0.9.42';
+import { kit, K } from './shuto_kit.js?v=0.9.42';
+import { plazaEdge } from './shuto_toll.js?v=0.9.42';
+import { groundAt } from './shuto_ground.js?v=0.9.42';
+import { inRealSection } from './plateau_sections.js?v=0.9.42';
 
 // 左右とも汎用の街並みは使わず、ここで置く
 export const reservedWest = s => s > K(27.5) - 25;
@@ -100,7 +100,23 @@ export function buildWest(w) {
 
   // ───────── 初台〜西新宿：右手の副都心 ─────────
   // 東京オペラシティ（丸い頂部を持つ板状の超高層）
-  place(K(27.64), gb => { const x = -46, y = -9; bx(gb, x, y, 0, 20, 150, 34, [.82, .8, .74], 'OFFICE'); for (let i = 0; i < 6; i++) { const a = i / 6 * 1.4; bx(gb, x, 141 + i * 2.2, 0, 20 * Math.cos(a), 2.3, 34, [.74, .72, .68]); } bx(gb, x + 3, y, 30, 24, 24, 24, [.7, .66, .6], 'OFFICE2'); }, true);
+  place(K(27.64), gb => {
+    const x = -46, y = -9; bx(gb, x, y, 0, 20, 150, 34, [.82, .8, .74], 'OFFICE');
+    // 既存6段の幅と高さを断面の節点にして、段差のない丸屋根にする。
+    const roof = { c: [.74, .72, .68] };
+    let r = 10, h = 141;
+    for (let i = 0; i < 6; i++) {
+      const next = 10 * Math.cos(i / 6 * 1.4), top = 141 + i * 2.2 + 2.3;
+      const len = Math.hypot(top - h, r - next);
+      for (const d of [-1, 1]) {
+        const z = d * 17, a = x + d * r, b = x + d * next;
+        gb.quadN([a,h,-17], [a,h,17], [b,top,17], [b,top,-17], [d*(top-h)/len,(r-next)/len,0], roof);
+        gb.quadN([x-r,h,z], [x+r,h,z], [x+next,top,z], [x-next,top,z], [0,0,d], roof);
+      }
+      r = next; h = top;
+    }
+    gb.flat(x-r, -17, x+r, 17, h, roof);
+    bx(gb, x + 3, y, 30, 24, 24, 24, [.7, .66, .6], 'OFFICE2'); }, true);
   // 新宿パークタワー（高さの違う3棟と三角屋根）
   place(K(27.82), gb => { for (const [z, h] of [[-17, 160], [0, 144], [17, 126]]) { bx(gb, -76, -9, z, 22, h, 16, [.62, .66, .7], 'OFFICE'); gb.gable(-87, z - 8, -65, z + 8, h - 9, 13, { c: [.4, .52, .5], tw: 2, gc: [.62, .66, .7] }); } }, true);
   // 東京都庁：下部は一体、上で二本に分かれ、丸いアンテナが付く
@@ -223,7 +239,9 @@ export function buildWest(w) {
   for (const [a, b, sides] of [[34.97, 35.55, [1, -1]], [35.55, 36.3, [1]], [37.9, 38.9, [1, -1]], [39.1, 40.88, [1]]]) along(a, b, 10, (g, s, e) => {
     for (const sd of sides) {
       face(g, s, e, sd * 10.55, 0, 1.7, { c: [.82, .82, .78] });
-      face(g, s, e, sd * 10.7, 1.7, 8.4, { c: [1.05, 1, .86], lay: L.METAL });
+      // f036〜038の片側区間では白い腰壁と暗い上板を分ける。
+      const panel = sides.length === 1 ? [.55, .55, .5] : [1.05, 1, .86];
+      face(g, s, e, sd * 10.7, 1.7, 8.4, { c: panel, lay: L.METAL });
       face(g, s, e, sd * 11.2, -1.5, 8.4, { c: [.55, .55, .5] }); // 裏側
       g.s.beam(P(s, sd * 10.6, 8.4), P(e, sd * 10.6, 8.4), .22, { c: [.5, .52, .5] });
       g.s.beam(P(s, sd * 10.55, 4.9), P(e, sd * 10.55, 4.9), .1, { c: [.52, .52, .48] });

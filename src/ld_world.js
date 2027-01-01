@@ -4,79 +4,79 @@
 // 距離と時間の約束（第5章）：ゲーム内の時間は現実の32倍（現実45分＝ゲーム内24時間）。
 // 道路の実距離も 1/32 に縮めて作り、表示する距離は「実距離×32」。時速80kmで走ると表示上も時速80kmで、
 // 本線12,500m（表示400km）を5時間（現実9分22秒）で走り切り、09:00出発なら14:00に着く。
-import { GB } from './geo.js?v=0.9.41';
-import { L, FONT, DYN_COURSE } from './textures.js?v=0.9.41';
-import { City, CH } from './city.js?v=0.9.41';
-import { rng, clamp, lerp } from './math.js?v=0.9.41';
-import { Route, projectMulti, makeRouteState } from './route.js?v=0.9.41';
-import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.41';
-import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.41';
-import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.41';
-import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.41';
-import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.41';
-import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.41';
-import { headingAt } from './shuto_line.js?v=0.9.41';
-import { buildJct, curveChevrons, jctMidS, closedBranches } from './shuto_jct.js?v=0.9.41';
-import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.41';
-import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.41';
-import { buildTakaido } from './shuto_takaido.js?v=0.9.41';
-import { buildS6, rampGap } from './shuto_s6.js?v=0.9.41';
-import { buildTown } from './shuto_town.js?v=0.9.41';
-import { buildDeco, takaidoOpen, wallH as wallH0 } from './shuto_deco.js?v=0.9.41';
-import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.41';
-import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.41';
-import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.41';
-import { buildInfill } from './shuto_infill.js?v=0.9.41';
-import { inRealSection } from './plateau_sections.js?v=0.9.41';
-import { drawPlateauLod2, resetPlateauChunkInfo } from './plateau_draw_lod2.js?v=0.9.41';
-import { PLATEAU_GEO_INDEX } from './plateau_geo_index.js?v=0.9.41';
-import { drawPlateauArea, resetPlateauGeoRegs } from './plateau_geo.js?v=0.9.41';
-import { buildMukojimaRoute, drawMukojima, mukojimaGround, MUKOJIMA_EDGE_ID, MUKOJIMA_SPEED, MUKOJIMA_NAME, MUKOJIMA_JOIN_S, MUKOJIMA_LEN } from './mukojima_edge.js?v=0.9.41';
-import { buildHanedaRoute, drawHaneda, hanedaGround, HANEDA_EDGE_ID, HANEDA_SPEED, HANEDA_NAME, HANEDA_JOIN_S, HANEDA_LEN } from './haneda_edge.js?v=0.9.41';
-import { buildDaibaRoute, drawDaiba, daibaGround, DAIBA_EDGE_ID, DAIBA_SPEED, DAIBA_NAME, DAIBA_JOIN_S, DAIBA_LEN } from './daiba_edge.js?v=0.9.41';
-import { buildC1NorthRoute, drawC1North, c1northGround, C1N_EDGE_ID, C1N_SPEED, C1N_NAME, C1N_LEN, C1N_JOIN_T, C1N_JOIN_E } from './c1north_edge.js?v=0.9.41';
-import { buildYogaRoute, drawYoga, yogaGround, YOGA_EDGE_ID, YOGA_SPEED, YOGA_NAME, YOGA_LEN, YOGA_JOIN_S } from './yoga_edge.js?v=0.9.41';
-import { buildMeguroRoute, drawMeguro, meguroGround, MEG_EDGE_ID, MEG_SPEED, MEG_NAME, MEG_LEN, MEG_JOIN_S } from './meguro_edge.js?v=0.9.41';
-import { buildIkebukuroRoute, drawIkebukuro, drawIkebukuroSigns, ikebukuroGround, IKE_EDGE_ID, IKE_SPEED, IKE_NAME, IKE_LEN } from './ikebukuro_edge.js?v=0.9.41';
-import { buildC2NWRoute, drawC2NW, c2nwGround, C2NW_EDGE_ID, C2NW_SPEED, C2NW_NAME, C2NW_LEN, C2NW_JOIN_S } from './c2nw_edge.js?v=0.9.41';
-import { buildC2EastRoute, drawC2East, c2eGround, C2E_EDGE_ID, C2E_SPEED, C2E_NAME, C2E_LEN } from './c2e_edge.js?v=0.9.41';
-import { buildC2SRoute, drawC2S, c2sGround, C2S_EDGE_ID, C2S_SPEED, C2S_NAME, C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.41';
-import { buildMisatoRoute, drawMisato, drawMisatoSigns, misatoGround, MISATO_EDGE_ID, MISATO_NAME, MISATO_LEN, MISATO_KAHEI_S } from './misato_edge.js?v=0.9.41';
-import { buildKawaguchiRoute, drawKawaguchi, drawKawaguchiSigns, kawaguchiGround, KAWAGUCHI_EDGE_ID, KAWAGUCHI_NAME, KAWAGUCHI_LEN, KAWAGUCHI_KAGA_S } from './kawaguchi_edge.js?v=0.9.41';
-import { buildIkebukuroNorthRoute, drawIkebukuroNorth, drawIkebukuroNorthSigns, ikebukuroNorthGround, IKE_NORTH_EDGE_ID, IKE_NORTH_NAME, IKE_NORTH_SPEED, IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.41';
-import { buildOmiyaRoute, drawOmiya, omiyaGround, OMIYA_EDGE_ID, OMIYA_NAME, OMIYA_SPEED, OMIYA_LEN } from './omiya_edge.js?v=0.9.41';
-import { buildS2Route, drawS2, drawS2Signs, s2Ground, S2_EDGE_ID, S2_NAME, S2_SPEED, S2_LEN } from './s2_edge.js?v=0.9.41';
-import { buildAquaRoute, drawAqua, drawAquaSigns, aquaGround, AQUA_EDGE_ID, AQUA_NAME, AQUA_SPEED, AQUA_LEN, AQUA_JOIN_S } from './aqua_edge.js?v=0.9.41';
-import { buildK1Route, drawK1, drawK1Signs, k1Ground, K1_EDGE_ID, K1_NAME, K1_LEN, K1_SLOW_S } from './k1_edge.js?v=0.9.41';
-import { buildK3Route, drawK3, drawK3Signs, k3Ground, K3_EDGE_ID, K3_NAME, K3_LEN, K3_SLOW_E } from './k3_edge.js?v=0.9.41';
-import { buildRampERoute, drawRampE, ishikawachoRampGround, RAMPE_LEN, K3_RAMP_SPEED, ISHIKAWACHO_RAMP_NAME } from './ishikawacho_ramp_edge.js?v=0.9.41';
-import { RAMPE_GORE_S } from './ishikawacho_ramp_center.js?v=0.9.41';
-import { buildRampCRoute, buildRampDRoute, drawRampC, drawRampD, daishiRampGround, RAMPC_LEN, RAMPD_LEN, DAISHI_RAMP_SPEED, DAISHI_RAMP_NAME } from './daishi_ramp_edge.js?v=0.9.41';
-import { buildK5Route, drawK5, drawK5Signs, k5Ground, K5_EDGE_ID, K5_NAME, K5_SPEED, K5_GORE_S, K5_LEN } from './k5_edge.js?v=0.9.41';
-import { buildK5RampERoute, buildK5RampFRoute, buildK5RampGRoute, buildK5RampHRoute, buildK5RampIRoute, buildK5RampJRoute, buildK5RampKRoute, drawK5RampE, drawK5RampF, drawK5RampG, drawK5RampH, drawK5RampI, drawK5RampJ, drawK5RampK, k5RampGround, K5RE_LEN, K5RF_LEN, K5RG_LEN, K5RH_LEN, K5RI_LEN, K5RJ_LEN, K5RK_LEN, K5_RAMP_SPEED, K5_RAMP_NAME, K5_DAIKOKU_RAMP_NAME } from './k5_ramp_edge.js?v=0.9.41';
-import { buildK7Route, drawK7, drawK7Signs, k7Ground, K7_EDGE_ID, K7_NAME, K7_SPEED, K7_GORE_L_S, K7_GORE_M_S, K7_LEN } from './k7_edge.js?v=0.9.41';
-import { buildK2Route, drawK2, drawK2Signs, k2Ground, K2_EDGE_ID, K2_NAME, K2_SPEED } from './k2_edge.js?v=0.9.41';
-import { buildK2RampPRoute, buildK2RampQRoute, buildK2RampRRoute, drawK2RampP, drawK2RampQ, drawK2RampR, k2RampGround, K2_RAMP_NAME, K2_RAMP_SPEED, K2RP_LEN, K2RQ_LEN, K2RR_LEN } from './k2_ramp_edge.js?v=0.9.41';
-import { K2_GORE_P_S, K2_GORE_QR_S } from './k2_ramp_center.js?v=0.9.41';
-import { buildK7RampLRoute, buildK7RampM1Route, buildK7RampM2Route, buildK7RampNRoute, buildK7RampORoute, drawK7RampL, drawK7RampM1, drawK7RampM2, drawK7RampN, drawK7RampO, k7RampGround, K7RL_LEN, K7RM1_LEN, K7RM2_LEN, K7RN_LEN, K7RO_LEN, K7_RAMP_SPEED, K7_RAMP_NAME } from './k7_ramp_edge.js?v=0.9.41';
-import { buildK6Route, drawK6, drawK6Signs, k6Ground, K6_EDGE_ID, K6_NAME, K6_SPEED, K6_LEN, K6_JOIN_S } from './k6_edge.js?v=0.9.41';
-import { buildShinjuku4Route, drawShinjuku4, drawShinjuku4Signs, shinjuku4Ground, SHINJUKU4_EDGE_ID, SHINJUKU4_SPEED, SHINJUKU4_NAME, SHINJUKU4_LEN, SHINJUKU4_JOIN_W} from './shinjuku4_edge.js?v=0.9.41';
-import { buildKeiyodouroRoute, drawKeiyodouro, keiyodouroGround, drawKeiyodouroSigns, KEIYODOURO_EDGE_ID, KEIYODOURO_NAME, KEIYODOURO_SPEED, KEIYODOURO_FAST_S, KEIYODOURO_FAST_E } from './keiyodouro_edge.js?v=0.9.41';
-import { buildToukantoRoute, drawToukanto, drawToukantoSigns, toukantoGround, TOUKANTO_EDGE_ID, TOUKANTO_NAME, TOUKANTO_SPEED, TOUKANTO_LEN } from './toukanto_edge.js?v=0.9.41';
-import { WANGAN_EAST_LEN, WANGAN_EAST_EDGE_ID, WANGAN_EAST_NAME, WANGAN_EAST_SLOW_S, WANGAN_EAST_SPEED1, WANGAN_EAST_SPEED2, wanganEastGround, buildWanganEastRoute, drawWanganEast } from './wangan_east_edge.js?v=0.9.41';
-import { buildRampARoute, buildRampBRoute, drawRampA, drawRampB, drawKomatsugawaSigns, rampGround, RAMPA_LEN, RAMPB_LEN, RAMP_SPEED, RAMP_NAME } from './komatsugawa_ramp_edge.js?v=0.9.41';
-import { buildYaesuRoute, drawYaesu, drawYaesuSigns, yaesuGround, YAESU_EDGE_ID, YAESU_SPEED, YAESU_NAME, YAESU_LEN } from './yaesu_edge.js?v=0.9.41';
-import { buildKKRoute, drawKK, drawKKSigns, kkGround, KK_EDGE_ID, KK_SPEED, KK_NAME, KK_LEN, KK_JOIN_S } from './kk_edge.js?v=0.9.41';
-import { buildHanedaSouthRoute, drawHanedaSouth, hanedaSouthGround, HANEDA_SOUTH_EDGE_ID, HANEDA_SOUTH_SPEED, HANEDA_SOUTH_NAME, HANEDA_SOUTH_LEN } from './haneda_south_edge.js?v=0.9.41';
-import { buildWanganBunkiRoute, drawWanganBunki, drawWanganBunkiSigns, bunkiGround, BUNKI_EDGE_ID, BUNKI_SPEED, BUNKI_LEN, BUNKI_TOKAI_S } from './wangan_bunki_edge.js?v=0.9.41';
-import { buildYashioRampRoute, drawYashioRamp, yashioRampGround, YASHIO_SPEED, YASHIO_NAME, YASHIO_LEN } from './yashio_ramp_edge.js?v=0.9.41';
-import { buildHarumiInEastRoute, buildHarumiInWestRoute, buildHarumiOutEastRoute, buildHarumiOutWestRoute, drawHarumiInEast, drawHarumiInWest, drawHarumiOutEast, drawHarumiOutWest, drawHarumiJctSigns, harumiRampGround, HIN_E_LEN, HIN_W_LEN, HOUT_E_LEN, HOUT_W_LEN, HARUMI_RAMP_SPEED, HARUMI_RAMP_NAME } from './harumi_ramp_edge.js?v=0.9.41';
-import { buildHarumiRoute, drawHarumi, harumiGround, HARUMI_EDGE_ID, HARUMI_SPEED, HARUMI_NAME } from './harumi_edge.js?v=0.9.41';
-import { buildKeiyoRoute, drawKeiyo, drawKeiyoSigns, keiyoGround, KEIYO_EDGE_ID, KEIYO_SPEED, KEIYO_NAME, KEIYO_LEN } from './keiyo_edge.js?v=0.9.41';
-import { buildC2KasaiRoute, drawC2Kasai, drawC2KasaiSigns, c2kGround, C2K_EDGE_ID, C2K_LEN, C2K_SPEED, C2K_NAME } from './c2kasai_edge.js?v=0.9.41';
-import { buildWanganRoute, drawWangan, wanganGround, WANGAN_EDGE_ID, WANGAN_SPEED, WANGAN_NAME, WANGAN_LEN, WANGAN_OI_S, WANGAN_WEST_SPEED } from './wangan_edge.js?v=0.9.41';
-import { buildFukagawaRoute, drawFukagawa, fukagawaGround, FUKAGAWA_EDGE_ID, FUKAGAWA_SPEED, FUKAGAWA_NAME, FUKAGAWA_JOIN_S, FUKAGAWA_LEN } from './fukagawa_edge.js?v=0.9.41';
-import { buildUenoRoute, drawUeno, uenoGround, UENO_EDGE_ID, UENO_SPEED, UENO_NAME, UENO_JOIN_S } from './ueno_edge.js?v=0.9.41';
+import { GB } from './geo.js?v=0.9.42';
+import { L, FONT, DYN_COURSE } from './textures.js?v=0.9.42';
+import { City, CH } from './city.js?v=0.9.42';
+import { rng, clamp, lerp } from './math.js?v=0.9.42';
+import { Route, projectMulti, makeRouteState } from './route.js?v=0.9.42';
+import { groundAt, buildGround, farGround, wetAt, trenchAt, HOLE_U } from './shuto_ground.js?v=0.9.42';
+import { buildC1, reservedC1 } from './shuto_c1.js?v=0.9.42';
+import { buildArakawa, reservedArakawa } from './shuto_arakawa.js?v=0.9.42';
+import { buildShibuya, reservedShibuya } from './shuto_shibuya.js?v=0.9.42';
+import { buildWest, reservedWest, forkOpen } from './shuto_west.js?v=0.9.42';
+import { buildRyogoku, reservedRyogoku, openRail } from './shuto_ryogoku.js?v=0.9.42';
+import { headingAt } from './shuto_line.js?v=0.9.42';
+import { buildJct, curveChevrons, jctMidS, closedBranches } from './shuto_jct.js?v=0.9.42';
+import { mainPiers, drawPier } from './shuto_pier.js?v=0.9.42';
+import { buildToll, plazaEdge, tollMarked } from './shuto_toll.js?v=0.9.42';
+import { buildTakaido } from './shuto_takaido.js?v=0.9.42';
+import { buildS6, rampGap } from './shuto_s6.js?v=0.9.42';
+import { buildTown } from './shuto_town.js?v=0.9.42';
+import { buildDeco, takaidoOpen, wallCuts, wallH } from './shuto_deco.js?v=0.9.42';
+import { buildStreet, rampBlocked } from './shuto_street.js?v=0.9.42';
+import { buildHakozaki, inHakozaki } from './shuto_hako.js?v=0.9.42';
+import { MODELS, pickColor, isCommercial, plateClass } from './carmodels.js?v=0.9.42';
+import { buildInfill } from './shuto_infill.js?v=0.9.42';
+import { inRealSection } from './plateau_sections.js?v=0.9.42';
+import { drawPlateauLod2, resetPlateauChunkInfo } from './plateau_draw_lod2.js?v=0.9.42';
+import { PLATEAU_GEO_INDEX } from './plateau_geo_index.js?v=0.9.42';
+import { drawPlateauArea, resetPlateauGeoRegs } from './plateau_geo.js?v=0.9.42';
+import { buildMukojimaRoute, drawMukojima, mukojimaGround, MUKOJIMA_EDGE_ID, MUKOJIMA_SPEED, MUKOJIMA_NAME, MUKOJIMA_JOIN_S, MUKOJIMA_LEN } from './mukojima_edge.js?v=0.9.42';
+import { buildHanedaRoute, drawHaneda, hanedaGround, HANEDA_EDGE_ID, HANEDA_SPEED, HANEDA_NAME, HANEDA_JOIN_S, HANEDA_LEN } from './haneda_edge.js?v=0.9.42';
+import { buildDaibaRoute, drawDaiba, daibaGround, DAIBA_EDGE_ID, DAIBA_SPEED, DAIBA_NAME, DAIBA_JOIN_S, DAIBA_LEN } from './daiba_edge.js?v=0.9.42';
+import { buildC1NorthRoute, drawC1North, c1northGround, C1N_EDGE_ID, C1N_SPEED, C1N_NAME, C1N_LEN, C1N_JOIN_T, C1N_JOIN_E } from './c1north_edge.js?v=0.9.42';
+import { buildYogaRoute, drawYoga, yogaGround, YOGA_EDGE_ID, YOGA_SPEED, YOGA_NAME, YOGA_LEN, YOGA_JOIN_S } from './yoga_edge.js?v=0.9.42';
+import { buildMeguroRoute, drawMeguro, meguroGround, MEG_EDGE_ID, MEG_SPEED, MEG_NAME, MEG_LEN, MEG_JOIN_S } from './meguro_edge.js?v=0.9.42';
+import { buildIkebukuroRoute, drawIkebukuro, drawIkebukuroSigns, ikebukuroGround, IKE_EDGE_ID, IKE_SPEED, IKE_NAME, IKE_LEN } from './ikebukuro_edge.js?v=0.9.42';
+import { buildC2NWRoute, drawC2NW, c2nwGround, C2NW_EDGE_ID, C2NW_SPEED, C2NW_NAME, C2NW_LEN, C2NW_JOIN_S } from './c2nw_edge.js?v=0.9.42';
+import { buildC2EastRoute, drawC2East, c2eGround, C2E_EDGE_ID, C2E_SPEED, C2E_NAME, C2E_LEN } from './c2e_edge.js?v=0.9.42';
+import { buildC2SRoute, drawC2S, c2sGround, C2S_EDGE_ID, C2S_SPEED, C2S_NAME, C2S_LEN, C2S_JOIN_S } from './c2s_edge.js?v=0.9.42';
+import { buildMisatoRoute, drawMisato, drawMisatoSigns, misatoGround, MISATO_EDGE_ID, MISATO_NAME, MISATO_LEN, MISATO_KAHEI_S } from './misato_edge.js?v=0.9.42';
+import { buildKawaguchiRoute, drawKawaguchi, drawKawaguchiSigns, kawaguchiGround, KAWAGUCHI_EDGE_ID, KAWAGUCHI_NAME, KAWAGUCHI_LEN, KAWAGUCHI_KAGA_S } from './kawaguchi_edge.js?v=0.9.42';
+import { buildIkebukuroNorthRoute, drawIkebukuroNorth, drawIkebukuroNorthSigns, ikebukuroNorthGround, IKE_NORTH_EDGE_ID, IKE_NORTH_NAME, IKE_NORTH_SPEED, IKE_NORTH_LEN } from './ikebukuro_north_edge.js?v=0.9.42';
+import { buildOmiyaRoute, drawOmiya, omiyaGround, OMIYA_EDGE_ID, OMIYA_NAME, OMIYA_SPEED, OMIYA_LEN } from './omiya_edge.js?v=0.9.42';
+import { buildS2Route, drawS2, drawS2Signs, s2Ground, S2_EDGE_ID, S2_NAME, S2_SPEED, S2_LEN } from './s2_edge.js?v=0.9.42';
+import { buildAquaRoute, drawAqua, drawAquaSigns, aquaGround, AQUA_EDGE_ID, AQUA_NAME, AQUA_SPEED, AQUA_LEN, AQUA_JOIN_S } from './aqua_edge.js?v=0.9.42';
+import { buildK1Route, drawK1, drawK1Signs, k1Ground, K1_EDGE_ID, K1_NAME, K1_LEN, K1_SLOW_S } from './k1_edge.js?v=0.9.42';
+import { buildK3Route, drawK3, drawK3Signs, k3Ground, K3_EDGE_ID, K3_NAME, K3_LEN, K3_SLOW_E } from './k3_edge.js?v=0.9.42';
+import { buildRampERoute, drawRampE, ishikawachoRampGround, RAMPE_LEN, K3_RAMP_SPEED, ISHIKAWACHO_RAMP_NAME } from './ishikawacho_ramp_edge.js?v=0.9.42';
+import { RAMPE_GORE_S } from './ishikawacho_ramp_center.js?v=0.9.42';
+import { buildRampCRoute, buildRampDRoute, drawRampC, drawRampD, daishiRampGround, RAMPC_LEN, RAMPD_LEN, DAISHI_RAMP_SPEED, DAISHI_RAMP_NAME } from './daishi_ramp_edge.js?v=0.9.42';
+import { buildK5Route, drawK5, drawK5Signs, k5Ground, K5_EDGE_ID, K5_NAME, K5_SPEED, K5_GORE_S, K5_LEN } from './k5_edge.js?v=0.9.42';
+import { buildK5RampERoute, buildK5RampFRoute, buildK5RampGRoute, buildK5RampHRoute, buildK5RampIRoute, buildK5RampJRoute, buildK5RampKRoute, drawK5RampE, drawK5RampF, drawK5RampG, drawK5RampH, drawK5RampI, drawK5RampJ, drawK5RampK, k5RampGround, K5RE_LEN, K5RF_LEN, K5RG_LEN, K5RH_LEN, K5RI_LEN, K5RJ_LEN, K5RK_LEN, K5_RAMP_SPEED, K5_RAMP_NAME, K5_DAIKOKU_RAMP_NAME } from './k5_ramp_edge.js?v=0.9.42';
+import { buildK7Route, drawK7, drawK7Signs, k7Ground, K7_EDGE_ID, K7_NAME, K7_SPEED, K7_GORE_L_S, K7_GORE_M_S, K7_LEN } from './k7_edge.js?v=0.9.42';
+import { buildK2Route, drawK2, drawK2Signs, k2Ground, K2_EDGE_ID, K2_NAME, K2_SPEED } from './k2_edge.js?v=0.9.42';
+import { buildK2RampPRoute, buildK2RampQRoute, buildK2RampRRoute, drawK2RampP, drawK2RampQ, drawK2RampR, k2RampGround, K2_RAMP_NAME, K2_RAMP_SPEED, K2RP_LEN, K2RQ_LEN, K2RR_LEN } from './k2_ramp_edge.js?v=0.9.42';
+import { K2_GORE_P_S, K2_GORE_QR_S } from './k2_ramp_center.js?v=0.9.42';
+import { buildK7RampLRoute, buildK7RampM1Route, buildK7RampM2Route, buildK7RampNRoute, buildK7RampORoute, drawK7RampL, drawK7RampM1, drawK7RampM2, drawK7RampN, drawK7RampO, k7RampGround, K7RL_LEN, K7RM1_LEN, K7RM2_LEN, K7RN_LEN, K7RO_LEN, K7_RAMP_SPEED, K7_RAMP_NAME } from './k7_ramp_edge.js?v=0.9.42';
+import { buildK6Route, drawK6, drawK6Signs, k6Ground, K6_EDGE_ID, K6_NAME, K6_SPEED, K6_LEN, K6_JOIN_S } from './k6_edge.js?v=0.9.42';
+import { buildShinjuku4Route, drawShinjuku4, drawShinjuku4Signs, shinjuku4Ground, SHINJUKU4_EDGE_ID, SHINJUKU4_SPEED, SHINJUKU4_NAME, SHINJUKU4_LEN, SHINJUKU4_JOIN_W} from './shinjuku4_edge.js?v=0.9.42';
+import { buildKeiyodouroRoute, drawKeiyodouro, keiyodouroGround, drawKeiyodouroSigns, KEIYODOURO_EDGE_ID, KEIYODOURO_NAME, KEIYODOURO_SPEED, KEIYODOURO_FAST_S, KEIYODOURO_FAST_E } from './keiyodouro_edge.js?v=0.9.42';
+import { buildToukantoRoute, drawToukanto, drawToukantoSigns, toukantoGround, TOUKANTO_EDGE_ID, TOUKANTO_NAME, TOUKANTO_SPEED, TOUKANTO_LEN } from './toukanto_edge.js?v=0.9.42';
+import { WANGAN_EAST_LEN, WANGAN_EAST_EDGE_ID, WANGAN_EAST_NAME, WANGAN_EAST_SLOW_S, WANGAN_EAST_SPEED1, WANGAN_EAST_SPEED2, wanganEastGround, buildWanganEastRoute, drawWanganEast } from './wangan_east_edge.js?v=0.9.42';
+import { buildRampARoute, buildRampBRoute, drawRampA, drawRampB, drawKomatsugawaSigns, rampGround, RAMPA_LEN, RAMPB_LEN, RAMP_SPEED, RAMP_NAME } from './komatsugawa_ramp_edge.js?v=0.9.42';
+import { buildYaesuRoute, drawYaesu, drawYaesuSigns, yaesuGround, YAESU_EDGE_ID, YAESU_SPEED, YAESU_NAME, YAESU_LEN } from './yaesu_edge.js?v=0.9.42';
+import { buildKKRoute, drawKK, drawKKSigns, kkGround, KK_EDGE_ID, KK_SPEED, KK_NAME, KK_LEN, KK_JOIN_S } from './kk_edge.js?v=0.9.42';
+import { buildHanedaSouthRoute, drawHanedaSouth, hanedaSouthGround, HANEDA_SOUTH_EDGE_ID, HANEDA_SOUTH_SPEED, HANEDA_SOUTH_NAME, HANEDA_SOUTH_LEN } from './haneda_south_edge.js?v=0.9.42';
+import { buildWanganBunkiRoute, drawWanganBunki, drawWanganBunkiSigns, bunkiGround, BUNKI_EDGE_ID, BUNKI_SPEED, BUNKI_LEN, BUNKI_TOKAI_S } from './wangan_bunki_edge.js?v=0.9.42';
+import { buildYashioRampRoute, drawYashioRamp, yashioRampGround, YASHIO_SPEED, YASHIO_NAME, YASHIO_LEN } from './yashio_ramp_edge.js?v=0.9.42';
+import { buildHarumiInEastRoute, buildHarumiInWestRoute, buildHarumiOutEastRoute, buildHarumiOutWestRoute, drawHarumiInEast, drawHarumiInWest, drawHarumiOutEast, drawHarumiOutWest, drawHarumiJctSigns, harumiRampGround, HIN_E_LEN, HIN_W_LEN, HOUT_E_LEN, HOUT_W_LEN, HARUMI_RAMP_SPEED, HARUMI_RAMP_NAME } from './harumi_ramp_edge.js?v=0.9.42';
+import { buildHarumiRoute, drawHarumi, harumiGround, HARUMI_EDGE_ID, HARUMI_SPEED, HARUMI_NAME } from './harumi_edge.js?v=0.9.42';
+import { buildKeiyoRoute, drawKeiyo, drawKeiyoSigns, keiyoGround, KEIYO_EDGE_ID, KEIYO_SPEED, KEIYO_NAME, KEIYO_LEN } from './keiyo_edge.js?v=0.9.42';
+import { buildC2KasaiRoute, drawC2Kasai, drawC2KasaiSigns, c2kGround, C2K_EDGE_ID, C2K_LEN, C2K_SPEED, C2K_NAME } from './c2kasai_edge.js?v=0.9.42';
+import { buildWanganRoute, drawWangan, wanganGround, WANGAN_EDGE_ID, WANGAN_SPEED, WANGAN_NAME, WANGAN_LEN, WANGAN_OI_S, WANGAN_WEST_SPEED } from './wangan_edge.js?v=0.9.42';
+import { buildFukagawaRoute, drawFukagawa, fukagawaGround, FUKAGAWA_EDGE_ID, FUKAGAWA_SPEED, FUKAGAWA_NAME, FUKAGAWA_JOIN_S, FUKAGAWA_LEN } from './fukagawa_edge.js?v=0.9.42';
+import { buildUenoRoute, drawUeno, uenoGround, UENO_EDGE_ID, UENO_SPEED, UENO_NAME, UENO_JOIN_S } from './ueno_edge.js?v=0.9.42';
 
 
 export const DIST_SCALE = 32, TIME_SCALE = 32; // 通常コース。首都高のみ SEASONS.shutoko.distScale を使用
@@ -947,14 +947,6 @@ export class LongWorld {
         else if (!tun) { if (season === 'shutoko') { const p=this.pos(s,side*9.6,.15),r=this.pos(e,side*9.6,.15),p2=this.pos(s,side*9.6,1.15),r2=this.pos(e,side*9.6,1.15); g.s.quadN(p,r,r2,p2,this.sideN(s,-side),{c:[.66,.68,.69]}); } else { const p = this.pos(s, u, 0.55), r = this.pos(e, u, 0.55); g.det.beam(p, r, 0.06, { c: [0.85, 0.86, 0.85] }); for (let t = s; t < e; t += 4) { const pp = this.pos(t, u); g.det.box(pp[0] - 0.05, pp[1], pp[2] - 0.05, pp[0] + 0.05, pp[1] + 0.75, pp[2] + 0.05, { c: [0.7, 0.7, 0.7] }); }
           if (W) { const a0 = this.pos(s, u, 0.62), b0 = this.pos(e, u, 0.62); g.det.beam(a0, b0, 0.05, { c: [1, 1, 1] }); } } }
       }
-      if (season === 'shutoko' && !tun && s0 >= 48671 && s0 < 50073) for(const side of [-1,1]) { // 高い壁は高井戸の掘割(33.5〜34.45km)だけ
-        if(takaidoOpen(s0+25,side))continue;
-        const u=side*10.25,p=this.pos(s,u,1.1),q=this.pos(e,u,1.1),p2=this.pos(s,u,5.6),q2=this.pos(e,u,5.6);
-        g.s.quadN(p,q,q2,p2,this.sideN(s,-side),{c:[.75,.79,.81]});
-        for(let t=s;t<e;t+=2.5)g.det.beam(this.pos(t,side*10.2,1.1),this.pos(t,side*10.2,5.6),.05,{c:[.55,.59,.61]});
-        g.det.beam(this.pos(s,side*10.15,3.4),this.pos(e,side*10.15,3.4),.07,{c:[.5,.54,.56]});
-        for(let t=s;t<e;t+=10){const c=this.pos(t,u,0);g.det.box(c[0]-.07,c[1],c[2]-.07,c[0]+.07,c[1]+5.9,c[2]+.07,{c:[.57,.61,.63]});}
-      }
     }
     // 橋：床版の下側・橋脚・下の川や谷の地面（道路の下まで続ける）
     if (br && season !== 'shutoko') for (let s = s0; s < s1; s += 10) { const e = s + 10;
@@ -1000,19 +992,41 @@ export class LongWorld {
     }
     // 首都高標準の低擁壁＋金属フェンス。住宅地の4号と高井戸直後は高い遮音壁。
     if(season==='shutoko'&&!tun){
-      const housing=(s0>=44821&&s0<48671)||(s0>=48671&&s0<49250);
-      // R7 中6：住宅区間の遮音壁は170m単位で高さを変え（低い所は沿道の屋根・緑が見える）、繰り返しの長さを崩す
-      const wallH=(t,side,h)=>housing?wallH0(t,side,h):h;
-      for(const side of [-1,1]){const u=side*(housing?10.25:10.05),height=housing?7.5:1.0;
-        for(let a0=s0;a0<s1-.01;a0+=5){const a1=Math.min(s1,a0+5); if(plazaEdge((a0+a1)/2,side)||rampGap((a0+a1)/2,side))continue; if(this.fac.some(f=>side===f.side&&this.dir*(a0-f.s)>-230&&this.dir*(a0-f.s)<420)) continue; // PAの出入口は開ける
-          const hh=takaidoOpen((a0+a1)/2,side)?1.0:wallH(a0,side,height), p=this.pos(a0,u,.15),q=this.pos(a1,u,.15),p2=this.pos(a0,u,hh),q2=this.pos(a1,u,hh);
-          if(!openRail((a0+a1)/2,side)) g.s.quadN(p,q,q2,p2,this.sideN(a0,-side),{c:housing?(hh<5?[.6,.68,.6]:hh<7?[.76,.72,.62]:[.68,.7,.7]):[.65,.67,.68]}); // 隅田川側は透ける高欄だけにして川面を見せる
-          if(housing&&hh>2){for(let t=a0;t<a1-.1;t+=2.5)g.det.beam(this.pos(t,side*10.2,1.05),this.pos(t,side*10.2,hh),.05,{c:[.5,.53,.54]});for(let v=0;v<Math.min(5,Math.max(0,Math.ceil((hh-1.25)/1.05)));v++)g.det.beam(this.pos(a0,u,1.25+v*1.05),this.pos(a1,u,1.25+v*1.05),.045,{c:[.48,.51,.52]});}
-          else g.det.beam(this.pos(a0,u,1.35),this.pos(a1,u,1.35),.07,{c:[.7,.72,.71]});
-        }
+      // 永福〜高井戸は住宅地と掘割を一枚の壁に統合。開口端で面を切る。
+      const cuts = s1 > wallCuts[0] && s0 < wallCuts[wallCuts.length-1]
+        ? wallCuts.filter(t => t > s0 && t < s1) : [];
+      for (const side of [-1, 1]) {
         const gate=t=>plazaEdge(t,side)||rampGap(t,side)||this.fac.some(f=>side===f.side&&this.dir*(t-f.s)>-230&&this.dir*(t-f.s)<420);
-        if(housing){for(let t=s0;t<s1;t+=10){if(gate(t)||takaidoOpen(t,side))continue;const c=this.pos(t,u,0);g.det.box(c[0]-.06,c[1],c[2]-.06,c[0]+.06,c[1]+wallH(t,side,height),c[2]+.06,{c:[.55,.57,.58]});}}
-        else {for(let t=s0;t<s1;t+=4){if(gate(t))continue;const c=this.pos(t,u,0);g.det.box(c[0]-.045,c[1],c[2]-.045,c[0]+.045,c[1]+1.45,c[2]+.045,{c:[.52,.54,.54]});}}
+        for (let a = s0; a < s1 - .01; a += 5) {
+          const end = Math.min(a + 5, s1);
+          for (let t = a, e; t < end; t = e) {
+            e = cuts.find(c => c > t && c < end) ?? end;
+            const mid = (t + e) / 2;
+            if (plazaEdge(mid,side) || rampGap(mid,side) || this.fac.some(f=>side===f.side&&this.dir*(t-f.s)>-230&&this.dir*(t-f.s)<420)) continue;
+            const h = wallH(mid, side), u = side * (h > 1 ? 10.25 : 10.05);
+            if (!openRail(mid,side)) {
+              const face = (lo, hi, mat) => g.s.quadN(this.pos(t,u,lo),this.pos(e,u,lo),this.pos(e,u,hi),this.pos(t,u,hi),this.sideN(t,-side),mat);
+              if (h === 7.5) {
+                face(.15, 1.25, {c:[.84,.83,.79]});
+                face(1.25, h, {c:[.68,.7,.7], lay:L.METAL});
+              } else face(.15, h, {c:h === 5.6 ? [.75,.79,.81] : [.65,.67,.68]});
+            }
+            if (h > 1) {
+              g.det.beam(this.pos(t,side*10.2,1.05),this.pos(t,side*10.2,h),.05,{c:[.5,.53,.54]});
+              const y = h === 5.6 ? 3.4 : 1.25;
+              g.det.beam(this.pos(t,u,y),this.pos(e,u,y),.045,{c:[.48,.51,.52]});
+            } else g.det.beam(this.pos(t,u,1.35),this.pos(e,u,1.35),.07,{c:[.7,.72,.71]});
+          }
+        }
+        for (let t = s0; t < s1;) {
+          const h = wallH(t, side), high = h > 1;
+          // 開口には buildDeco の金属防護柵が通る。
+          if (!gate(t) && !takaidoOpen(t, side)) {
+            const c = this.pos(t,side*(high?10.25:10.05),0), r = high ? .06 : .045;
+            g.det.box(c[0]-r,c[1],c[2]-r,c[0]+r,c[1]+(high?h:1.45),c[2]+r,{c:high?[.55,.57,.58]:[.52,.54,.54]});
+          }
+          t += high ? 10 : 4;
+        }
       }
       // 高架区間のツインアーム照明を両側に密配置。
       if(s0%60<50)for(const side of [-1,1])for(let ss=Math.ceil(s0/60)*60;ss<s1;ss+=60){if(plazaEdge(ss,side))continue;const base=this.pos(ss,side*10.5),top=[base[0],base[1]+8.2,base[2]],tip=this.pos(ss,side*5.2,8.2);g.det.beam(base,top,.12,{c:[.45,.47,.48]});g.det.beam(top,tip,.1,{c:[.48,.5,.5]});g.det.box(tip[0]-.28,tip[1]-.08,tip[2]-.28,tip[0]+.28,tip[1]+.08,tip[2]+.28,{c:ss>=44821?[1,.66,.24]:[1,.93,.78],mat:8});}

@@ -1,8 +1,8 @@
 // 箱崎PAのビル外観：JCTの左側を外壁と屋根で閉じた建物にする。ランプが建物に出入りする所は壁に開口を空ける。
 // 本線に沿う (s,u) で張るのでカーブでも車道に出ない（|u|>=14.5）。形は簡略（実物の外形は要確認）。
-import { L } from './textures.js?v=0.9.41';
-import { groundAt } from './shuto_ground.js?v=0.9.41';
-import { deckHit } from './shuto_pier.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { groundAt } from './shuto_ground.js?v=0.9.42';
+import { deckHit } from './shuto_pier.js?v=0.9.42';
 
 const K = km => km * 60000 / 41.3, U0 = 14.5, U1 = 66, S0 = -45, S1 = 85, MID = K(9.7);
 export const inHakozaki = (s, u) => s > MID + S0 - 8 && s < MID + S1 + 8 && u > U0 - 3 && u < U1 + 8;
@@ -16,26 +16,66 @@ export function buildHakozaki(w) {
   const wallC = { c: [.8, .79, .74] }, band = { c: [.62, .64, .62] }, glass = { c: [.9, .93, .95], lay: L.OFFICE2 }, dark = { c: [.12, .13, .15], mat: 18 };
   // 高さの帯：[下端, 上端, 材]。路面+8〜16 の正面は吹き抜けの駐車階（中の床と車は facility 側）
   const rows = [[gy, ry - 4, wallC], [ry - 4, ry - 3, band], [ry - 3, ry + 3, glass], [ry + 3, ry + 4, band], [ry + 4, ry + 8, glass], [ry + 8, ry + 9, band], [ry + 9, ry + 15, dark], [ry + 15, ry + 16, band], [ry + 16, ry + 22, wallC], [ry + 22, ry + 23, band], [ry + 23, ry + 29, wallC], [ry + 29, TOP + 1.2, band]];
+  // 道路幅を越えて張り出す門型橋脚の横梁。描画時に buildJct と同じ配置を参照する。
+  // 壁の線分を梁の長手・幅方向でクリップし、交差する梁の高さだけを除く。
+  let beams;
+  const wall = (g, s, u, e, v, N) => {
+    const a = P(s, u, 0), b = P(e, v, 0);
+    if (!beams && w._branchPiers) beams = w._branchPiers.filter(p => !w._jctHidden?.has(p.own[0]) && Math.abs(p.s - MID) < 250);
+    const cuts = [];
+    for (const { beam: [l, r] } of beams || []) {
+      const dx = r[0] - l[0], dz = r[2] - l[2], len = Math.hypot(dx, dz);
+      if (!len) continue;
+      let lo = 0, hi = 1;
+      const clip = (x, z, min, max) => {
+        const p = (a[0] - l[0]) * x + (a[2] - l[2]) * z, d = (b[0] - a[0]) * x + (b[2] - a[2]) * z;
+        if (!d) return p >= min && p <= max;
+        const t = (min - p) / d, h = (max - p) / d;
+        lo = Math.max(lo, Math.min(t, h)); hi = Math.min(hi, Math.max(t, h));
+        return lo <= hi;
+      };
+      // drawPier の beam 半幅は .48
+      if (clip(dx / len, dz / len, 0, len) && clip(-dz / len, dx / len, -.48, .48)) cuts.push({ lo, hi, y: l[1] });
+    }
+    cuts.sort((a, b) => a.y - b.y);
+    const point = (t, y) => [a[0] + (b[0] - a[0]) * t, y, a[2] + (b[2] - a[2]) * t];
+    for (const [y0, y1, m] of rows) {
+      if (open((s + e) / 2, (u + v) / 2, y0, y1)) continue;
+      const bounds = [0, 1];
+      for (const { lo, hi, y } of cuts) if (y + .48 > y0 && y - .48 < y1) bounds.push(lo, hi);
+      bounds.sort((a, b) => a - b);
+      for (let i = 1; i < bounds.length; i++) {
+        const l = bounds[i - 1], r = bounds[i];
+        if (l === r) continue;
+        const face = (low, high) => {
+          if (high <= low) return;
+          const A = point(l, low), B = point(r, low), C = point(r, high), D = point(l, high);
+          const v0 = (y1 - low) / (y1 - y0), v1 = (y1 - high) / (y1 - y0);
+          g.s.quadN(A, B, C, D, N, m, [[l, v0], [r, v0], [r, v1], [l, v1]]);
+          g.s.quadN(A, B, C, D, [-N[0], 0, -N[2]], { c: [.4, .41, .4] });
+        };
+        let bottom = y0;
+        for (const { lo, hi, y } of cuts) {
+          if (hi <= l || lo >= r || y + .48 <= bottom || y - .48 >= y1) continue;
+          face(bottom, y - .48);
+          bottom = y + .48;
+        }
+        face(bottom, y1);
+      }
+    }
+  };
   // 長手の2面（本線側と外側）
   for (const u of [U0, U1]) for (let s = S0; s < S1; s += 5) {
     w.add(MID + s, g => {
       const n = w.pos(MID + s, u === U0 ? -1 : 1), c = w.pos(MID + s, 0), N = [n[0] - c[0], 0, n[2] - c[2]];
-      for (const [y0, y1, m] of rows) {
-        if (open(s + 2.5, u, y0, y1)) continue;
-        g.s.quadN(P(s, u, y0), P(s + 5, u, y0), P(s + 5, u, y1), P(s, u, y1), N, m);
-        g.s.quadN(P(s, u, y0), P(s + 5, u, y0), P(s + 5, u, y1), P(s, u, y1), [-N[0], 0, -N[2]], { c: [.4, .41, .4] });
-      }
+      wall(g, s, u, s + 5, u, N);
       if (s % 10 === 0 && !open(s, u, gy, TOP)) g.s.beam(P(s, u + (u === U0 ? -.15 : .15), gy), P(s, u + (u === U0 ? -.15 : .15), TOP), .35, { c: [.7, .69, .64] });
     });
   }
   // 両端の面
   for (const [s, dir] of [[S0, -1], [S1, 1]]) w.add(MID + s, g => {
     const h = w.at(MID + s).h, N = [Math.sin(h) * dir, 0, Math.cos(h) * dir];
-    for (let u = U0; u < U1 - .1; u += 5.15) for (const [y0, y1, m] of rows) {
-      if (open(s, u + 2.6, y0, y1)) continue;
-      g.s.quadN(P(s, u, y0), P(s, u + 5.15, y0), P(s, u + 5.15, y1), P(s, u, y1), N, m);
-      g.s.quadN(P(s, u, y0), P(s, u + 5.15, y0), P(s, u + 5.15, y1), P(s, u, y1), [-N[0], 0, -N[2]], { c: [.4, .41, .4] });
-    }
+    for (let u = U0; u < U1 - .1; u += 5.15) wall(g, s, u, s, u + 5.15, N);
   });
   // 屋根と屋上の設備
   for (let s = S0, i = 0; s < S1; s += 10, i++) w.add(MID + s + 5, g => {

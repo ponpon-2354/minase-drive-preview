@@ -1,33 +1,33 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.41';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.41';
-import { GB } from './geo.js?v=0.9.41';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.41';
-import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.41';
-import { Player, SmartAssist } from './player.js?v=0.9.41';
-import { Traffic } from './traffic.js?v=0.9.41';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.41';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.41';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.41';
-import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.41';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.41';
-import { districtCoverage } from './districts.js?v=0.9.41';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.41';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.41';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.41';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.41';
-import { Cutscene } from './cutscene.js?v=0.9.41';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.41';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.41';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.41';
-import { LDMusic } from './ld_music.js?v=0.9.41';
-import { ambienceSeason } from './ld_world.js?v=0.9.41';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.41';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.41';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.41';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.41';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.41';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.41';
+import { Renderer } from './renderer.js?v=0.9.42';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.42';
+import { GB } from './geo.js?v=0.9.42';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.42';
+import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.42';
+import { Player, SmartAssist } from './player.js?v=0.9.42';
+import { Traffic } from './traffic.js?v=0.9.42';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.42';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.42';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.42';
+import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.42';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.42';
+import { districtCoverage } from './districts.js?v=0.9.42';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.42';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.42';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.42';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.42';
+import { Cutscene } from './cutscene.js?v=0.9.42';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.42';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.42';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.42';
+import { LDMusic } from './ld_music.js?v=0.9.42';
+import { ambienceSeason } from './ld_world.js?v=0.9.42';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.42';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.42';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.42';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.42';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.42';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.42';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -103,7 +103,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.41', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.42', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -384,8 +384,8 @@ function initUI() {
   // iOS Safari / LINE内ブラウザ：ピンチ・ダブルタップ拡大と画面のずれを防ぐ
   for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
   document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
-  let lastTouch = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350 && !e.target.closest('select,input,button,#mapC')) e.preventDefault(); lastTouch = n; }, { passive: false });
-  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.panel,#mapC')) e.preventDefault(); }, { passive: false });
+  let lastTouch = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouch < 350 && !e.target.closest('select,input,button,#mapC,#title summary')) e.preventDefault(); lastTouch = n; }, { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 || !e.target.closest('.panel,#mapC,#title')) e.preventDefault(); }, { passive: false });
   const fixVP = () => { window.scrollTo(0, 0); document.body.scrollTop = 0; };
   if (window.visualViewport) { visualViewport.addEventListener('resize', fixVP); visualViewport.addEventListener('scroll', fixVP); }
   document.addEventListener('focusout', () => setTimeout(fixVP, 50));

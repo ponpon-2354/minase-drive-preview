@@ -1,9 +1,9 @@
 // 水瀬川：表駆動の水面・法面・高水敷・堤防・橋（中央部は現行と同一、東下流は川幅拡大＋高水敷＋東大橋＋南流・河口）
 // データ正本：bounds.js の RIVER_EW / RIVER_S / EAST_BRIDGE_X（計画 3.1 / 3.3 / 3.4 / R1・R2・R4・R5）
-import { L } from './textures.js?v=0.9.41';
-import { clamp } from './math.js?v=0.9.41';
-import { RIVER_EW, RIVER_S, EAST_BRIDGE_X } from './bounds.js?v=0.9.41';
-import { buildRiverFeatures } from './riverfeat.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { clamp } from './math.js?v=0.9.42';
+import { RIVER_EW, RIVER_S, EAST_BRIDGE_X } from './bounds.js?v=0.9.42';
+import { buildRiverFeatures } from './riverfeat.js?v=0.9.42';
 
 const RIVER_E_EW = RIVER_EW.filter(r => r.x >= 2000);
 

@@ -44,11 +44,15 @@ export function cableStayedBridge(gb, x0, x1, y, wy) {
   deck(gb, x0, x1, y, [.66, .67, .68], 1.4);
   railing(gb, x0, x1, y, [.7, .72, .74]);
   pier(gb, m, wy - 1.5, y - 1.4, stone, 4.6);
-  for (const z of [-HW, HW]) {
-    gb.box(m - 1.1, y - 1.4, z - .7, m + 1.1, y + H, z + .7, { c });
-    for (let k = 0; k < 5; k++) for (const d of [-1, 1]) gb.beam([m, y + 17 + k * 3.2, z], [m + d * half * (.32 + k * .15), y + .3, z], .24, { c: [.96, .84, .42] });
+  // 中央橋脚の直上に既存の柱を1本だけ置く。実物の断面は要確認。
+  gb.box(m - 1.1, y, -.7, m + 1.1, y + H, .7, { c });
+
+  // 既存の最上段から放射。従来の桁側5点の各間を二分して扇を描く（実索数は要確認）。
+  const apex = [m, y + 29.8, 0], stay = { c: [.96, .84, .42] };
+  for (let k = 0; k <= 8; k++) {
+    const reach = half * (.32 + k * .075);
+    for (const d of [-1, 1]) gb.beam(apex, [m + d * reach, y - .24, 0], .24, stay);
   }
-  gb.box(m - .9, y + H - 1.8, -HW, m + .9, y + H, HW, { c, bottom: true });
 }
 
 // 清洲橋：3径間自碇式吊橋。主塔2基（上部がアーチ）、吊りチェーン（アイバー）が桁の端へつながる。

@@ -1,12 +1,12 @@
 // 首都高の追加地物（修正ラウンド3）：区間ごとの街の顔（銀座は c1、永福は west）、箱崎の街区、
 // 4号・中央道の遮音壁の上端・金属防護柵・トラス門型標識・送電鉄塔・中央の照明、高井戸IC の南側ランプ。
 // 形は実写の雰囲気合わせで、個々の位置は地図と照合していない（要確認）。
-import { L } from './textures.js?v=0.9.41';
-import { rng } from './math.js?v=0.9.41';
-import { kit, K } from './shuto_kit.js?v=0.9.41';
-import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.41';
-import { closedBranches } from './shuto_jct.js?v=0.9.41';
-import { inRealSection } from './plateau_sections.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { rng } from './math.js?v=0.9.42';
+import { kit, K } from './shuto_kit.js?v=0.9.42';
+import { groundAt, wetAt, trenchAt } from './shuto_ground.js?v=0.9.42';
+import { closedBranches } from './shuto_jct.js?v=0.9.42';
+import { inRealSection } from './plateau_sections.js?v=0.9.42';
 
 export function buildDeco(w) {
   const { place, land, along, P, G, bx, board, ramp } = kit(w);
@@ -56,11 +56,11 @@ export function buildDeco(w) {
     }
   });
   // 遮音壁の上端の形：円筒の吸音体／内側へ折れた板／透明板（枠だけ）を区間で替える
-  const tops = [[30.95, 32.2, 7.5, 10.25, [1, -1], 'pipe'], [32.2, 33.1, 7.5, 10.25, [1, -1], 'bend'], [34.0, 34.45, 5.6, 10.25, [1, -1], 'glass'],
+  const tops = [[30.95, 32.2, 7.5, 10.25, [1, -1], 'pipe'], [32.2, 33.1, 7.5, 10.25, [1], 'bend'], [32.2, 32.85, 7.5, 10.25, [-1], 'bend'], [34.0, 34.45, 5.6, 10.25, [1, -1], 'glass'],
     [34.97, 35.55, 8.4, 10.6, [1, -1], 'bend'], [35.55, 36.3, 8.4, 10.6, [1], 'pipe'], [37.9, 38.9, 8.4, 10.6, [1, -1], 'glass'], [39.1, 40.1, 8.4, 10.6, [1], 'pipe'], [40.1, 40.88, 8.4, 10.6, [1], 'bend']];
   for (const [a, b, y0, u, sides, kind] of tops) along(a, b, 10, (g, s, e) => {
     for (const sd of sides) {
-      const x = sd * u, y = y0 === 7.5 ? wallH(s, sd, y0) : y0; if (y < 5) continue; // 壁を低くした所は上端も付けない
+      const x = sd * u, y = y0 === 8.4 ? y0 : wallH(s, sd); if (y < 5) continue;
       if (kind === 'pipe') { g.s.beam(P(s, x - sd * .2, y + .45), P(e, x - sd * .2, y + .45), .75, { c: [.56, .62, .64] }); for (let t = s; t < e; t += 5) g.det.beam(P(t, x, y), P(t, x - sd * .2, y + .45), .12, rail); }
       else if (kind === 'bend') { g.s.quadN(P(s, x, y), P(e, x, y), P(e, x - sd * 1.1, y + 1.3), P(s, x - sd * 1.1, y + 1.3), [0, -1, 0], { c: [.78, .8, .78], lay: L.METAL }); g.s.beam(P(s, x - sd * 1.1, y + 1.3), P(e, x - sd * 1.1, y + 1.3), .14, rail); for (let t = s; t < e; t += 5) g.det.beam(P(t, x, y), P(t, x - sd * 1.1, y + 1.3), .12, rail); }
       else { for (const dy of [.9, 1.8]) g.det.beam(P(s, x, y + dy), P(e, x, y + dy), .1, { c: [.6, .76, .82] }); for (let t = s; t < e; t += 2.5) g.det.beam(P(t, x, y), P(t, x, y + 1.8), .08, rail); }
@@ -104,8 +104,14 @@ export function buildDeco(w) {
   const taka = w.greenSign(['高井戸IC', '環八通り ↖'], { bg: '#006b3c', scale: 1.4 });
   place(K(33.12), gb => { for (const x of [11, 17.4]) gb.box(x - .15, -2, -.15, x + .15, 3.4, .15, steel); board(gb, 18, 10.8, 3.2, 6.6, 0, taka); });
 }
-// 左の高い壁を低くする区間（高井戸の南側ランプが見えるように）
-// R7：左（南）ランプは従来どおり33.1〜34.0を開ける。加えて実形データのランプがある右（u<0）も32.85〜33.5を低い柵だけにし、環八交差付近（33.45〜33.65）は両側を開ける
-// R7 中6：住宅区間の遮音壁は170m単位で高さを変える（低い所は沿道の屋根・緑が見える）
-export const wallH = (t, side, h) => { const b = Math.floor(t / 170), r = Math.abs(Math.sin(b * 12.9898 + side * 78.233) * 43758.5453) % 1; return r < .2 ? 2.4 : r < .42 ? h * .62 : h; };
-export const takaidoOpen = (s, side) => (side > 0 && s > K(33.1) && s < K(34.0)) || (side < 0 && s > K(32.85) && s < K(33.5)) || (s > K(33.45) && s < K(33.65));
+// R7の開口を左右別に統合。環八交差の両側開口（33.45〜33.65）を含む。
+const south = [K(33.1), K(34)], north = [K(32.85), K(33.65)];
+export const wallCuts = [K(30.85), north[0], south[0], north[1], south[1], K(34.45)];
+export const takaidoOpen = (s, side) => {
+  const [a, b] = side > 0 ? south : north;
+  return s >= a && s < b;
+};
+export function wallH(s, side) {
+  if (s < wallCuts[0] || s >= K(34.45) || takaidoOpen(s, side)) return 1;
+  return s < K(33.5) ? 7.5 : 5.6;
+}

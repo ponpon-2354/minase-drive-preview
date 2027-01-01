@@ -1,10 +1,10 @@
 // 首都高のJCT・出入口の形。分岐道路は実形データ(shuto_branches.js)、出入口の左右と位置も実形から（西行き基準）。
 // 本線は1本の床版なので、右側の出口・合流は対向車線の外側に分かれる形で見え、手前の中央寄りに予告の門型を置く。
-import { L } from './textures.js?v=0.9.41';
-import { BRANCHES } from './shuto_branches.js?v=0.9.41';
-import { K } from './shuto_kit.js?v=0.9.41';
-import { groundAt, wetAt } from './shuto_ground.js?v=0.9.41';
-import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { BRANCHES } from './shuto_branches.js?v=0.9.42';
+import { K } from './shuto_kit.js?v=0.9.42';
+import { groundAt, wetAt } from './shuto_ground.js?v=0.9.42';
+import { branchPiers, drawPier } from './shuto_pier.js?v=0.9.42';
 
 // [cum km, 種類(x=出口・分岐, e=入口・合流), 側(1=左, -1=右), 案内の文字]
 export const RAMPS = [
@@ -146,6 +146,9 @@ export function buildJct(w, win) {
   const list = w._jctList || (w._jctList = closedBranches(w).map(([half, pts]) => [half, pts, pts.map(q => w.pos(...q))]));
   const asph = { c: [.95, .95, .95], mat: 7, lay: L.ASPHALT }, steel = { c: [.34, .48, .42] }, under = { c: [.5, .52, .5] }, PARAPET = { c: [.76, .76, .72] }, INNER = { c: [.66, .66, .63] };
   const at = (p, d) => [p[0], p[1] + d, p[2]];
+  // 箱崎の既存断面用。床版の張出し、主桁間、腹板の上端を塗り分ける。
+  const soffit = { c: [.38, .41, .4] }, webShade = { c: [.24, .35, .31] }, webInner = { c: [.29, .41, .36] };
+  const flange = { c: [.42, .55, .49] }, cross = { c: [.46, .58, .52] }, slabEdge = { c: [.61, .63, .6] };
   // R7 大3：複数層のJCTが灰色の帯に見えないよう、江戸橋・浜崎橋・谷町・西新宿の分岐桁は桁ごとに高欄と路面の誘導帯を塗り分ける（形は変えない）
   const JW = [[10.0, 10.9], [14.3, 15.3], [17.9, 18.7], [26.7, 27.4]], PAL = [[.95, .55, .15], [.25, .62, .86], [.35, .72, .35], [.86, .3, .3], [.9, .8, .25], [.62, .45, .85]];
   // 実エッジ（上野線）と同じ路面（平面で重なり、高さも同じ）の枝は描かない。データ・橋脚の配置・周辺景観の生成は従来のまま（N1-b）
@@ -170,6 +173,7 @@ export function buildJct(w, win) {
       const lamp = run > 30 || i === 0 || i === pts.length - 2; if (lamp) run = 0;
       const c = [edge[i][0], edge[i][1], edge[i + 1][1], edge[i + 1][0]];
       const high = (wp[i][1] + wp[i + 1][1]) / 2 - groundAt((s + e) / 2) > 3;
+      const hako = high && Math.abs((s + e) / 2 - K(9.7)) < 150;
       // 高欄：他の桁の路面に重なる側は立てない（合流部で壁が車道を横切り、黒い断面が出るのを防ぐ）
       const rails = [[c[0], c[3], c[1]], [c[1], c[2], c[0]]].map(([a, b, o]) => {
         const out = [a[0] - o[0], a[2] - o[2]], ol = Math.hypot(...out) || 1, mx = (a[0] + b[0]) / 2 - out[0] / ol * .2, my = (a[1] + b[1]) / 2, mz = (a[2] + b[2]) / 2 - out[1] / ol * .2;
@@ -183,23 +187,46 @@ export function buildJct(w, win) {
         for (const [t, kk] of [[.35 / half, 1], [1 - .35 / half, 1], [.5, .55]]) { if (t !== .5 && rails[t < .5 ? 0 : 1].open) continue; const d = .14 / half, a = lp(c[0], c[3], 0), b = lp(c[1], c[2], 0), A = lp(c[0], c[3], kk), B = lp(c[1], c[2], kk); g.d2.quadN(lp(a, b, t - d), lp(a, b, t + d), lp(A, B, t + d), lp(A, B, t - d), [0, 1, 0], { c: [.93, .93, .9] }); }
         if (lamp && !rails[0].open) { const p = c[0]; if (!w.roadNear(p[0], p[2], p[1] - 1, p[1] + 8, 12.5)) { g.det.box(p[0] - .12, p[1], p[2] - .12, p[0] + .12, p[1] + 7, p[2] + .12, { c: [.7, .72, .74] }); g.det.box(p[0] - .6, p[1] + 7, p[2] - .6, p[0] + .6, p[1] + 7.35, p[2] + .6, { c: [1, .78, .4], mat: 8 }); } }
         // 床版の裏と縁（コンクリート）
-        g.s.quadN(at(c[0], -.4), at(c[1], -.4), at(c[2], -.4), at(c[3], -.4), [0, -1, 0], under);
+        const inset = .7 / (half * 2);
+        if (hako) {
+          // lp は路面標示用に +.04 する。床版下面は元の -.4 に合わせる。
+          const bottom = (a, b, t) => at(lp(a, b, t), -.44);
+          const strip = (l, r, mat) => g.s.quadN(bottom(c[0], c[1], l), bottom(c[0], c[1], r),
+            bottom(c[3], c[2], r), bottom(c[3], c[2], l), [0, -1, 0], mat);
+          strip(0, inset, under);
+          strip(inset, 1 - inset, soffit);
+          strip(1 - inset, 1, under);
+          // 接続判定は読み取りのみ。床版厚だけを閉じ、路面上や主桁間は塞がない。
+          for (const start of [true, false]) {
+            if (start ? i !== 0 : i !== pts.length - 2) continue;
+            const state = endState(w, list, k, start);
+            if (state !== 'joined' && state !== 'main') continue;
+            const [a, b, prev] = start ? [c[0], c[1], c[3]] : [c[3], c[2], c[0]];
+            const n = [b[2] - a[2], 0, a[0] - b[0]];
+            const sign = (a[0] - prev[0]) * n[0] + (a[2] - prev[2]) * n[2] < 0 ? -1 : 1;
+            g.s.quadN(at(a, -.4), at(b, -.4), at(b, lift), at(a, lift), n.map(x => x * sign), slabEdge);
+          }
+        } else g.s.quadN(at(c[0], -.4), at(c[1], -.4), at(c[2], -.4), at(c[3], -.4), [0, -1, 0], under);
         for (const r of rails) {
           if (r.open) continue;
           const { a, b, n } = r;
-          g.s.quadN(at(a, -.4), at(b, -.4), at(b, 1.05), at(a, 1.05), n, parapet);
+          if (hako) g.s.quadN(at(a, -.4), at(b, -.4), b, a, n, slabEdge);
+          g.s.quadN(at(a, hako ? 0 : -.4), at(b, hako ? 0 : -.4), at(b, 1.05), at(a, 1.05), n, parapet);
           g.s.quadN(at(a, .02), at(b, .02), at(b, 1.05), at(a, 1.05), [-n[0], 0, -n[2]], inner);
         }
         // 緑の主桁2本（縁より内側）と横桁。地面すれすれの所はコンクリートの側面だけ
         if (high) {
-          const inset = .7 / (half * 2);
           for (const t of [inset, 1 - inset]) {
             const A = lp(c[0], c[1], t), B = lp(c[3], c[2], t), sg = t < .5 ? -1 : 1, nn = [(c[1][0] - c[0][0]) * sg, 0, (c[1][2] - c[0][2]) * sg];
-            g.s.quadN(at(A, -1.45), at(B, -1.45), at(B, -.4), at(A, -.4), nn, steel);
-            g.det.quadN(at(A, -1.45), at(B, -1.45), at(B, -.4), at(A, -.4), [-nn[0], 0, -nn[2]], steel);
-            g.det.beam(at(A, -1.42), at(B, -1.42), .16, steel);
+            // 横桁上縁で腹板の色を切り替え、床版への .04 の食い込みを除く。
+            const split = hako ? -.85 + .22 : -.4;
+            if (hako) g.s.quadN(at(A, split), at(B, split), at(B, -.44), at(A, -.44), nn, webShade);
+            g.s.quadN(at(A, -1.45), at(B, -1.45), at(B, split), at(A, split), nn, steel);
+            const top = hako ? -.44 : -.4;
+            g.det.quadN(at(A, -1.45), at(B, -1.45), at(B, top), at(A, top), [-nn[0], 0, -nn[2]], hako ? webInner : steel);
+            g.det.beam(at(A, -1.42), at(B, -1.42), .16, hako ? flange : steel);
           }
-          g.det.beam(at(lp(c[0], c[1], inset), -.85), at(lp(c[0], c[1], 1 - inset), -.85), .22, steel);
+          (hako && Math.abs((s + e) / 2 - K(9.7)) < 65 ? g.s : g.det).beam(at(lp(c[0], c[1], inset), -.85), at(lp(c[0], c[1], 1 - inset), -.85), .22, hako ? cross : steel);
         } else for (const { a, b, n } of rails) g.s.quadN(at(a, -1.15), at(b, -1.15), at(b, -.4), at(a, -.4), n, under);
       });
     }

@@ -1,24 +1,41 @@
 // R7 大2：高井戸IC。右側（u<0、実形データのランプ）の足元に地上の側道を通し、環八との交差・ランプの接続を見せる。
 // 側道は地上（groundAt）の2車線＋歩道。ランプの接地点（s=32.96/33.24、u≈-20）から斜めの取り付け路で側道につなぐ。
-import { L } from './textures.js?v=0.9.41';
-import { kit, K } from './shuto_kit.js?v=0.9.41';
-import { groundAt } from './shuto_ground.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.42';
+import { kit, K } from './shuto_kit.js?v=0.9.42';
+import { groundAt } from './shuto_ground.js?v=0.9.42';
 
 const A = 32.72, B = 34.06, U0 = 24, U1 = 31, SW = 35;
 export function buildTakaido(w) {
   const { along, G, gflat, place, land } = kit(w);
   const sd = -1;
   const asph = { c: [.36, .37, .38], lay: L.ASPHALT }, walk = { c: [.68, .66, .62] }, line = { c: [.93, .93, .9] }, yel = { c: [.9, .72, .2] };
+  const links = [[32.88, 26, 32.96, 21.5], [33.24, 20.5, 33.33, 27]];
+  // 幅6の取り付け路の本線側の縁が各帯に届く範囲だけ、縁石と白線を切る。
+  const gaps = outer => links.map(([a, u, b, v]) => {
+    const cross = K(a + (b - a) * (outer + 3 - u) / (v - u));
+    return u > v ? [K(a), Math.min(K(b), cross)] : [Math.max(K(a), cross), K(b)];
+  });
+  const curb = gaps(U0 - .3), stripe = gaps(U0 + .45);
   // 側道本体
   along(A, B, 12, (g, s, e) => {
     gflat(g, s, e, sd * U0, sd * U1, .05, asph);
     gflat(g, s, e, sd * (U1 + .3), sd * SW, .16, walk);          // 外側の歩道
-    gflat(g, s, e, sd * (U0 - .3), sd * (U0 - 1.2), .16, walk);  // 本線側の縁石帯
-    gflat(g, s, e, sd * (U0 + .25), sd * (U0 + .45), .08, line); gflat(g, s, e, sd * (U1 - .45), sd * (U1 - .25), .08, line);
+    const interrupted = (ranges, u, v, y, mat) => {
+      let start = s;
+      for (const [a, b] of ranges) {
+        if (b <= start || a >= e) continue;
+        if (start < a) gflat(g, start, a, sd*u, sd*v, y, mat);
+        start = b;
+      }
+      if (start < e) gflat(g, start, e, sd*u, sd*v, y, mat);
+    };
+    interrupted(curb, U0 - .3, U0 - 1.2, .16, walk);
+    interrupted(stripe, U0 + .25, U0 + .45, .08, line);
+    gflat(g, s, e, sd * (U1 - .45), sd * (U1 - .25), .08, line);
     gflat(g, s, e, sd * (U0 + U1) / 2 - .12, sd * (U0 + U1) / 2 + .12, .08, yel);
   });
   // ランプ接地点から側道への取り付け路（斜め）
-  for (const [k0, u0, k1, u1] of [[32.88, 26, 32.96, 21.5], [33.24, 20.5, 33.33, 27]]) {
+  for (const [k0, u0, k1, u1] of links) {
     const n = 6;
     for (let i = 0; i < n; i++) {
       const sa = K(k0) + (K(k1) - K(k0)) * i / n, sb = K(k0) + (K(k1) - K(k0)) * (i + 1) / n, ua = u0 + (u1 - u0) * i / n, ub = u0 + (u1 - u0) * (i + 1) / n;
