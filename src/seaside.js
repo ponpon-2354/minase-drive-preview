@@ -1,15 +1,15 @@
 // 海辺の町「磯辺」（西半）・「港町」（東半）（計画 3.5 / C4）
 // 海岸道路の陸側に、みなせ海浜公園・展望塔（20m）・磯辺海水浴場（海の家・駐車場・ライフセーバー塔）・民宿街・食堂・土産物店と、
 // frontage 流儀の海辺の住宅並み（昭和60% 塩害のトタン屋根 / 新興40%：palette.js / parcels.js / skyline.js 準拠）を生成する。
-import { L } from './textures.js?v=0.9.37';
-import { rng } from './math.js?v=0.9.37';
-import { txt } from './props.js?v=0.9.37';
-import { pickWallRoof, pickApt, hasSolar, clusterPalette } from './palette.js?v=0.9.37';
-import { parcelSeed } from './parcels.js?v=0.9.37';
-import { maxFloors, floorHeight } from './skyline.js?v=0.9.37';
-import { pickColor, pickFit } from './carmodels.js?v=0.9.37';
-import { coastRoadZ } from './roads_coast.js?v=0.9.37';
-import { coastGroundY } from './coast.js?v=0.9.37';
+import { L } from './textures.js?v=0.9.38';
+import { rng } from './math.js?v=0.9.38';
+import { txt } from './props.js?v=0.9.38';
+import { pickWallRoof, pickApt, hasSolar, clusterPalette } from './palette.js?v=0.9.38';
+import { parcelSeed } from './parcels.js?v=0.9.38';
+import { maxFloors, floorHeight } from './skyline.js?v=0.9.38';
+import { pickColor, pickFit } from './carmodels.js?v=0.9.38';
+import { coastRoadZ } from './roads_coast.js?v=0.9.38';
+import { coastGroundY } from './coast.js?v=0.9.38';
 
 const SALT_SEASIDE = 0x3C03;
 

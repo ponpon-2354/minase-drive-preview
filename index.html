@@ -221,7 +221,7 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
     <button id="mSettings">SETTINGS</button>
     <button id="mHow">HOW TO PLAY</button>
   </div>
-  <div class="note">開発版 v0.9.37（市街地の建物配置を全市で作り直し：建物の道路へのはみ出しと建物同士の重なりを全数検査で解消、道路に面していない建物は街区の内側に路地を通して解消、交差点の角の余裕と建物のセットバックも改善／市街地散策は約8km×約6km：西に田舎町「宮前」、東に水瀬川下流・東大橋と河口平野、南に漁港と海沿いの町（磯辺・港町）／プレイヤー車は3台から選択可 ／ 長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
+  <div class="note">開発版 v0.9.38（市街地の建物配置を全市で作り直し：建物の道路へのはみ出しと建物同士の重なりを全数検査で解消、道路に面していない建物は街区の内側に路地を通して解消、交差点の角の余裕と建物のセットバックも改善／プレイヤー車を32台へ刷新：ミライースに加え、軽・コンパクト・セダンの実物GLB変換モデル31台を追加（プリウス／ハイゼットカーゴと入替）。車種データは選択時に読み込むため初回だけ少し時間がかかります／市街地散策は約8km×約6km：西に田舎町「宮前」、東に水瀬川下流・東大橋と河口平野、南に漁港と海沿いの町（磯辺・港町）／長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
 </div>
 
 <div id="select" class="scr">
@@ -232,7 +232,7 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
     <div class="cname" id="cname"></div>
     <div class="drv"><label>運転者</label><select id="dAge"><option value="0">青年</option><option value="1">壮年</option><option value="2">老人</option></select><select id="dSex"><option value="0">男性</option><option value="1">女性</option></select><select id="dOut"><option value="0">普段着</option><option value="1">カジュアル</option><option value="2">スーツ</option></select></div>
     <div class="btns"><button id="selBack">もどる</button><button id="selOk" class="pri">この色で決定</button></div>
-    <div class="small">※車種は3台から選べます（ミライース／プリウス／ハイゼットカーゴ、いずれも実物GLB変換モデル・実車ロゴなし）。運転者は18通りから選べます</div>
+    <div class="small">※車種は32台から選べます（いずれも実物GLB変換モデル・実車ロゴなし。車種データは選択時に読み込むため、初回だけ少し時間がかかります）。運転者は18通りから選べます</div>
   </div>
 </div>
 
@@ -338,6 +338,6 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
   <div class="tops"><div class="tb" id="tCam">視点</div><div class="tb" id="tLight">ライト</div><div class="tb" id="tAcc">ACC</div><div class="tb" id="tHorn">ホーン</div><div class="tb" id="tBgm">BGM</div><div class="tb" id="tMap">地図</div><div class="tb" id="tMenu">II</div></div>
 </div>
 
-<script type="module" src="src/main.js?v=0.9.37"></script>
+<script type="module" src="src/main.js?v=0.9.38"></script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 // 田舎町「宮前」（西：x -3500〜-2000, z 640〜2000）＋河口平野の田園（東：x 2000〜3400, z 1000〜2000）
 // 計画 3.2 / 3.4 / I1〜I6：用水路・路地・集落中心の目印・農家屋敷と木造家並み・田畑・溜池・分校・寺・河口平野
-import { L } from './textures.js?v=0.9.37';
-import { rng } from './math.js?v=0.9.37';
-import { txt } from './props.js?v=0.9.37';
-import { pickWallRoof, clusterPalette } from './palette.js?v=0.9.37';
-import { parcelSeed } from './parcels.js?v=0.9.37';
-import { MODELS, pickColor, pickFit } from './carmodels.js?v=0.9.37';
-import { farmV4, vinyl, tractor, cherry } from './extras.js?v=0.9.37';
-import { leveeX } from './river.js?v=0.9.37';
-import { INAKA_ROAD_NAMES } from './roads_inaka.js?v=0.9.37';
+import { L } from './textures.js?v=0.9.38';
+import { rng } from './math.js?v=0.9.38';
+import { txt } from './props.js?v=0.9.38';
+import { pickWallRoof, clusterPalette } from './palette.js?v=0.9.38';
+import { parcelSeed } from './parcels.js?v=0.9.38';
+import { MODELS, pickColor, pickFit } from './carmodels.js?v=0.9.38';
+import { farmV4, vinyl, tractor, cherry } from './extras.js?v=0.9.38';
+import { leveeX } from './river.js?v=0.9.38';
+import { INAKA_ROAD_NAMES } from './roads_inaka.js?v=0.9.38';
 
 const SALT_INAKA = 0x1A01;
 const SALT_PLAIN = 0x2B09;
