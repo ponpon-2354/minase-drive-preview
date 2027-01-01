@@ -245,11 +245,16 @@ function streetTree(city, gb, x, z, sp, R) {
     gb.cbox(x, 3.9, z, 3.6, 1.8, 3.6, { c: [0.85, 0.7, 0.76] }); gb.cbox(x + 0.7, 4.7, z - 0.4, 2.2, 1.1, 2.2, { c: [0.87, 0.74, 0.8] });
   } else city.tree(gb, x, z, R, sp === 1 ? 1 : 0); // いちょう／けやき
 }
+// v0.9.37 S4 施設棟を配置台帳へ登録（棄却なし）。旧 usedRects／mm.blds は互換のため呼び出し側に残す。site＝施設の区画矩形、grp＝同一施設の束ね名
+function regFacility(city, x0, z0, x1, z1, gen, grp, site, kind = 'b') {
+  city.footprints.add({ cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, yaw: 0 }, { gen, kind, grp, site });
+}
 // 大学キャンパス
 function campus(city, univ) {
   const st = city.stats, R = rng(808);
+  const CAMPUS = { x0: 248, z0: 1328, x1: 802, z1: 1706 };
   city.usedRects.push({ x0: 248, x1: 802, z0: 1328, z1: 1706 }); // キャンパス全体（生活道路・住宅を入れない）
-  const B = (x0, z0, x1, z1, h, o, extra) => { city.addBox(x0, z0, x1, z1); city.mm.blds.push({ x0, z0, x1, z1, h }); city.usedRects.push({ x0, x1, z0, z1 }); city.add((x0 + x1) / 2, (z0 + z1) / 2, g => { g.s.box(x0, 0, z0, x1, h, z1, o); extra && extra(g); }); };
+  const B = (x0, z0, x1, z1, h, o, extra) => { city.addBox(x0, z0, x1, z1); city.mm.blds.push({ x0, z0, x1, z1, h }); regFacility(city, x0, z0, x1, z1, 'campus', 'campus', CAMPUS); city.usedRects.push({ x0, x1, z0, z1 }); city.add((x0 + x1) / 2, (z0 + z1) / 2, g => { g.s.box(x0, 0, z0, x1, h, z1, o); extra && extra(g); }); };
   // 敷地（芝生・通路）とフェンス、正門
   city.add(520, 1520, g => {
     g.d1.flat(250, 1345, 800, 1700, 0.02, { c: [0.85, 0.95, 0.8], lay: L.GRASS }, 12);
@@ -272,7 +277,7 @@ function campus(city, univ) {
 }
 function dorm(city, x0, z0, k) {
   const R = rng(900 + k), w = 50, d = 16, H = 4 * 3.0, col = [[0.88, 0.85, 0.78], [0.8, 0.82, 0.84], [0.9, 0.84, 0.76], [0.85, 0.85, 0.85]][k % 4];
-  city.addBox(x0, z0, x0 + d, z0 + w); city.mm.blds.push({ x0, z0, x1: x0 + d, z1: z0 + w, h: H }); city.usedRects.push({ x0, x1: x0 + d, z0, z1: z0 + w });
+  city.addBox(x0, z0, x0 + d, z0 + w); city.mm.blds.push({ x0, z0, x1: x0 + d, z1: z0 + w, h: H }); regFacility(city, x0, z0, x0 + d, z0 + w, 'dorm', 'dorm' + k, { x0, z0, x1: x0 + d, z1: z0 + w }); city.usedRects.push({ x0, x1: x0 + d, z0, z1: z0 + w });
   city.add(x0 + d / 2, z0 + w / 2, g => {
     g.s.box(x0, 0, z0, x0 + d, H, z0 + w, { c: col, mat: 3, side: { lay: L.MANSION, tw: 13.6, th: 11.8 }, top: { lay: L.ROOF, tw: 8 } });
     for (let f = 1; f < 4; f++) { const y = f * 3.0; g.s.box(x0 + d, y - 0.1, z0 + 1, x0 + d + 1.2, y + 0.05, z0 + w - 1, { c: [0.85, 0.85, 0.83] }); g.det.box(x0 + d + 1.1, y + 0.05, z0 + 1, x0 + d + 1.2, y + 1.0, z0 + w - 1, { c: [0.75, 0.78, 0.8] }); for (let z = z0 + 3; z < z0 + w - 2; z += 4) g.det.cbox(x0 + d + 0.6, y + 0.35, z, 0.5, 0.55, 0.75, { c: [0.9, 0.9, 0.88] }); }
@@ -343,8 +348,10 @@ function studentShop(city, x, z, yaw, k, R) {
 // ニュータウンの中心：小学校・公園（遊具・噴水）・スーパーとクリニックモール・マンション
 function newtownCore(city, schoolSign) {
   const used = city.usedRects, R = rng(1717);
-  const B = (x0, z0, x1, z1, h, o, extra, kind = 'b') => { city.addBox(x0, z0, x1, z1, kind); city.mm.blds.push({ x0, z0, x1, z1, h }); city.add((x0 + x1) / 2, (z0 + z1) / 2, g => { if (o) g.s.box(x0, 0, z0, x1, h, z1, o); extra && extra(g); }); };
+  let site = null, grp = null; // 施設ごとの区画矩形と束ね名（B の直前に切り替える）
+  const B = (x0, z0, x1, z1, h, o, extra, kind = 'b') => { city.addBox(x0, z0, x1, z1, kind); city.mm.blds.push({ x0, z0, x1, z1, h }); regFacility(city, x0, z0, x1, z1, 'newtownCore', grp, site, kind); city.add((x0 + x1) / 2, (z0 + z1) / 2, g => { if (o) g.s.box(x0, 0, z0, x1, h, z1, o); extra && extra(g); }); };
   // 小学校
+  site = { x0: 1070, z0: 1390, x1: 1310, z1: 1650 }; grp = 'ntSchool';
   used.push({ x0: 1070, x1: 1310, z0: 1390, z1: 1650 });
   city.add(1190, 1520, g => { g.d1.flat(1075, 1395, 1305, 1645, 0.02, { c: [0.78, 0.68, 0.52], lay: L.FIELD }, 6); });
   B(1080, 1560, 1300, 1580, 11, { c: [0.93, 0.92, 0.88], mat: 3, side: { lay: L.OFFICE2, tw: 12, th: 7.2 }, top: { lay: L.ROOF, tw: 8 } }, g => { g.s.box(1180, 11, 1565, 1200, 15, 1575, { c: [0.93, 0.92, 0.88] }); g.s.cyl(1190, 13, 1564.9, 1.2, 0.1, 12, { c: [0.95, 0.95, 0.95], mat: 18 }); });
@@ -368,6 +375,7 @@ function newtownCore(city, schoolSign) {
   for (const [x, z] of [[1336, 1491], [1348, 1505], [1421, 1495]]) city.addBox(x - 1.2, z - 1.2, x + 1.2, z + 1.2, 'p');
   city.addBox(1380, 1455, 1390, 1465, 'w', -50, 0.6);
   // スーパー＋クリニックモール（共用駐車場）
+  site = { x0: 1600, z0: 1420, x1: 1860, z1: 1560 }; grp = 'ntMall';
   used.push({ x0: 1600, x1: 1860, z0: 1420, z1: 1560 });
   B(1610, 1500, 1720, 1555, 7, { c: [0.93, 0.93, 0.9], mat: 3, side: { lay: L.SHOP, tw: 8, th: 4.5 }, top: { lay: L.ROOF, tw: 8 } }, g => { g.s.panel(1690, 1499.9, 1640, 1499.9, 5, 7, 0.02, [0, 0, -1], { c: [1, 1, 1], mat: 16, lay: L.SG_SUPER2 }); g.s.box(1610, 3.3, 1497, 1720, 3.5, 1500, { c: [0.3, 0.6, 0.35] }); });
   B(1740, 1505, 1850, 1555, 8, { c: [0.88, 0.92, 0.95], mat: 3, side: { lay: L.OFFICE, tw: 8, th: 4 }, top: { lay: L.ROOF, tw: 8 } }, g => g.s.panel(1820, 1504.9, 1770, 1504.9, 5.5, 7.5, 0.02, [0, 0, -1], { c: [1, 1, 1], mat: 16, lay: L.SG_CLINIC }));
