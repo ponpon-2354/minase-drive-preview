@@ -1,21 +1,21 @@
 // 都市の拡張部分（フェーズ4）：山間部（みなせ峠・トンネル）、地形、バイパス高架、河川と橋、
 // 郊外住宅地・工業団地・郊外ロードサイド・田園・河川敷、鉄道
-import { roadExtras } from './props.js?v=0.9.38';
-import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.38';
-import { GB } from './geo.js?v=0.9.38';
-import { L } from './textures.js?v=0.9.38';
-import { rng, clamp } from './math.js?v=0.9.38';
-import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.38';
-import { districtsPost } from './districts.js?v=0.9.38';
-import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.38';
-import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.38';
-import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.38';
-import { harborPost } from './harbor.js?v=0.9.38';
-import { seasidePost } from './seaside.js?v=0.9.38';
-import { inakaPost } from './inaka.js?v=0.9.38';
-import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.38';
-import { pickApt } from './palette.js?v=0.9.38';
-import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.38';
+import { roadExtras } from './props.js?v=0.9.41';
+import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.41';
+import { GB } from './geo.js?v=0.9.41';
+import { L } from './textures.js?v=0.9.41';
+import { rng, clamp } from './math.js?v=0.9.41';
+import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.41';
+import { districtsPost } from './districts.js?v=0.9.41';
+import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.41';
+import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.41';
+import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.41';
+import { harborPost } from './harbor.js?v=0.9.41';
+import { seasidePost } from './seaside.js?v=0.9.41';
+import { inakaPost } from './inaka.js?v=0.9.41';
+import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.41';
+import { pickApt } from './palette.js?v=0.9.41';
+import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.41';
 
 const TX0 = -2600, TX1 = 2600, TZ0 = -2600, TZ1 = -1000, TS = 10; // 地形グリッド
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -787,6 +787,18 @@ function industrial(city, r, R) {
         for (let k = 0; k < nSh; k++) { const a = city.frect(f, uA + k * sw + 0.6, uA + (k + 1) * sw - 0.6, front - 0.06, front); g.det.box(a.x0, dock ? 1.2 : 0, a.z0, a.x1, dock ? 5.0 : 4.2, a.z1, { c: [0.72, 0.74, 0.76], lay: L.SHUTTER }); }
         const can = city.frect(f, uA - 1, uB + 1, front - (dock ? 6 : 3.5), front); g.s.box(can.x0, dock ? 5.6 : 4.6, can.z0, can.x1, dock ? 5.9 : 4.8, can.z1, { c: [0.55, 0.58, 0.62] });
         if (dock) { const dk = city.frect(f, uA - 1, uB + 1, front - 2.5, front); g.s.box(dk.x0, 0, dk.z0, dk.x1, 1.2, dk.z1, { c: [0.6, 0.6, 0.58] }); }
+        // 大きな荷捌き庇は開口間の柱位置から吊る。中央の社名看板を避ける。
+        if (dock || T.k === 'factory') for (let k = 0; k <= nSh; k++) {
+          if (k === nSh / 2) continue;
+          const u = uA + k * sw, a = f.W(u, front), b = f.W(u, front - (dock ? 5.7 : 3.2));
+          g.det.beam([a[0], dock ? 8.3 : 6.5, a[1]], [b[0], dock ? 5.86 : 4.76, b[1]], 0.055, { c: [0.34, 0.38, 0.42] });
+        }
+        // 物流ドックの接車用ゴム緩衝材。段差の前縁、各シャッターの左右。
+        if (dock) for (let k = 0; k < nSh; k++) for (const side of [-1, 1]) {
+          const u = uA + (k + 0.5) * sw + side * 1.25;
+          g.det.panel(...f.W(u - 0.16, front - 2.5), ...f.W(u + 0.16, front - 2.5),
+            0.52, 1.18, 0.04, [-f.inv[0], 0, -f.inv[1]], { c: [0.18, 0.19, 0.2] });
+        }
         // 配管（工場）
         if (T.k === 'factory' || T.k === 'food') for (let k = 0; k < 3; k++) { const a = f.W(bu1 + 2, bw0 + 4 + k * 1.2), b = f.W(bu1 + 2, bw1 - 4); g.det.beam([a[0], 6 + k * 0.8, a[1]], [b[0], 6 + k * 0.8, b[1]], 0.25, { c: [0.7, 0.72, 0.74] }); }
         // 夜間操業：荷捌き場の照明

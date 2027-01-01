@@ -1,21 +1,21 @@
 // 架空都市「水瀬市」：道路ネットワーク・信号・街区・建物・駐車場・チャンク管理
 // v0.2：約4km四方（x,z = -2000〜2000）。中心市街地（1km四方）＋郊外・工業団地・ロードサイド・河川・田園・山間部
-import { GB, hex } from './geo.js?v=0.9.38';
-import { L, plateUV, PLATES } from './textures.js?v=0.9.38';
-import { rng, clamp } from './math.js?v=0.9.38';
-import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.38';
-import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.38';
-import { registerRiverRoads } from './roads_river.js?v=0.9.38';
-import { registerCoastRoads } from './roads_coast.js?v=0.9.38';
-import { registerInakaRoads } from './roads_inaka.js?v=0.9.38';
-import { inAllowedRects, inEastRiver } from './bounds.js?v=0.9.38';
-import { buildWorld } from './world.js?v=0.9.38';
-import { PAL_WALL, PAL_HOUSE, PAL_ROOF, pickWallRoof, pickApt } from './palette.js?v=0.9.38';
-import { cutParcels, parcelSeed, PARCEL_SALT } from './parcels.js?v=0.9.38';
-import { maxFloors, floorHeight, landmarkAt, officeLayout } from './skyline.js?v=0.9.38';
-import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.38';
-import { installFumikiri } from './fumikiri.js?v=0.9.38';
-import { Footprints } from './footprint.js?v=0.9.38';
+import { GB, hex } from './geo.js?v=0.9.41';
+import { L, plateUV, PLATES } from './textures.js?v=0.9.41';
+import { rng, clamp } from './math.js?v=0.9.41';
+import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.41';
+import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.41';
+import { registerRiverRoads } from './roads_river.js?v=0.9.41';
+import { registerCoastRoads } from './roads_coast.js?v=0.9.41';
+import { registerInakaRoads } from './roads_inaka.js?v=0.9.41';
+import { inAllowedRects, inEastRiver } from './bounds.js?v=0.9.41';
+import { buildWorld } from './world.js?v=0.9.41';
+import { PAL_WALL, PAL_HOUSE, PAL_ROOF, pickWallRoof, pickApt } from './palette.js?v=0.9.41';
+import { cutParcels, parcelSeed, PARCEL_SALT } from './parcels.js?v=0.9.41';
+import { maxFloors, floorHeight, landmarkAt, officeLayout } from './skyline.js?v=0.9.41';
+import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.41';
+import { installFumikiri } from './fumikiri.js?v=0.9.41';
+import { Footprints } from './footprint.js?v=0.9.41';
 
 export const LINES = [-500, -375, -250, -125, 0, 125, 250, 375, 500];
 export const XL = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
@@ -62,7 +62,7 @@ const DMAP = ['RRABSOAR', 'RHHOOOAR', 'RHHOPOAR', 'RAKCODDD', 'RFEUQDDD', 'RRARR
 const DNAME = { R: '住宅街', A: '住宅街（集合住宅）', B: '駅前地区', S: '駅前地区', O: '中心市街地・オフィス街', H: '水瀬銀座商店街', P: '中心市街地', C: '中心市街地（市役所）', K: '中心市街地', F: '住宅街', E: '文教地区', U: '商業地区', Q: '中心市街地（病院）', D: 'ロードサイド商業地区', M: '大型商業施設地区', N: '大型商業施設地区', I: '工業団地' };
 
 export const CH = 250, CX0 = -4000, CZ0 = -2750, NCX = 32, NCZ = 23; // x −4000〜4000、z −2750〜3000（736チャンク。設計書 1.2）
-const WHITE = [0.95, 0.95, 0.93], YEL = [0.95, 0.75, 0.15];
+const WHITE = [0.97, 0.97, 0.96], YEL = [0.95, 0.75, 0.15];
 export { PAL_WALL, PAL_HOUSE, PAL_ROOF, WHITE, YEL };
 
 // ポリライン情報（累積長・向き・頂点の左法線）
@@ -950,6 +950,12 @@ export class City {
           const y = fh0 + (fh0 > 0 ? k - 1 : k) * o.fh;
           g.s.box(P.x0, y - 0.12, P.z0, P.x1, y + 0.05, P.z1, { c: [0.86, 0.86, 0.84] });
           const r0 = this.frect(f, u0 + 0.8, u1 - 0.8, w0 - 1.25, w0 - 1.15); g.det.box(r0.x0, y + 0.05, r0.z0, r0.x1, y + 1.05, r0.z1, { c: R2() < 0.5 ? [0.62, 0.7, 0.76] : [0.8, 0.8, 0.78] });
+          // 幅広の住棟では室外機の間に戸境の隔て板を入れる。上下は通気用に空ける。
+          for (let u = u0 + 4.6; u < u1 - 3.6; u += 8.4) {
+            const a = f.W(u, w0 - 0.04), d = f.W(u, w0 - 1.15);
+            g.det.panel(...a, ...d, y + 0.18, y + Math.min(2.2, o.fh - 0.3), 0,
+              [tng[0], 0, tng[1]], { c: [0.84, 0.82, 0.76] });
+          }
           for (let u = u0 + 2.5; u < u1 - 1.5; u += 4.2) { const q = f.W(u, w0 - 0.6); g.det.cbox(q[0], y + 0.35, q[1], 0.7, 0.55, 0.7, { c: [0.9, 0.9, 0.88] }); }
         }
         const en = this.frect(f, (u0 + u1) / 2 - 2.5, (u0 + u1) / 2 + 2.5, w0 - 2.2, w0); g.s.box(en.x0, 2.9, en.z0, en.x1, 3.1, en.z1, { c: [0.5, 0.52, 0.55] }); // 共用玄関の庇

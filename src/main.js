@@ -1,33 +1,33 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.40';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.40';
-import { GB } from './geo.js?v=0.9.40';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.40';
-import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.40';
-import { Player, SmartAssist } from './player.js?v=0.9.40';
-import { Traffic } from './traffic.js?v=0.9.40';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.40';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.40';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.40';
-import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.40';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.40';
-import { districtCoverage } from './districts.js?v=0.9.40';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.40';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.40';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.40';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.40';
-import { Cutscene } from './cutscene.js?v=0.9.40';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.40';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.40';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.40';
-import { LDMusic } from './ld_music.js?v=0.9.40';
-import { ambienceSeason } from './ld_world.js?v=0.9.40';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.40';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.40';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.40';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.40';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.40';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.40';
+import { Renderer } from './renderer.js?v=0.9.41';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.41';
+import { GB } from './geo.js?v=0.9.41';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.41';
+import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.41';
+import { Player, SmartAssist } from './player.js?v=0.9.41';
+import { Traffic } from './traffic.js?v=0.9.41';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.41';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.41';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.41';
+import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.41';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.41';
+import { districtCoverage } from './districts.js?v=0.9.41';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.41';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.41';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.41';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.41';
+import { Cutscene } from './cutscene.js?v=0.9.41';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.41';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.41';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.41';
+import { LDMusic } from './ld_music.js?v=0.9.41';
+import { ambienceSeason } from './ld_world.js?v=0.9.41';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.41';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.41';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.41';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.41';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.41';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.41';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -103,7 +103,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.40', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.41', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -154,7 +154,7 @@ async function boot() {
     // 遠景シルエット（読み込み範囲の外にある建物を低ポリの箱で表示）
     for (const ch of city.chunks) { // 遠景：建物の箱＋（山間部は）粗い地形
       const g = new GB(), gt = new GB();
-      for (const [x0, z0, x1, z1, h] of (city.farBoxes && city.farBoxes.get(ch)) || []) if (h >= 9) g.box(x0, 0, z0, x1, h, z1, { c: [0.62, 0.64, 0.68], mat: 23, noTop: true }); // 戸建ては省き、中高層だけ
+      for (const [x0, z0, x1, z1, h] of (city.farBoxes && city.farBoxes.get(ch)) || []) if (h >= 9) g.box(x0, 0, z0, x1, h, z1, { c: [0.66, 0.67, 0.69], mat: 23, noTop: true }); // 戸建ては省き、中高層だけ
       const ft = city.farTerrain && city.farTerrain.get(ch); if (ft) ft(gt);
       if (g.count) ch.far = R.mesh(g.build()); if (gt.count) ch.farT = R.mesh(gt.build());
     }
@@ -256,15 +256,15 @@ function studioGeo() {
 
 // ---------------- 環境（時間・天候） ----------------
 // 半球光：朝夕昼夜の空色/地面色。壁（n.y=0）で従来の環境光と一致するよう、平均が1になる倍率として持つ（計画4.1の色を0.4倍に弱めた偏差）
-const HEMI_RAW = { d: [[0.34, 0.40, 0.48], [0.22, 0.20, 0.17]], t: [[0.30, 0.27, 0.30], [0.20, 0.15, 0.12]], n: [[0.05, 0.06, 0.11], [0.03, 0.03, 0.04]] };
+const HEMI_RAW = { d: [[0.34, 0.40, 0.48], [0.25, 0.23, 0.20]], t: [[0.30, 0.27, 0.30], [0.22, 0.17, 0.14]], n: [[0.05, 0.06, 0.11], [0.03, 0.03, 0.04]] };
 const HEMI = {}; for (const k in HEMI_RAW) { const [sk, gn] = HEMI_RAW[k], av = sk.map((x, i) => (x + gn[i]) / 2); HEMI[k] = { sky: sk.map((x, i) => 1 + 0.4 * (x / av[i] - 1)), gnd: gn.map((x, i) => 1 + 0.4 * (x / av[i] - 1)) }; }
 const KEYS = [
   [0, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1, 'n'],
   [4.8, [0.02, 0.03, 0.07], [0.05, 0.07, 0.16], [0.05, 0.06, 0.1], [0.12, 0.13, 0.2], 1, 'n'],
   [6.0, [0.62, 0.52, 0.52], [0.32, 0.38, 0.6], [0.75, 0.5, 0.35], [0.33, 0.33, 0.4], 0.55, 't'],
-  [7.5, [0.7, 0.78, 0.86], [0.36, 0.55, 0.85], [1.0, 0.92, 0.8], [0.44, 0.46, 0.52], 0, 'd'],
-  [12, [0.72, 0.8, 0.9], [0.3, 0.52, 0.88], [1.05, 1.0, 0.94], [0.47, 0.49, 0.54], 0, 'd'],
-  [16.3, [0.74, 0.76, 0.82], [0.36, 0.52, 0.8], [1.0, 0.86, 0.68], [0.44, 0.43, 0.47], 0, 'd'],
+  [7.5, [0.73, 0.78, 0.83], [0.37, 0.57, 0.82], [1.0, 0.92, 0.8], [0.44, 0.46, 0.52], 0, 'd'],
+  [12, [0.76, 0.8, 0.86], [0.32, 0.55, 0.83], [1.05, 1.0, 0.94], [0.47, 0.49, 0.54], 0, 'd'],
+  [16.3, [0.78, 0.76, 0.78], [0.39, 0.53, 0.76], [1.0, 0.86, 0.68], [0.44, 0.43, 0.47], 0, 'd'],
   [17.6, [0.95, 0.6, 0.42], [0.35, 0.4, 0.62], [0.95, 0.55, 0.3], [0.38, 0.33, 0.36], 0.3, 't'],
   [18.6, [0.32, 0.26, 0.38], [0.12, 0.14, 0.3], [0.3, 0.22, 0.3], [0.2, 0.2, 0.3], 0.85, 't'],
   [19.8, [0.03, 0.04, 0.09], [0.05, 0.07, 0.17], [0.06, 0.07, 0.12], [0.13, 0.14, 0.22], 1, 'n'],
@@ -442,7 +442,7 @@ const CAR_CATS = [['kei', '軽'], ['sh', '軽スーパーハイト'], ['cmp', '�
 let selCat = 'kei';
 function renderCarBtns() {
   $('carTabs').innerHTML = CAR_CATS.filter(([c]) => PLAYER_CARS.some(d => (d.cat || 'kei') === c)).map(([c, n]) => `<button class="cartab${c === selCat ? ' on' : ''}" data-c="${c}">${n}</button>`).join('');
-  $('carBtns').innerHTML = PLAYER_CARS.map((d, i) => ({ d, i })).filter(({ d }) => (d.cat || 'kei') === selCat).map(({ d, i }) => `<button class="carbtn" data-i="${i}">${d.maker} ${d.name}</button>`).join('');
+  $('carBtns').innerHTML = PLAYER_CARS.map((d, i) => ({ d, i })).filter(({ d }) => (d.cat || 'kei') === selCat).map(({ d, i }) => `<button class="carbtn" data-i="${i}"><small style="font-size:12px;font-weight:500;opacity:.82">${d.maker}</small> ${d.name}</button>`).join('');
   markChips();
 }
 // 修正133（v0.9.35）：プレイヤー車の車種切り替え。メッシュ・内装・運転者・座席・物理寸法をまとめて差し替える

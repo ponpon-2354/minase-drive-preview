@@ -1,5 +1,5 @@
 // テクスチャ配列（256x256 レイヤー）をCanvasで手続き生成。アルファ = 夜間発光マスク
-import { rng } from './math.js?v=0.9.38';
+import { rng } from './math.js?v=0.9.41';
 export const TS = 256;
 export const L = {};
 const layers = []; // {name, draw(ctx, img)}
@@ -222,8 +222,8 @@ function drawLayer(i, ctx) {
       px(img, 0, 0, TS, 40, 120, 60, 40, 0);
       px(img, 120, 60, 120, 190, 210, 200, 170, 230); break;
     case 'ASPHALT':
-      fill(72, 72, 74, 0); noise(img, 22, R);
-      for (let k = 0; k < 40; k++) px(img, R() * 250 | 0, R() * 250 | 0, 2 + R() * 6 | 0, 1, 50, 50, 52, 0); break;
+      fill(74, 72, 71, 0); noise(img, 22, R);
+      for (let k = 0; k < 40; k++) px(img, R() * 250 | 0, R() * 250 | 0, 2 + R() * 6 | 0, 1, 52, 50, 49, 0); break;
     case 'SIDEWALK':
       fill(170, 162, 150, 0);
       for (let y = 0; y < TS; y += 32) for (let x = 0; x < TS; x += 64) {

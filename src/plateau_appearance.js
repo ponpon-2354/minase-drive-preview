@@ -2,9 +2,9 @@
 // 再構築のトリガーは onReady／onEvict／エリアデータのマージの3つだけ（pending は使わない）。dirty は構築済み（ch.m あり）のチャンクだけに立てる。
 // LDWAVE-1/3：dirty は発生源を問わず全て間引きキュー（queueTexDirty）を通す。即時に全件立てる経路は残していない
 // （開始直後にマージ・プール初期化由来の dirty が一斉に swap 化し、再構築の波が LD 読み込みのピークに重なるのを防ぐ）。
-import { TexPool } from './plateau_texpool.js?v=0.9.38';
-import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks, plateauChunksWithGids, plateauKeysNear } from './plateau_draw_lod2.js?v=0.9.38';
-import { onPlateauAreaEvict, onPlateauAreaRevive } from './plateau_geo.js?v=0.9.38';
+import { TexPool } from './plateau_texpool.js?v=0.9.41';
+import { setPlateauAppearance, setPlateauAppEnsurer, plateauChunksNeeding, plateauRecordedChunks, plateauChunksWithGids, plateauKeysNear } from './plateau_draw_lod2.js?v=0.9.41';
+import { onPlateauAreaEvict, onPlateauAreaRevive } from './plateau_geo.js?v=0.9.41';
 
 let POOL = null, INITED = false;
 const MERGED = Object.create(null); // gmlId → 要素（全エリア統合。描画側が APP[gmlId] で引くので素のオブジェクト）

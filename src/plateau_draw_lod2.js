@@ -174,6 +174,18 @@ export function drawPlateauLod2(w, buildings, opts) {
         if (l2) { const f = (it.li ? l2.inst || [] : l2.faces)[it.pi]; look = faceLook(f, r, it.npts, col, need); if (look.kind) { APP_STATS.appFaces++; if (look.kind === 2) APP_STATS.texFaces++; else APP_STATS.avgOnlyFaces++; } }
         else if (l1) { const c = col === COL.roof ? l1.roof : l1.wall; if (c) { look = { col: to01(c), uvs: null, mat: 0, lay: 0 }; APP_STATS.appFaces++; APP_STATS.lod1Faces++; } }
         if (!look) { for (const t of r.tris) for (const vi of t) gb.s.vert(it.pts.subarray(3 * vi, 3 * vi + 3), r.N, col, [0, 0], 0, 0); continue; }
+        // 写真のない LOD1 の高い四角壁だけ、足元の遮蔽を既存頂点色で表す。
+        if (l1 && col === COL.wall && !it.li && it.npts === 4) {
+          const p = it.pts, lo = Math.min(p[1], p[4], p[7], p[10]), hi = Math.max(p[1], p[4], p[7], p[10]);
+          if (hi - lo >= 9) {
+            const base = look.col.map(v => v * 0.86);
+            for (const tri of r.tris) for (const vi of tri) {
+              const pos = p.subarray(3 * vi, 3 * vi + 3);
+              gb.s.vert(pos, r.N, pos[1] <= lo + 0.1 ? base : look.col, [0, 0], 0, 0);
+            }
+            continue;
+          }
+        }
         for (let k = 0; k < r.tris.length; k++) { const t = r.tris[k]; for (let j = 0; j < 3; j++) gb.s.vert(it.pts.subarray(3 * t[j], 3 * t[j] + 3), r.N, look.col, look.uvs ? look.uvs[k][j] : [0, 0], look.mat, look.lay); }
       }
       let m = CHUNK_REC.get(ch); if (!m) CHUNK_REC.set(ch, m = new Map());
