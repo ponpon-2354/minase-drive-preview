@@ -87,6 +87,7 @@ export class Player {
     if (this.limiter && this.city.limitAt) { const l = this.city.limitAt(this.x, this.z); if (l) { this.limitV = l.lim / 3.6; } }
     const T_TQ = [[0, 30], [800, 38], [1500, 45], [2500, 51], [3500, 54.5], [4500, 56.5], [5200, 57], [6000, 55], [6800, 50.5], [7300, 42]];
     const tq = r => { for (let i = 1; i < T_TQ.length; i++) if (r <= T_TQ[i][0]) { const a = T_TQ[i - 1], b = T_TQ[i], t = (r - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t; } return 40; };
+    const kP = Math.pow(this.m / 745, 0.9); // 出力の車重スケール：745kg（ミライース＋乗員）を基準に、重い車ほど大きなエンジンとして扱う（従来は全車ミライースの36kW固定で、大型トラックは転がり抵抗に負けて発進すらできなかった）
     const kmhNow = Math.abs(v) * 3.6;
     const eng = this.engineOn && this.restartT <= 0;
     // CVT：アクセル開度と車速から目標回転数を決め、回転は先に上がって速度が後からついてくる（ラバーバンド感）
@@ -94,15 +95,15 @@ export class Player {
     let rT = !eng ? 0 : thr < 0.02 ? (kmhNow < 3 ? 800 + (this.ac ? 150 : 0) : 900 + kmhNow * 13) : cruiseR + (wot - cruiseR) * Math.pow(thr, 1.25);
     this.rpm += (rT - this.rpm) * Math.min(1, dt * (rT > this.rpm ? (thr > 0.6 ? 7 : 4) : 2.5));
     const thrE = Math.pow(Math.min(1, thr * 1.3), 0.7); // 開度→エンジン出力の割合（半開でも7割強：軽い車体でスッと出る）
-    const Pe = eng ? tq(Math.max(900, this.rpm)) * Math.max(900, this.rpm) * Math.PI / 30 * thrE : 0;
+    const Pe = eng ? tq(Math.max(900, this.rpm)) * kP * Math.max(900, this.rpm) * Math.PI / 30 * thrE : 0;
     const Pac = this.ac && eng ? 1600 : 0, eta = 0.82;
     const Pw = Math.max(0, Pe - Pac) * eta;
     let Fdrive = 0;
     if (thr > 0) {
       if (dir > 0 && v < -0.3) { brk = Math.max(brk, thr); thr = 0; }
       else if (dir < 0 && v > 0.3) { brk = Math.max(brk, thr); thr = 0; }
-      else Fdrive = dir * Math.min(2650 * thrE, Pw / Math.max(Math.abs(v), 2.2)); // 低速は発進時の駆動力（CVTの大きな変速比）で頭打ち
-      if (dir < 0) Fdrive = clamp(Fdrive, -1400, 0);
+      else Fdrive = dir * Math.min(2650 * kP * thrE, Pw / Math.max(Math.abs(v), 2.2)); // 低速は発進時の駆動力（CVTの大きな変速比）で頭打ち
+      if (dir < 0) Fdrive = clamp(Fdrive, -1400 * kP, 0);
       // 速度の目安（千葉指示）：草地・砂利の農道は約50km/h、住宅街は約70km/h でアクセルが効かなくなる（ブレーキはかけない）
       let cap = (surf === 0 || surf === 3) ? 50 / 3.6 : this.zoneCap || 0;
       if (this.limitV && dir > 0) cap = cap ? Math.min(cap, this.limitV) : this.limitV;
@@ -111,8 +112,8 @@ export class Player {
     // クリープ：D/Rでペダルを離すと6〜8km/hでゆっくり進む。前（後退中は後ろ）1.5m以内に障害物があれば止まる
     const creep = eng && thr < 0.05 && brk < 0.05;
     this.creepBlocked = false;
-    if (creep) { const cv = 7 / 3.6, sv = v * dir; if (this.frontBlocked && this.frontBlocked(dir, npcs)) { this.creepBlocked = true; brk = Math.max(brk, 0.4); } else if (sv < cv + 0.3) Fdrive = dir * clamp((cv - sv) * 950, 0, 640); }
-    if (dir > 0 && v * 3.6 > 140) Fdrive = Math.min(Fdrive, 0); // リミッター
+    if (creep) { const cv = 7 / 3.6, sv = v * dir; if (this.frontBlocked && this.frontBlocked(dir, npcs)) { this.creepBlocked = true; brk = Math.max(brk, 0.4); } else if (sv < cv + 0.3) Fdrive = dir * clamp((cv - sv) * 950 * kP, 0, 640 * kP); }
+    if (dir > 0 && v * 3.6 > (this.limKmh || 140)) Fdrive = Math.min(Fdrive, 0); // リミッター（トラック・バン・特殊車両は車種別の上限を main.js が設定）
     if (dir < 0 && v < -6) Fdrive = 0;
     this.thrUsed = thr; this.ecoNow = eng && thr > 0.02 && thr <= 0.4 && kmhNow > 3 && (this.accel || 0) < 1.6;
     const Frr = S.rr * (1 + Math.abs(v) / 40) * this.m * g * Math.sign(v), Fdrag = (0.5 * 1.2 * 0.36 * 1.95 + S.drag) * v * Math.abs(v); // 速度が上がるほど転がり抵抗も増える

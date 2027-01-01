@@ -37,6 +37,10 @@ export class Sound {
       this.npcHum = ctx.createOscillator(); this.npcHum.type = 'sawtooth'; this.npcHum.frequency.value = 55;
       const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 180; this.npcG = ctx.createGain(); this.npcG.gain.value = 0;
       this.npcHum.connect(nf); nf.connect(this.npcG); this.npcG.connect(master); this.npcHum.start();
+      // EVモーター音（かすかな正弦波。速度と負荷で音程が上がる）
+      this.motor = ctx.createOscillator(); this.motor.type = 'sine'; this.motor.frequency.value = 110;
+      this.motorG = ctx.createGain(); this.motorG.gain.value = 0;
+      this.motor.connect(this.motorG); this.motorG.connect(master); this.motor.start();
       // クラクション
       this.hg = ctx.createGain(); this.hg.gain.value = 0; const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 2200; hf.connect(this.hg); this.hg.connect(master);
       for (const f of [415, 500]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.12; o.connect(g); g.connect(hf); o.start(); }
@@ -66,7 +70,9 @@ export class Sound {
     this.engNoise.fl.frequency.setTargetAtTime(f * 3, t, 0.05);
     const ins = s.cockpit ? 0.8 : 1;
     this.ef.frequency.setTargetAtTime((350 + s.rpm * 0.22 + s.thr * 900) * ins, t, 0.05);
-    const eng = s.engine ?? 1; // 0：メニュー中・アイドリングストップ中はエンジン音を止める
+    const pt = s.pt || 'ice'; // パワートレイン種別：ice=通常 / hv=ハイブリッド（エンジン音は通常の25%） / ev=電気（エンジン音なし＋モーター音）
+    const engK = pt === 'ev' ? 0 : pt === 'hv' ? 0.25 : 1;
+    const eng = (s.engine ?? 1) * engK; // 0：メニュー中・アイドリングストップ中はエンジン音を止める
     const hi = Math.max(0, (s.rpm - 3800) / 3000); // 高回転ほど3気筒の唸りを強く
     this.eg.gain.setTargetAtTime((0.09 + s.thr * 0.14 + s.rpm / 6800 * 0.1) * (s.thr < 0.05 && s.kmh > 10 ? 0.65 : 1) * eng, t, eng < 1 ? 0.12 : k);
     this.engNoise.gn.gain.setTargetAtTime((0.05 + s.thr * 0.12) * eng, t, k);
@@ -85,6 +91,11 @@ export class Sound {
     this.npc.fl.frequency.setTargetAtTime(140 + Math.min(500, (s.npcV || 0) * 25), t, 0.2);
     this.squeal.gn.gain.setTargetAtTime(s.slip ? 0.12 : (s.brake > 0.7 && s.kmh > 5 && s.kmh < 40 ? 0.05 : 0), t, 0.05);
     this.hg.gain.setTargetAtTime(s.horn ? 0.3 : 0, t, 0.01);
+    if (this.motorG) { // EV：エンジン音の代わりにモーター音（ロードノイズ・風切り音は全種別共通で残る）
+      const on = pt === 'ev' ? (s.engine ?? 1) : 0;
+      this.motor.frequency.setTargetAtTime(110 + s.kmh * 6.5 + s.thr * 90, t, 0.06);
+      this.motorG.gain.setTargetAtTime(on * (0.008 + Math.min(0.028, s.kmh * 0.00035) + s.thr * 0.014), t, 0.09);
+    }
     this.ambient(s.amb || null);
   }
   // セルモーターの「キュルル」（アイドリングストップからの再始動）
