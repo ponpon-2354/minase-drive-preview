@@ -606,8 +606,8 @@ function suburb(city, r, R, opt) {
     // 特別な区画（神社・学校・公園・マンション）
     if (opt.shrine && special === 0) { special++; shrine(city, sb); continue; }
     if (opt.school && special === 0 && w > 80 && d > 80) { special++; city.genFacility({ ...sb, R, bx: 0, bz: 0 }, 'E', 'n'); continue; }
-    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', R);
-    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', R);
+    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', R, { endRoad: [true, true] });
+    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', R, { endRoad: [true, true] });
     if (d - 2 * dep > 14) {
       city.fillParcels({ x0: sb.x0, x1: sb.x0 + dep, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w', R);
       city.fillParcels({ x0: sb.x1 - dep, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e', R);

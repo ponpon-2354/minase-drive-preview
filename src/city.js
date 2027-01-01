@@ -305,7 +305,7 @@ export class City {
       for (let i = 0; i < ns.length - 1; i++) this.segs.push({ A: ns[i], B: ns[i + 1], road: r });
     }
     for (const s of curveSegs) this.segs.push(s);
-    this.corridors = curveSegs.map(s => ({ pts: s.full, w: s.road.sp.ext + 1.0 }));
+    this.corridors = curveSegs.map(s => ({ pts: s.full, w: s.road.sp.ext + 1.0, name: s.name }));
     // 交差点の制御（隣接数を先に数える）
     const nb = new Map(); for (const n of this.nodes) nb.set(n, new Set());
     for (const s of this.segs) { nb.get(s.A).add(s.B); nb.get(s.B).add(s.A); }
@@ -665,8 +665,8 @@ export class City {
       const resG = t === 'res';
       this.add((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2, g => g.s.flat(r.x0 - 0.01, r.z0 - 0.01, r.x1 + 0.01, r.z1 + 0.01, -0.003, { c: resG ? [0.8, 0.78, 0.7] : [0.85, 0.85, 0.83], lay: resG ? L.FIELD : L.ROOF, mat: 0 }, resG ? 6 : 10));
       if (t === 'res') {
-        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z0 + 26 }, 'n', R, { check });
-        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z1 - 26, z1: r.z1 }, 's', R, { check });
+        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z0 + 26 }, 'n', R, { check, endRoad: [true, true] });
+        this.fillParcels({ x0: r.x0, x1: r.x1, z0: r.z1 - 26, z1: r.z1 }, 's', R, { check, endRoad: [true, true] });
         this.fillParcels({ x0: r.x0, x1: r.x0 + 26, z0: r.z0 + 26, z1: r.z1 - 26 }, 'w', R, { check });
         this.fillParcels({ x0: r.x1 - 26, x1: r.x1, z0: r.z0 + 26, z1: r.z1 - 26 }, 'e', R, { check });
         if ((layout.parkBlocks || []).includes(i + ',' + j)) this.kidsPark({ x0: r.x0 + 32, x1: r.x1 - 32, z0: r.z0 + 32, z1: r.z1 - 32 }, 'n', R);
@@ -699,8 +699,8 @@ export class City {
     const strips = [[B.x0, la - 2], [la + 2, lb - 2], [lb + 2, B.x1]];
     for (const [sx0, sx1] of strips) {
       const mid = (sx0 + sx1) / 2;
-      this.fillParcels({ x0: sx0, x1: mid, z0: B.z0, z1: B.z1 }, 'w', B.R);
-      this.fillParcels({ x0: mid, x1: sx1, z0: B.z0, z1: B.z1 }, 'e', B.R);
+      this.fillParcels({ x0: sx0, x1: mid, z0: B.z0, z1: B.z1 }, 'w', B.R, { endRoad: [true, true] });
+      this.fillParcels({ x0: mid, x1: sx1, z0: B.z0, z1: B.z1 }, 'e', B.R, { endRoad: [true, true] });
     }
   }
   // 帯状の領域を間口方向に区画割りして住宅等を配置
@@ -714,20 +714,28 @@ export class City {
       const ck = opt.check ? opt.check(pr) : this.corridorHit(pr) ? 'green' : 'ok'; if (ck === 'skip') continue;
       if (ck === 'green') { this.greenStrip(pr); continue; } // 曲線道路（旧街道など）の通り道は緑地帯
       const x = R();
-      if (P.kind === 'apt') { this.apartment(pr, side, R); continue; }
+      const end = opt.endRoad ? [!!opt.endRoad[0] && P.u0 <= 0.01, !!opt.endRoad[1] && P.u1 >= f.F - 0.01] : null; // 端の区画で、その端が道路に面するか（角の余裕 3.0m：v0.9.37 S7）
+      if (P.kind === 'apt') { this.apartment(pr, side, R, end); continue; }
       if (P.kind === 'park') { this.tsukiParking(pr, side, R); continue; }
-      if (cut ? x < 0.9 || opt.housesOnly : x < 0.7 || opt.housesOnly) this.house(pr, side, R, cl);
-      else if (!cut && x < 0.82) this.apartment(pr, side, R);
+      if (cut ? x < 0.9 || opt.housesOnly : x < 0.7 || opt.housesOnly) this.house(pr, side, R, cl, end);
+      else if (!cut && x < 0.82) this.apartment(pr, side, R, end);
       else if (!cut && x < 0.89) this.tsukiParking(pr, side, R);
       else if (x < 0.94 && (this.siteN || 0) < 6 && R() < 0.25) { this.siteN = (this.siteN || 0) + 1; this.siteWork(pr, side, R); } // 建築中・解体中（市内6か所まで）
-      else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R); } // 空き地は残さない
+      else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl, end); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R); } // 空き地は残さない
     }
   }
-  house(pr, side, R, cl = null) {
+  // 端の余裕：端が道路に面する区画は 1.0→3.0m。幅 5m を割る場合は 1.0 側へ戻して建物を残す
+  endMargins(F, end, minW) {
+    let m0 = end && end[0] ? 3.0 : 1.0, m1 = end && end[1] ? 3.0 : 1.0;
+    const over = minW - (F - m0 - m1);
+    if (over > 0) { const ex0 = m0 - 1, ex1 = m1 - 1, tot = ex0 + ex1; if (tot > 0) { const c = Math.min(over, tot); m0 -= c * ex0 / tot; m1 -= c * ex1 / tot; } }
+    return [m0, m1];
+  }
+  house(pr, side, R, cl = null, end = null) {
     const f = this.frame(pr, side), D = Math.min(f.D, 20), set = D > 14 ? 5.4 : 3.0, setOld = D > 14 ? 5.4 : 2.2; // 浅い区画のセットバックは 2.2→3.0（v0.9.37 S6）。乱数消費は旧値（setOld）で判定して保つ
-    const depth = Math.min(9.5, D - set - 1), depthOld = Math.min(9.5, D - setOld - 1), w0 = set, w1 = set + depth, u0 = 1.0, u1 = f.F - 1.0;
-    if (depthOld < 4 || u1 - u0 < 5) return;
-    const b = this.frect(f, u0, u1, w0, w1), bOld = this.frect(f, u0, u1, setOld, setOld + depthOld);
+    const depth = Math.min(9.5, D - set - 1), depthOld = Math.min(9.5, D - setOld - 1), w0 = set, w1 = set + depth, [m0, m1] = this.endMargins(f.F, end, 5), u0 = m0, u1 = f.F - m1, uO0 = 1.0, uO1 = f.F - 1.0; // 乱数判定は旧余白（uO）で行い、区画割りを保つ
+    if (depthOld < 4 || uO1 - uO0 < 5) return;
+    const b = this.frect(f, u0, u1, w0, w1), bOld = this.frect(f, uO0, uO1, setOld, setOld + depthOld);
     if (this.railBlock(this.frect(f, 0, f.F, 0, f.D))) return;
     const floors = R() < 0.82 ? 2 : 1, H = floors * 2.8;
     const vacant = R() < 0.05;
@@ -742,7 +750,7 @@ export class City {
     const fenceT = R() < 0.6 ? 0 : R() < 0.5 ? 1 : 2; // 0=ブロック塀 1=生垣 2=アルミフェンス
     const rcM = rc;
     const side2 = f.W(f.F - 0.6, w0 + depth * 0.6), side3 = f.W(0.5, w0 + depth * 0.4), back = f.W(f.F * 0.5, w1 + 0.4);
-    const wasDry = this.dry, veto = depth < 4 || this.roadHit(b, 0.3); if (veto) this.dry = true; // 道路帯にかかる・浅すぎる敷地は登録と描画だけ抑止（乱数は引き終え済み）
+    const wasDry = this.dry, veto = depth < 4 || this.roadHit(b, 0.3) || (end && ((end[0] && u0 < 3.0) || (end[1] && f.F - u1 < 3.0))); if (veto) this.dry = true; // 道路帯にかかる・浅すぎる・角の余裕 3m を確保できない敷地は登録と描画だけ抑止（乱数は引き終え済み）
     if (!this.dry && vacant) this.stats.vacant = (this.stats.vacant || 0) + 1;
     this.addBox(b.x0, b.z0, b.x1, b.z1);
     if (car && !this.dry) { this.addCarBox(carP[0], carP[1], carYaw, carM); this.addDriveway(this.frect(f, f.F * 0.5 - 1.8, f.F * 0.5 + 1.8, -4.3, 0.2)); }
@@ -806,11 +814,11 @@ export class City {
     }
     return false;
   }
-  apartment(pr, side, R) {
+  apartment(pr, side, R, end = null) {
     const f = this.frame(pr, side), D = Math.min(f.D, 22);
-    const w0 = 6, w1 = Math.min(D - 1, 16);
-    const b = this.frect(f, 1, f.F - 1, w0, w1);
-    if (b.x1 - b.x0 < 4 || b.z1 - b.z0 < 4 || this.railBlock(this.frect(f, 0, f.F, 0, f.D))) return;
+    const w0 = 6, w1 = Math.min(D - 1, 16), [m0, m1] = this.endMargins(f.F, end, 4), e0 = m0 - 1, e1 = m1 - 1; // 端が道路なら余白 1→3m（e0・e1 は増分）
+    const b = this.frect(f, m0, f.F - m1, w0, w1), bOld = this.frect(f, 1, f.F - 1, w0, w1);
+    if (bOld.x1 - bOld.x0 < 4 || bOld.z1 - bOld.z0 < 4 || this.railBlock(this.frect(f, 0, f.F, 0, f.D))) return;
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
     const fmax = maxFloors(cx, cz, 'apt');
     const floors = Math.min(fmax, 2 + (R() < 0.4 ? 1 : 0)), fh = floorHeight(2.9, R), H = floors * fh;
@@ -826,7 +834,7 @@ export class City {
       g.s.box(b.x0, 0, b.z0, b.x1, H, b.z1, { c, mat: 3, side: { lay: L.APT, tw: 13.6, th: fh * 4 }, top: { lay: L.ROOF, tw: 6 } });
       g.s.box(b.x0 - 0.3, H, b.z0 - 0.3, b.x1 + 0.3, H + 0.35, b.z1 + 0.3, { c: rc });
       // 道路側のバルコニー帯（各上階：スラブ＋手すり）
-      const balU0 = 1.3, balU1 = stairTower ? f.F - 3.0 : f.F - 1.3, railC = c.map(v => v * 0.76);
+      const balU0 = 1.3 + e0, balU1 = stairTower ? f.F - 3.0 - e1 : f.F - 1.3 - e1, railC = c.map(v => v * 0.76);
       if (balU1 - balU0 >= 2.5) {
         const bp = this.frect(f, balU0, balU1, w0 - 1.0, w0), br = this.frect(f, balU0, balU1, w0 - 1.0, w0 - 0.88);
         for (let k = 1; k < floors; k++) {
@@ -836,13 +844,13 @@ export class City {
         }
       }
       if (stairTower) { // 階段室塔（端に 0.55m 突出・縦長窓＋入口庇）
-        const st = this.frect(f, f.F - 2.8, f.F - 1.1, w0 - 0.55, w0 + 0.4);
+        const st = this.frect(f, f.F - 2.8 - e1, f.F - 1.1 - e1, w0 - 0.55, w0 + 0.4);
         g.s.box(st.x0, 0, st.z0, st.x1, H + 0.55, st.z1, { c: c.map(v => v * 0.86), mat: 3, side: { lay: L.OFFICE2, tw: 3.4, th: fh * 2 }, top: { lay: L.ROOF, tw: 4 } });
-        const en = this.frect(f, f.F - 2.9, f.F - 1.0, w0 - 1.25, w0 - 0.55);
+        const en = this.frect(f, f.F - 2.9 - e1, f.F - 1.0 - e1, w0 - 1.25, w0 - 0.55);
         g.det.box(en.x0, 2.45, en.z0, en.x1, 2.65, en.z1, { c: [0.55, 0.58, 0.6] });
       } else if (D - w1 >= 0.9) { // 外廊下（背面）＋鉄骨外階段（端）
-        const cp = this.frect(f, 1.2, f.F - 1.2, w1, w1 + 0.85), cr = this.frect(f, 1.2, f.F - 1.2, w1 + 0.75, w1 + 0.85);
-        const uA = f.F - 1.4, uB = Math.max(1.4, f.F - 3.6);
+        const cp = this.frect(f, 1.2 + e0, f.F - 1.2 - e1, w1, w1 + 0.85), cr = this.frect(f, 1.2 + e0, f.F - 1.2 - e1, w1 + 0.75, w1 + 0.85);
+        const uA = f.F - 1.4 - e1, uB = Math.max(1.4 + e0, f.F - 3.6 - e1);
         for (let k = 1; k < floors; k++) {
           const y = k * fh;
           g.s.box(cp.x0, y - 0.08, cp.z0, cp.x1, y + 0.05, cp.z1, { c: [0.76, 0.76, 0.74] });
@@ -1145,20 +1153,21 @@ export class City {
     for (const [r, side] of [[{ x0: B.x0, x1: mx, z0: B.z0, z1: B.z1 }, 'w'], [{ x0: mx, x1: B.x1, z0: B.z0, z1: B.z1 }, 'e']]) {
       const f = this.frame(r, side), half = f.F / 2;
       for (let k = 0; k < 2; k++) {
+        const a0 = k * half + (k === 0 ? 6.0 : 4), a1 = (k + 1) * half - (k === 1 ? 6.0 : 4); // ブロック端（道路側）の余白は 4→6m（v0.9.37 S7）。内側（半分の境）は現行
         if (R() < 0.7) {
-          const br = this.frect(f, k * half + 4, (k + 1) * half - 4, 16, f.D - 3);
+          const br = this.frect(f, a0, a1, 16, f.D - 3);
           const fmax = maxFloors((br.x0 + br.x1) / 2, (br.z0 + br.z1) / 2, 'mansion');
           if (fmax <= 0) {
             const ap = pickApt(R), af = Math.min(maxFloors((br.x0 + br.x1) / 2, (br.z0 + br.z1) / 2, 'apt'), 2 + (R() < 0.5 ? 1 : 0));
-            this.building(f, k * half + 4, (k + 1) * half - 4, 16, f.D - 3, { floors: af, fh: floorHeight(2.9, R), fh0: 0, lay: L.APT, tw: 13.6, th: 11.6, col: ap.wall, R });
+            this.building(f, a0, a1, 16, f.D - 3, { floors: af, fh: floorHeight(2.9, R), fh0: 0, lay: L.APT, tw: 13.6, th: 11.6, col: ap.wall, R });
           } else {
             const lo = Math.max(3, Math.min(5, fmax - 2));
             const floors = lo + (R() * (fmax - lo + 1) | 0);
-            this.building(f, k * half + 4, (k + 1) * half - 4, 16, f.D - 3, { floors, fh: floorHeight(2.95, R), fh0: 0, lay: L.MANSION, tw: 13.6, th: 11.8, col: PAL_WALL[R() * PAL_WALL.length | 0], R });
+            this.building(f, a0, a1, 16, f.D - 3, { floors, fh: floorHeight(2.95, R), fh0: 0, lay: L.MANSION, tw: 13.6, th: 11.8, col: PAL_WALL[R() * PAL_WALL.length | 0], R });
           }
           this.lot(f, k * half + 2, (k + 1) * half - 2, 0, 13, R, { fill: 0.55 });
         } else {
-          this.fillParcels(this.frect(f, k * half, (k + 1) * half, 0, f.D), side, R);
+          this.fillParcels(this.frect(f, k * half, (k + 1) * half, 0, f.D), side, R, { endRoad: [k === 0, k === 1] });
         }
       }
     }

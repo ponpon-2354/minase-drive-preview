@@ -77,6 +77,18 @@ export function corridorDist(city, x, z) {
   return bd;
 }
 
+// 自道路（同じ seg・同名）を除いた他の曲線道路の帯までの距離（角の余裕：v0.9.37 S7）
+function otherCorrDist(city, x, z, own) {
+  let bd = 1e9;
+  for (const c of city.corridors || []) {
+    if (c.lane || c.pts === own.full || (own.name && c.name === own.name)) continue;
+    for (let i = 0; i < c.pts.length - 1; i++) {
+      const a = c.pts[i], b = c.pts[i + 1], vx = b[0] - a[0], vz = b[1] - a[1], l2 = vx * vx + vz * vz || 1, t = clamp(((x - a[0]) * vx + (z - a[1]) * vz) / l2, 0, 1);
+      const d = Math.hypot(a[0] + vx * t - x, a[1] + vz * t - z) - c.w; if (d < bd) bd = d;
+    }
+  }
+  return bd;
+}
 // 直線道路（格子の道）の上には置かない
 function footClear(city, x, z, yaw, w, d) {
   const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), nu = Math.max(2, Math.ceil(w / 2)), nv = Math.max(2, Math.ceil(d / 2));
@@ -136,7 +148,7 @@ function frontage(city, e, side, s0, s1, setback, pick, used) {
       const sm = ss + it.w / 2, o = side * (e.sp.ext + 1.6 + setback), p = city.edgePt(e, sm, o), hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
       // 道路と反対向きに奥行きをとる。ほかの道路の帯・既存の建物と重なる場合は飛ばす
       const back = [p[0] + Math.sin(yaw) * it.d, p[2] + Math.cos(yaw) * it.d], mid = [(p[0] + back[0]) / 2, (p[2] + back[1]) / 2];
-      const clear = [p, [back[0], 0, back[1]], [mid[0], 0, mid[1]]].every(q => corridorDist(city, q[0], q[2]) > 0.3 && city.allowed(q[0], q[2]) && Math.abs(q[0]) < 1990 && q[2] < 1990 && !straightHit(city, q[0], q[2]) && !used.some(u => q[0] > u.x0 && q[0] < u.x1 && q[2] > u.z0 && q[2] < u.z1)) && !(it.avoid && it.avoid(p));
+      const clear = [p, [back[0], 0, back[1]], [mid[0], 0, mid[1]]].every(q => otherCorrDist(city, q[0], q[2], e.seg) > 3.0 && corridorDist(city, q[0], q[2]) > 0.3 && city.allowed(q[0], q[2]) && Math.abs(q[0]) < 1990 && q[2] < 1990 && !straightHit(city, q[0], q[2]) && !used.some(u => q[0] > u.x0 && q[0] < u.x1 && q[2] > u.z0 && q[2] < u.z1)) && !(it.avoid && it.avoid(p));
       // v0.6 敷地全体（2m間隔のサンプル）が生活道路・直線道路にかからないこと（前・中・奥の3点だけだと斜めの敷地の角が車線をふさいでいた）
       const ok = clear && footClear(city, p[0], p[2], yaw, it.w * k, it.d);
       const hit = ok && city.footprints.hit({ cx: mid[0], cz: mid[1], hw: it.w * k / 2, hd: it.d / 2, yaw: -yaw }).length > 0;
@@ -506,7 +518,7 @@ function districtInfill(city) {
   const check = pr => { if (hitUsed(pr)) return 'skip'; if (city.corridorHit(pr)) return 'green'; return 'ok'; };
   const log = (pr, k) => { filled.push({ ...pr, k }); addG(pr); };
   let parcels = 0, greens = 0;
-  const rows = (r, side) => { city.fillParcels(r, side, R, { check: pr => { const c = check(pr); if (c === 'ok') { parcels++; log(pr, 'p'); } else if (c === 'green') { greens++; log(pr, 'g'); } return c; } }); };
+  const rows = (r, side, endRoad) => { city.fillParcels(r, side, R, { endRoad, check: pr => { const c = check(pr); if (c === 'ok') { parcels++; log(pr, 'p'); } else if (c === 'green') { greens++; log(pr, 'g'); } return c; } }); };
   for (const D of DIST_RECTS) {
     const xsL = D.lines.filter(l => l.axis === 'ns').map(l => l.c), zsL = D.lines.filter(l => l.axis === 'ew').map(l => l.c);
     const bx = [D.X0, ...xsL.flatMap(x => [x - 2.5, x + 2.5]), D.X1], bz = [D.Z0, ...zsL.flatMap(z => [z - 2.5, z + 2.5]), D.Z1];
@@ -515,8 +527,8 @@ function districtInfill(city) {
     for (let i = 0; i < bx.length; i += 2) for (let j = 0; j < bz.length; j += 2) {
       const sb = { x0: bx[i], x1: bx[i + 1], z0: bz[j], z1: bz[j + 1] }, w = sb.x1 - sb.x0, d = sb.z1 - sb.z0; if (w < 12 || d < 12) continue;
       const dep = Math.min(17, d / 2, 17);
-      rows({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n');
-      if (d > 2 * dep - 0.1) rows({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's');
+      rows({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', [true, true]);
+      if (d > 2 * dep - 0.1) rows({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', [true, true]);
       if (d - 2 * dep > 12 && w > 2 * 17) { rows({ x0: sb.x0, x1: sb.x0 + 17, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w'); rows({ x0: sb.x1 - 17, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e'); }
       const ir = { x0: sb.x0 + 18, x1: sb.x1 - 18, z0: sb.z0 + dep + 1, z1: sb.z1 - dep - 1 };
       if (ir.x1 - ir.x0 < 10 || ir.z1 - ir.z0 < 10) continue;
