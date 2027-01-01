@@ -732,7 +732,7 @@ export class City {
       if (cut ? x < 0.9 || opt.housesOnly : x < 0.7 || opt.housesOnly) this.house(pr, side, R, cl, end);
       else if (!cut && x < 0.82) this.apartment(pr, side, R, end);
       else if (!cut && x < 0.89) this.tsukiParking(pr, side, R);
-      else if (x < 0.94 && (this.siteN || 0) < 6 && R() < 0.25) { this.siteN = (this.siteN || 0) + 1; this.siteWork(pr, side, R); } // 建築中・解体中（市内6か所まで）
+      else if (x < 0.94 && (this.siteN || 0) < 6 && R() < 0.25) { if (!this.dry) this.siteN = (this.siteN || 0) + 1; this.siteWork(pr, side, R); } // 建築中・解体中（市内6か所まで）
       else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl, end); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R); } // 空き地は残さない
     }
     this.dry = dry0;

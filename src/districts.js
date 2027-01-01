@@ -508,6 +508,7 @@ function districtLanes(city) {
   city.stats.districtLanes = lanes.length; city.stats.districtLaneKm = +(lanes.reduce((t, l) => t + l.b - l.a, 0) / 1000).toFixed(2);
 }
 function gridHw(city, axis, c) { let e = 0; for (const r of city.roads) if (!r.curve && r.axis === axis && r.c === c) e = Math.max(e, r.sp.hw); return e || 4; }
+const SH1 = [0, -3, 3, -6, 6, -9, 9], SHIFTS = [null, SH1.map(a => [a]), SH1.flatMap(a => SH1.map(b => [a, b])).sort((x, y) => Math.abs(x[0]) + Math.abs(x[1]) - Math.abs(y[0]) - Math.abs(y[1]))]; // 路地の位置の横ずらし候補（m）。小さい順
 function districtInfill(city) {
   const used = city.usedRects, R = rng(4242), filled = city.dFilled = [];
   const ov = (a, b, m = 0.3) => a.x0 < b.x1 - m && a.x1 > b.x0 + m && a.z0 < b.z1 - m && a.z1 > b.z0 + m;
@@ -518,7 +519,26 @@ function districtInfill(city) {
   const check = pr => { if (hitUsed(pr)) return 'skip'; if (city.corridorHit(pr)) return 'green'; return 'ok'; };
   const log = (pr, k) => { filled.push({ ...pr, k }); addG(pr); };
   let parcels = 0, greens = 0;
-  const rows = (r, side, endRoad) => { city.fillParcels(r, side, R, { endRoad, check: pr => { const c = check(pr); if (c === 'ok') { parcels++; log(pr, 'p'); } else if (c === 'green') { greens++; log(pr, 'g'); } return c; } }); };
+  // 正面の外に道路（生活道路・格子道路・曲線道路）があるか。生活道路は 'ok' 区間が短いと作られず欠けるので、欠けた所の外周列は庭などに置き換える
+  const roadAt = (x, z) => { for (const l of city.dLanes || []) if (l.axis === 'ns' ? Math.abs(x - l.c) < 3.5 && z > l.a - 4 && z < l.b + 4 : Math.abs(z - l.c) < 3.5 && x > l.a - 4 && x < l.b + 4) return true; return straightHit(city, x, z) || corridorDist(city, x, z) < 3; };
+  const nearRoad = (pr, R0 = 26) => { const mx = (pr.x0 + pr.x1) / 2, mz = (pr.z0 + pr.z1) / 2; for (let r = 4; r <= R0; r += 3) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [.71, .71], [-.71, .71], [.71, -.71], [-.71, -.71]]) if (roadAt(mx + dx * r, mz + dz * r)) return true; return false; }; // 近く（約26m）に道路があるか：D4（道路から30m超）を避けるための判定
+  const frontRoad = (pr, side) => { const mx = (pr.x0 + pr.x1) / 2, mz = (pr.z0 + pr.z1) / 2; return roadAt(side === 'n' ? mx : side === 's' ? mx : side === 'e' ? pr.x1 + 2.5 : pr.x0 - 2.5, side === 'n' ? pr.z0 - 2.5 : side === 's' ? pr.z1 + 2.5 : mz); };
+  // rows の alley：路地の両脇 3.0m（角の余裕）に掛かる区画も路地へ置き換える。outer=true の外周列は正面に道路が無い区画も置き換えて庭にする
+  const rows = (r, side, endRoad, alley, seedAt, outer, housesOnly) => { const holes = []; city.fillParcels(r, side, R, { endRoad, seedAt, housesOnly, check: pr => { const c = check(pr); if (c === 'skip') return c; if (alley) for (const al of alley) { // 路地の両脇 3m に掛かる区画は、残りが 8m 以上なら路地側を削って残し、足りなければ路地へ置き換える（pr は fillParcels がそのまま使う）
+        const w = { x0: al.x0 - 3.8, x1: al.x1 + 3.8, z0: al.z0 - 3.8, z1: al.z1 + 3.8 }; if (!ov(pr, w, 0.3)) continue;
+        if (al.z1 - al.z0 > al.x1 - al.x0) { const a = w.x0 - pr.x0, b = pr.x1 - w.x1; if (Math.max(a, b) < 8) return 'alley'; if (a >= b) pr.x1 = w.x0; else pr.x0 = w.x1; }
+        else { const a = w.z0 - pr.z0, b = pr.z1 - w.z1; if (Math.max(a, b) < 8) return 'alley'; if (a >= b) pr.z1 = w.z0; else pr.z0 = w.z1; }
+      } if (outer && c === 'ok' && !frontRoad(pr, side) && !nearRoad(pr)) { holes.push(pr); return 'alley'; } if (c === 'ok') { parcels++; log(pr, 'p'); } else if (c === 'green') { greens++; log(pr, 'g'); } return c; } }); for (const h of holes) filler(h); };
+  // 奥の区画の余り（庭・月極・児童遊園）。矩形を ~30m ごとに割って置く
+  const filler = (r) => {
+    const nx = Math.max(1, Math.ceil((r.x1 - r.x0) / 32)), nz = Math.max(1, Math.ceil((r.z1 - r.z0) / 34)), wx = (r.x1 - r.x0) / nx, wz = (r.z1 - r.z0) / nz;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const q = { x0: r.x0 + i * wx, x1: r.x0 + (i + 1) * wx, z0: r.z0 + j * wz, z1: r.z0 + (j + 1) * wz }, k = R();
+      if (q.x1 - q.x0 < 6 || q.z1 - q.z0 < 6 || hitUsed(q) || city.corridorHit(q)) continue;
+      if (k < 0.55) { city.homeGarden(q, 's', R); log(q, 'garden'); } else if (k < 0.8 || q.x1 - q.x0 >= 40) { city.tsukiParking(q, 's', R); log(q, 'park'); } else { city.kidsPark(q, 's', R); log(q, 'kids'); }
+    }
+  };
+  let alleys = 0;
   for (const D of DIST_RECTS) {
     const xsL = D.lines.filter(l => l.axis === 'ns').map(l => l.c), zsL = D.lines.filter(l => l.axis === 'ew').map(l => l.c);
     const bx = [D.X0, ...xsL.flatMap(x => [x - 2.5, x + 2.5]), D.X1], bz = [D.Z0, ...zsL.flatMap(z => [z - 2.5, z + 2.5]), D.Z1];
@@ -527,22 +547,72 @@ function districtInfill(city) {
     for (let i = 0; i < bx.length; i += 2) for (let j = 0; j < bz.length; j += 2) {
       const sb = { x0: bx[i], x1: bx[i + 1], z0: bz[j], z1: bz[j + 1] }, w = sb.x1 - sb.x0, d = sb.z1 - sb.z0; if (w < 12 || d < 12) continue;
       const dep = Math.min(17, d / 2, 17);
-      rows({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', [true, true]);
-      if (d > 2 * dep - 0.1) rows({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', [true, true]);
-      if (d - 2 * dep > 12 && w > 2 * 17) { rows({ x0: sb.x0, x1: sb.x0 + 17, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w'); rows({ x0: sb.x1 - 17, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e'); }
       const ir = { x0: sb.x0 + 18, x1: sb.x1 - 18, z0: sb.z0 + dep + 1, z1: sb.z1 - dep - 1 };
-      if (ir.x1 - ir.x0 < 10 || ir.z1 - ir.z0 < 10) continue;
-      // 街区の奥：住宅の背中合わせ・家庭菜園・児童遊園・月極駐車場・マンション（曲線道路の帯や既存施設は避ける）
-      const D2 = Math.min(17, (ir.z1 - ir.z0) / 2);
-      for (let z = ir.z0; z < ir.z1 - 6; z += D2) {
-        const r = { x0: ir.x0, x1: ir.x1, z0: z, z1: Math.min(ir.z1, z + D2) }, k = R();
-        if (r.z1 - r.z0 < 6) continue;
-        if (k < 0.12 && !hitUsed(r) && !city.corridorHit(r)) { city.homeGarden(r, 's', R); log(r, 'garden'); continue; }
-        if (k < 0.2 && !hitUsed(r) && !city.corridorHit(r) && r.x1 - r.x0 < 40) { city.kidsPark(r, 's', R); log(r, 'kids'); continue; }
-        rows(r, (z - ir.z0) / D2 % 2 < 1 ? 'n' : 's');
+      const irW = ir.x1 - ir.x0, irH = ir.z1 - ir.z0, irOk = irW >= 10 && irH >= 10;
+      // 路地（v0.9.37 S9b）：奥の区画を「列(R)と路地(A)」の並びで割る。列の正面は必ず隣の路地に向け、列同士は背中合わせ。
+      //   短辺 S≥56：R A R R A R（4列・路地2本）／40〜56：R A R R A（3列・路地2本）／27〜40：R A R／20〜27：R A。どの並びも外の道路へつながる端を2通り試し、つながらなければ一段簡単な並びへ
+      let al = null;
+      if (irOk) {
+        for (const ew of irW >= irH ? [true, false] : [false, true]) {
+        if (al) break;
+        const lo = ew ? ir.z0 : ir.x0, hi = ew ? ir.z1 : ir.x1, S = hi - lo;
+        const pats = [S >= 56 ? 'RARRAR' : null, S >= 40 ? 'RARRA' : null, S >= 27 ? 'RAR' : null, S >= 20 ? 'RA' : null].filter(Boolean);
+        for (const pat of pats) for (const sh of SHIFTS[[...pat].filter(t => t === 'A').length]) { // sh＝各路地の位置の横ずらし（m）。正面の建物や道路の切れ目を避ける
+          if (al) break;
+          const na = [...pat].filter(t => t === 'A').length, nr = pat.length - na, dd = Math.min(17, (S - 4 * na) / nr);
+          if (dd < 10) continue;
+          { let bad = false, ai = 0; for (let k = 0; k < pat.length; k++) if (pat[k] === 'A') { if (sh[ai] && (pat[k + 1] !== 'R' || pat[k - 1] !== 'R')) bad = true; ai++; } if (bad) continue; } // 前後が列でない路地（端の路地）はずらせない
+          const toks = []; let p = lo, ai = 0;
+          for (let k = 0; k < pat.length; k++) {
+            const t = pat[k]; let len = 4;
+            if (t === 'R') { len = dd; if (pat[k + 1] === 'A') len += sh[[...pat.slice(0, k + 1)].filter(q => q === 'A').length] || 0; if (pat[k - 1] === 'A') len -= sh[[...pat.slice(0, k)].filter(q => q === 'A').length - 1] || 0; }
+            toks.push({ t, p0: p, p1: p + len, len }); p += len; void ai;
+          }
+          if (toks.some(t => t.t === 'R' && (t.len < 10 || t.len > 20))) continue;
+          const alleysT = toks.filter(t => t.t === 'A').map(t => ({ ...t, cc: (t.p0 + t.p1) / 2 }));
+          // 路地ごとに、外の道路につながる端から、建物・施設・曲線道路にかからない範囲まで延ばす（4m刻み）。奥の列より浅くしか延びない端は不採用（2本の路地は別の端からつないでもよい）
+          const items = [];
+          for (const a of alleysT) {
+            let got = null;
+            for (const back of (i + j) % 2 ? [true, false] : [false, true]) {
+              const a0 = ew ? (back ? sb.x1 : sb.x0) : (back ? sb.z1 : sb.z0), dir = back ? -1 : 1, irNear = ew ? (back ? ir.x1 : ir.x0) : (back ? ir.z1 : ir.z0), need = Math.abs(a0 - irNear) + 9, farLim = ew ? (back ? ir.x0 : ir.x1) : (back ? ir.z0 : ir.z1);
+              const mk = (p0, p1) => ew ? { x0: Math.min(p0, p1), x1: Math.max(p0, p1), z0: a.cc - 2, z1: a.cc + 2 } : { x0: a.cc - 2, x1: a.cc + 2, z0: Math.min(p0, p1), z1: Math.max(p0, p1) };
+              if (!roadAt(ew ? a0 - dir * 2.5 : a.cc, ew ? a.cc : a0 - dir * 2.5)) continue;
+              const mo = mk(a0 - dir * 5.2, a0); // 路地の入口の外（道路の反対側）の建物とも 3m+帯幅を確保する（D6：路地の端は丸い）
+              if (city.footprints.hit({ cx: (mo.x0 + mo.x1) / 2, cz: (mo.z0 + mo.z1) / 2, hw: (mo.x1 - mo.x0) / 2 + (ew ? 0 : 3), hd: (mo.z1 - mo.z0) / 2 + (ew ? 3 : 0), yaw: 0 }).length) continue;
+              let reach = a0; const tot = Math.abs(farLim - a0);
+              for (let t = 0; t < tot; t += 4) { const nx = a0 + dir * Math.min(tot, t + 4), sl = mk(a0 + dir * (t + 0.7), nx); // 外の道路の帯（端から0.7m）は数えない
+                if (hitUsed(sl) || city.corridorHit(sl) || city.footprints.hit({ cx: (sl.x0 + sl.x1) / 2, cz: (sl.z0 + sl.z1) / 2, hw: (sl.x1 - sl.x0) / 2 + (ew ? 5.2 : 4.5), hd: (sl.z1 - sl.z0) / 2 + (ew ? 4.5 : 5.2), yaw: 0 }).length) break; reach = nx; }
+              if (Math.abs(reach - a0) < need) continue;
+              const rect = mk(a0, reach); got = { rect, strip: rect, a, reach, a0, dir }; break;
+            }
+            if (!got) break; items.push(got);
+          }
+          if (items.length === alleysT.length) al = { ew, toks, items, strips: items.map(it => it.strip), dd, lo, hi, end: p };
+          if (al) break;
+        }
+        }
       }
+      const alS = al ? al.strips : null;
+      rows({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', [true, true], al && !al.ew ? alS : null, undefined, true);
+      if (d > 2 * dep - 0.1) rows({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', [true, true], al && !al.ew ? alS : null, undefined, true);
+      if (d - 2 * dep > 12 && w > 2 * 17) { rows({ x0: sb.x0, x1: sb.x0 + 17, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w', undefined, al && al.ew ? alS : null, undefined, true); rows({ x0: sb.x1 - 17, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e', undefined, al && al.ew ? alS : null, undefined, true); }
+      if (!irOk) continue;
+      if (!al) { filler(ir); continue; }
+      for (const it of al.items) { city.interiorAlley(it.rect, al.ew ? 'ew' : 'ns', 4.0); log(it.strip, 'lane'); alleys++; }
+      const box = (p0, p1, x0, x1) => al.ew ? { x0: x0 ?? ir.x0, x1: x1 ?? ir.x1, z0: p0, z1: p1 } : { x0: p0, x1: p1, z0: x0 ?? ir.z0, z1: x1 ?? ir.z1 };
+      const irA0 = al.ew ? ir.x0 : ir.z0, irA1 = al.ew ? ir.x1 : ir.z1;
+      al.toks.forEach((t, k) => {
+        if (t.t !== 'R') return;
+        const next = al.toks[k + 1], faceNext = next && next.t === 'A', nA = al.toks.slice(0, k + 1).filter(q => q.t === 'A').length, it = al.items[faceNext ? nA : nA - 1];
+        const r0 = it.reach, lo2 = Math.max(irA0, Math.min(it.a0, r0)) + (it.dir < 0 ? 2.5 : 0), hi2 = Math.min(irA1, Math.max(it.a0, r0)) - (it.dir > 0 ? 2.5 : 0); // 行き止まりの端は 2.5m 手前で列を止める（D6：路地の端の丸み） // この列が路地に面する範囲
+        if (hi2 - lo2 >= 8) rows(box(t.p0, t.p1, lo2, hi2), al.ew ? (faceNext ? 's' : 'n') : (faceNext ? 'e' : 'w'), undefined, null, [ir.x0, t.p0], false, true);
+        if (lo2 - irA0 >= 6) filler(box(t.p0, t.p1, irA0, lo2)); if (irA1 - hi2 >= 6) filler(box(t.p0, t.p1, hi2, irA1));
+      });
+      if (al.hi - al.end >= 6) filler(box(al.end, al.hi));
     }
   }
+  city.stats.districtAlleys = alleys;
   city.stats.districtParcels = parcels; city.stats.districtGreens = greens;
 }
 
