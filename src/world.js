@@ -251,11 +251,11 @@ function post(city) {
     const Rc = rng(i * 97 + j * 13 + 1);
     const zone = zoneOf(xa, za);
     if (zone === 'new') continue;
-    if (zone === 'river2') { const n = { ...r, z1: 528 }, s = { ...r, z0: 604 }; riverPark(city, n, Rc, 's'); suburb(city, s, Rc, {}); continue; }
+    if (zone === 'river2') { const n = { ...r, z1: 528 }, s = { ...r, z0: 604 }; riverPark(city, n, Rc, 's'); suburb(city, s, Rc, { noRoad: 'z0' }); continue; }
     if (zone === 'river') {
       const n = { ...r, z1: 528 }, s = { ...r, z0: 604 };
       riverPark(city, n, Rc, 's');
-      if (xa >= -1000 && xb <= 1000) suburb(city, s, Rc, {}); else farm(city, s, Rc);
+      if (xa >= -1000 && xb <= 1000) suburb(city, s, Rc, { noRoad: 'z0' }); else farm(city, s, Rc);
     } else if (zone === 'sub') suburb(city, r, Rc, { shrine: xa === -500 && za === -1000, school: xa === 1000 && za === -1000 });
     else if (zone === 'ind') industrial(city, r, Rc);
     else if (zone === 'road') roadside(city, r, Rc, za < 0 ? 's' : 'n', xa);
@@ -606,16 +606,26 @@ function suburb(city, r, R, opt) {
     // 特別な区画（神社・学校・公園・マンション）
     if (opt.shrine && special === 0) { special++; shrine(city, sb); continue; }
     if (opt.school && special === 0 && w > 80 && d > 80) { special++; city.genFacility({ ...sb, R, bx: 0, bz: 0 }, 'E', 'n'); continue; }
-    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', R, { endRoad: [true, true] });
-    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', R, { endRoad: [true, true] });
-    if (d - 2 * dep > 14) {
-      city.fillParcels({ x0: sb.x0, x1: sb.x0 + dep, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w', R);
-      city.fillParcels({ x0: sb.x1 - dep, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e', R);
-    }
+    // 道路のない外周（川・ロードサイド背後）側には、区画の縁に幅4mの生活道路を1本通してから列を並べる（v0.9.37 S10）
+    const lg = opt.laneGap || 0; // 背後の住宅地は手前の店舗の裏から 3m あける
+    if (opt.noRoad === 'z0' && j === 0) { city.interiorAlley({ x0: sb.x0, x1: sb.x1, z0: sb.z0 + lg, z1: sb.z0 + lg + 4 }, 'ew', 4.0); sb.z0 += lg + 4; }
+    if (opt.noRoad === 'z1' && j === bz.length - 2) { city.interiorAlley({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - lg - 4, z1: sb.z1 - lg }, 'ew', 4.0); sb.z1 -= lg + 4; }
+    const dd0 = sb.z1 - sb.z0;
     const ir = { x0: sb.x0 + dep + 1, x1: sb.x1 - dep - 1, z0: sb.z0 + dep + 1, z1: sb.z1 - dep - 1 };
-    if (ir.x1 - ir.x0 > 20 && ir.z1 - ir.z0 > 20 && city.corridorHit(ir)) city.greenStrip(ir);
-    else if (ir.x1 - ir.x0 > 20 && ir.z1 - ir.z0 > 20) {
-      const k = R();
+    const irOk = ir.x1 - ir.x0 > 20 && ir.z1 - ir.z0 > 20, corr = irOk && city.corridorHit(ir);
+    // 奥の区画の種別は外周の列より先に決める（外周の列が路地のために切られるので）。乱数列は1回分そろえて消費する
+    const kk = irOk && !corr ? rng(Math.round(sb.x0) * 131 + Math.round(sb.z0) * 7 + 11)() : 0;
+    const al = kk >= 0.7 ? planSubAlley(city, sb, ir, (i + j) % 2 ? [true, false] : [false, true]) : null;
+    const alS = al ? al.strips : null;
+    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z0, z1: sb.z0 + dep }, 'n', R, { endRoad: [true, true], check: subCheck(city, al && !al.ew ? alS : null) });
+    city.fillParcels({ x0: sb.x0, x1: sb.x1, z0: sb.z1 - dep, z1: sb.z1 }, 's', R, { endRoad: [true, true], check: subCheck(city, al && !al.ew ? alS : null) });
+    if (dd0 - 2 * dep > 14) {
+      city.fillParcels({ x0: sb.x0, x1: sb.x0 + dep, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'w', R, { check: subCheck(city, al && al.ew ? alS : null) });
+      city.fillParcels({ x0: sb.x1 - dep, x1: sb.x1, z0: sb.z0 + dep, z1: sb.z1 - dep }, 'e', R, { check: subCheck(city, al && al.ew ? alS : null) });
+    }
+    if (corr) city.greenStrip(ir);
+    else if (irOk) {
+      const k = R() * 0 + kk; // 旧: k=R()
       if (k < 0.3) park(city, ir, R);
       else if (k < 0.5) {
         const f = city.frame(ir, 's'), cx = (ir.x0 + ir.x1) / 2, cz = (ir.z0 + ir.z1) / 2;
@@ -631,13 +641,76 @@ function suburb(city, r, R, opt) {
         }
       }
       else if (k < 0.7) city.homeGarden(ir, 's', R);
-      else { // 空き地にしない：奥の区画も住宅・駐車場で埋める
-        const dd = Math.min(17, (ir.z1 - ir.z0) / 2);
-        city.fillParcels({ x0: ir.x0, x1: ir.x1, z0: ir.z0, z1: ir.z0 + dd }, 'n', R);
-        if (ir.z1 - ir.z0 > 2 * dd - 1) city.fillParcels({ x0: ir.x0, x1: ir.x1, z0: ir.z1 - dd, z1: ir.z1 }, 's', R);
+      else if (!al) { city.stats.suburbAlleyFail = (city.stats.suburbAlleyFail || 0) + 1; city.homeGarden(ir, 's', R); } // 路地を通せない区画は庭にする
+      else { // 奥の区画：路地と背中合わせの列（v0.9.37 S10。districts.js の districtInfill と同じ構成）
+        const fill = q => { if (q.x1 - q.x0 < 6 || q.z1 - q.z0 < 6 || city.corridorHit(q)) return; if (R() < 0.6) city.homeGarden(q, 's', R); else city.tsukiParking(q, 's', R); };
+        for (const it of al.items) city.interiorAlley(it.rect, al.ew ? 'ew' : 'ns', 4.0);
+        const box = (p0, p1, x0, x1) => al.ew ? { x0: x0 ?? ir.x0, x1: x1 ?? ir.x1, z0: p0, z1: p1 } : { x0: p0, x1: p1, z0: x0 ?? ir.z0, z1: x1 ?? ir.z1 };
+        const irA0 = al.ew ? ir.x0 : ir.z0, irA1 = al.ew ? ir.x1 : ir.z1;
+        al.toks.forEach((t, kx) => {
+          if (t.t !== 'R') return;
+          const next = al.toks[kx + 1], faceNext = next && next.t === 'A', nA = al.toks.slice(0, kx + 1).filter(q => q.t === 'A').length, it = al.items[faceNext ? nA : nA - 1];
+          const lo2 = Math.max(irA0, Math.min(it.a0, it.reach)) + (it.dir < 0 ? 2.5 : 0), hi2 = Math.min(irA1, Math.max(it.a0, it.reach)) - (it.dir > 0 ? 2.5 : 0); // 行き止まりの端は2.5m手前で列を止める
+          if (hi2 - lo2 >= 8) city.fillParcels(box(t.p0, t.p1, lo2, hi2), al.ew ? (faceNext ? 's' : 'n') : (faceNext ? 'e' : 'w'), R, { seedAt: [ir.x0, t.p0], housesOnly: true });
+          if (lo2 - irA0 >= 6) fill(box(t.p0, t.p1, irA0, lo2)); if (irA1 - hi2 >= 6) fill(box(t.p0, t.p1, hi2, irA1));
+        });
+        if (al.hi - al.end >= 6) fill(box(al.end, al.hi));
       }
     }
   }
+}
+// 外周の列の区画検査：曲線道路の通り道は緑地帯、路地の両脇 3.8m に掛かる区画は、残りが 8m 以上なら路地側を削って残し、足りなければ路地へ置き換える（districts.js の rows と同じ規則）
+function subCheck(city, alS) {
+  return pr => {
+    if (city.corridorHit(pr)) return 'green';
+    for (const al of alS || []) {
+      const w = { x0: al.x0 - 3.8, x1: al.x1 + 3.8, z0: al.z0 - 3.8, z1: al.z1 + 3.8 };
+      if (!(pr.x0 < w.x1 - 0.3 && pr.x1 > w.x0 + 0.3 && pr.z0 < w.z1 - 0.3 && pr.z1 > w.z0 + 0.3)) continue;
+      if (al.z1 - al.z0 > al.x1 - al.x0) { const a = w.x0 - pr.x0, b = pr.x1 - w.x1; if (Math.max(a, b) < 8) return 'alley'; if (a >= b) pr.x1 = w.x0; else pr.x0 = w.x1; }
+      else { const a = w.z0 - pr.z0, b = pr.z1 - w.z1; if (Math.max(a, b) < 8) return 'alley'; if (a >= b) pr.z1 = w.z0; else pr.z0 = w.z1; }
+    }
+    return 'ok';
+  };
+}
+// 奥の区画 ir の路地の計画（districts.js の S9b と同じ深さ帯：短辺 56 以上 RARRAR／40〜56 RARRA／27〜40 RAR／20〜27 RA。列同士は背中合わせ、正面は路地）。
+// 路地はブロック（sb）の縁の外の道路から入り、ir の奥まで通す。通せなければ null
+const SUB_SH = [null, [0, -3, 3, -6, 6].map(a => [a]), [0, -3, 3, -6, 6].flatMap(a => [0, -3, 3].map(b => [a, b]))];
+function planSubAlley(city, sb, ir, backOrder) {
+  const irW = ir.x1 - ir.x0, irH = ir.z1 - ir.z0;
+  for (const ew of irW >= irH ? [true, false] : [false, true]) {
+    const lo = ew ? ir.z0 : ir.x0, hi = ew ? ir.z1 : ir.x1, S = hi - lo;
+    const pats = [S >= 56 ? 'RARRAR' : null, S >= 40 ? 'RARRA' : null, S >= 27 ? 'RAR' : null, S >= 20 ? 'RA' : null].filter(Boolean);
+    for (const pat of pats) for (const sh of SUB_SH[[...pat].filter(t => t === 'A').length]) {
+      const na = [...pat].filter(t => t === 'A').length, nr = pat.length - na, dd = Math.min(17, (S - 4 * na) / nr);
+      if (dd < 10) continue;
+      { let bad = false, ai = 0; for (let k = 0; k < pat.length; k++) if (pat[k] === 'A') { if (sh[ai] && (pat[k + 1] !== 'R' || pat[k - 1] !== 'R')) bad = true; ai++; } if (bad) continue; }
+      const toks = []; let p = lo;
+      for (let k = 0; k < pat.length; k++) {
+        const t = pat[k]; let len = 4;
+        if (t === 'R') { len = dd; if (pat[k + 1] === 'A') len += sh[[...pat.slice(0, k + 1)].filter(q => q === 'A').length] || 0; if (pat[k - 1] === 'A') len -= sh[[...pat.slice(0, k)].filter(q => q === 'A').length - 1] || 0; }
+        toks.push({ t, p0: p, p1: p + len, len }); p += len;
+      }
+      if (toks.some(t => t.t === 'R' && (t.len < 10 || t.len > 20))) continue;
+      const items = [];
+      for (const a of toks.filter(t => t.t === 'A').map(t => ({ ...t, cc: (t.p0 + t.p1) / 2 }))) {
+        let got = null;
+        for (const back of backOrder) {
+          const a0 = ew ? (back ? sb.x1 : sb.x0) : (back ? sb.z1 : sb.z0), dir = back ? -1 : 1, irNear = ew ? (back ? ir.x1 : ir.x0) : (back ? ir.z1 : ir.z0), need = Math.abs(a0 - irNear) + 9, farLim = ew ? (back ? ir.x0 : ir.x1) : (back ? ir.z0 : ir.z1);
+          const mk = (p0, p1) => ew ? { x0: Math.min(p0, p1), x1: Math.max(p0, p1), z0: a.cc - 2, z1: a.cc + 2 } : { x0: a.cc - 2, x1: a.cc + 2, z0: Math.min(p0, p1), z1: Math.max(p0, p1) };
+          const mo = mk(a0 - dir * 5.2, a0); // 入口の外（道路の反対側）の建物とも間隔を確保する
+          if (city.footprints.hit({ cx: (mo.x0 + mo.x1) / 2, cz: (mo.z0 + mo.z1) / 2, hw: (mo.x1 - mo.x0) / 2 + (ew ? 0 : 3), hd: (mo.z1 - mo.z0) / 2 + (ew ? 3 : 0), yaw: 0 }).length) continue;
+          let reach = a0; const tot = Math.abs(farLim - a0);
+          for (let t = 0; t < tot; t += 4) { const nx = a0 + dir * Math.min(tot, t + 4), sl = mk(a0 + dir * (t + 0.7), nx);
+            if (city.corridorHit(sl) || city.footprints.hit({ cx: (sl.x0 + sl.x1) / 2, cz: (sl.z0 + sl.z1) / 2, hw: (sl.x1 - sl.x0) / 2 + (ew ? 5.2 : 4.5), hd: (sl.z1 - sl.z0) / 2 + (ew ? 4.5 : 5.2), yaw: 0 }).length) break; reach = nx; }
+          if (Math.abs(reach - a0) < need) continue;
+          const rect = mk(a0, reach); got = { rect, strip: rect, a, reach, a0, dir }; break;
+        }
+        if (!got) break; items.push(got);
+      }
+      if (items.length === na) return { ew, toks, items, strips: items.map(it => it.strip), dd, lo, hi, end: p };
+    }
+  }
+  return null;
 }
 function park(city, r, R) {
   city.addBox(r.x1 - 7, r.z0 + 2, r.x1 - 3, r.z0 + 5); city.stats.parkToilets = (city.stats.parkToilets || 0) + 1;
@@ -771,7 +844,7 @@ function roadside(city, r, R, side, xa) {
     u += w + 4;
   }
   const back = city.frect(f, 0, f.F, 100, f.D);
-  if (xa === 500) suburb(city, back, R, {}); else farm(city, back, R);
+  if (xa === 500) suburb(city, back, R, { noRoad: side === 'n' ? 'z0' : 'z1', laneGap: 3 }); else farm(city, back, R);
 }
 
 // ============ 田園地帯 ============

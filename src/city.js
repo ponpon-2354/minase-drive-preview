@@ -733,7 +733,7 @@ export class City {
       else if (!cut && x < 0.82) this.apartment(pr, side, R, end);
       else if (!cut && x < 0.89) this.tsukiParking(pr, side, R);
       else if (x < 0.94 && (this.siteN || 0) < 6 && R() < 0.25) { if (!this.dry) this.siteN = (this.siteN || 0) + 1; this.siteWork(pr, side, R); } // 建築中・解体中（市内6か所まで）
-      else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl, end); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R); } // 空き地は残さない
+      else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl, end); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R, end); } // 空き地は残さない
     }
     this.dry = dry0;
   }
@@ -1085,9 +1085,9 @@ export class City {
     });
   }
   // 集会所（地区の小さな公共施設：掲示板と旗竿）
-  hall(pr, side, R) {
-    const f = this.frame(pr, side);
-    const b = this.building(f, 1, f.F - 1, 3, Math.min(f.D - 1, 12), { floors: 1, fh: 3.4, fh0: 0, lay: L.HOUSE, tw: 7, th: 6.8, col: [0.88, 0.86, 0.8], roof: 'gable', rise: 1.6, R, roofItems: false });
+  hall(pr, side, R, end) {
+    const f = this.frame(pr, side), [m0, m1] = this.endMargins(f.F, end, 5); // 端が道路に面するときは角の余裕（S10）
+    const b = this.building(f, m0, f.F - m1, 3, Math.min(f.D - 1, 12), { floors: 1, fh: 3.4, fh0: 0, lay: L.HOUSE, tw: 7, th: 6.8, col: [0.88, 0.86, 0.8], roof: 'gable', rise: 1.6, R, roofItems: false });
     if (!b) return;
     this.stats.halls = (this.stats.halls || 0) + 1;
     const p = f.W(1.2, 1.5), q = f.W(f.F - 1.5, 1.2);
