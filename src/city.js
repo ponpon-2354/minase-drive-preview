@@ -703,15 +703,27 @@ export class City {
       this.fillParcels({ x0: mid, x1: sx1, z0: B.z0, z1: B.z1 }, 'e', B.R, { endRoad: [true, true] });
     }
   }
+  // 路地（v0.9.37 S8・基盤のみ／未接続）：矩形 rect の短辺の中心線に幅 w(=4m)の舗装を通す。axis は路地の走る向き（'ns'|'ew'）。
+  // 登録は mm.lanes（kind:'lane'）のみ。corridors へは載せない（corridorDist/corridorHit/limitAt の全走査対象を増やさない。footClear は mm.lanes を見るので路地に家は建たない）
+  interiorAlley(rect, axis, w = 4.0) {
+    const ns = axis === 'ns', c = ns ? (rect.x0 + rect.x1) / 2 : (rect.z0 + rect.z1) / 2, a = ns ? rect.z0 : rect.x0, b = ns ? rect.z1 : rect.x1, h = w / 2, asph = { c: [0.95, 0.95, 0.95], mat: 7, lay: L.ASPHALT };
+    for (let t = a; t < b; t += 100) { const t1 = Math.min(b, t + 100), m = ns ? [c, (t + t1) / 2] : [(t + t1) / 2, c]; this.add(m[0], m[1], g => g.d1.flat(ns ? c - h : t, ns ? t : c - h, ns ? c + h : t1, ns ? t1 : c + h, 0, asph, 8)); }
+    const lane = { axis, c, a, b, w: h, kind: 'lane' };
+    if (!this.dry) this.mm.lanes.push(lane);
+    return lane;
+  }
   // 帯状の領域を間口方向に区画割りして住宅等を配置
+  // opt.seedAt=[x,z]：区画割りの種を矩形の左上でなく指定座標で固定／opt.check が 'alley' を返した区画は dry 実行（乱数は引くが登録・描画しない）
   fillParcels(r, side, R, opt = {}) {
-    const f = this.frame(r, side);
+    const f = this.frame(r, side), dry0 = this.dry, sd = opt.seedAt || [r.x0, r.z0];
     // 間口がばらつき、同じ分譲（クラスタ）では揃う敷地割り（parcels.js）。帯が短い・pw指定時は従来の等分
-    const cut = !opt.pw && f.F >= 20 ? cutParcels(f.F, { R: rng(parcelSeed(PARCEL_SALT, Math.round(r.x0), Math.round(r.z0))), housesOnly: !!opt.housesOnly, corner: false }) : null;
+    const cut = !opt.pw && f.F >= 20 ? cutParcels(f.F, { R: rng(parcelSeed(PARCEL_SALT, Math.round(sd[0]), Math.round(sd[1]))), housesOnly: !!opt.housesOnly, corner: false }) : null;
     const list = cut ? cut.parcels : (() => { const n = Math.max(1, Math.round(f.F / (opt.pw || 12.5))), pw = f.F / n; return Array.from({ length: n }, (_, k) => ({ u0: k * pw, u1: (k + 1) * pw, kind: null, cl: -1 })); })();
     for (const P of list) {
+      this.dry = dry0;
       const pr = this.frect(f, P.u0, P.u1, 0, f.D), cl = cut ? cut.clusters[P.cl] : null;
       const ck = opt.check ? opt.check(pr) : this.corridorHit(pr) ? 'green' : 'ok'; if (ck === 'skip') continue;
+      if (ck === 'alley') this.dry = true; // 路地に置き換える区画：乱数だけ引いて登録・描画しない
       if (ck === 'green') { this.greenStrip(pr); continue; } // 曲線道路（旧街道など）の通り道は緑地帯
       const x = R();
       const end = opt.endRoad ? [!!opt.endRoad[0] && P.u0 <= 0.01, !!opt.endRoad[1] && P.u1 >= f.F - 0.01] : null; // 端の区画で、その端が道路に面するか（角の余裕 3.0m：v0.9.37 S7）
@@ -723,6 +735,7 @@ export class City {
       else if (x < 0.94 && (this.siteN || 0) < 6 && R() < 0.25) { this.siteN = (this.siteN || 0) + 1; this.siteWork(pr, side, R); } // 建築中・解体中（市内6か所まで）
       else { const y = R(); if (y < 0.5) this.house(pr, side, R, cl, end); else if (y < 0.68) this.kidsPark(pr, side, R); else if (y < 0.86) this.homeGarden(pr, side, R); else if (y < 0.96 || (this.stats.halls || 0) >= 14) this.tsukiParking(pr, side, R); else this.hall(pr, side, R); } // 空き地は残さない
     }
+    this.dry = dry0;
   }
   // 端の余裕：端が道路に面する区画は 1.0→3.0m。幅 5m を割る場合は 1.0 側へ戻して建物を残す
   endMargins(F, end, minW) {
