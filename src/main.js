@@ -127,7 +127,7 @@ async function boot() {
   const bar = $('lbar'), msg = $('lmsg');
   bootT.start = performance.now();
   try {
-    R = new Renderer($('gl')); initPlateauAppearance(R); setPlateauDirtyFocus(() => [player.x, player.z]); // R5W-3／FLICKER-2・4：テクスチャ dirty の近い順判定と近傍キー保護の中心
+    R = new Renderer($('gl')); initPlateauAppearance(R); setPlateauDirtyFocus(() => player ? [player.x, player.z] : null); // R5W-3／FLICKER-2・4：テクスチャ dirty の近い順判定と近傍キー保護の中心
     bar.style.width = '15%'; msg.textContent = '道路ネットワークと街区を生成中…'; await frame();
     city = new City();
     for (const d of city.dyn || []) R.setLayer(d.lay, renderLayer(d.draw)); R.mips(); // 案内標識・橋名板
