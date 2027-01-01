@@ -1,21 +1,21 @@
 // 都市の拡張部分（フェーズ4）：山間部（みなせ峠・トンネル）、地形、バイパス高架、河川と橋、
 // 郊外住宅地・工業団地・郊外ロードサイド・田園・河川敷、鉄道
-import { roadExtras } from './props.js?v=0.9.36';
-import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.36';
-import { GB } from './geo.js?v=0.9.36';
-import { L } from './textures.js?v=0.9.36';
-import { rng, clamp } from './math.js?v=0.9.36';
-import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.36';
-import { districtsPost } from './districts.js?v=0.9.36';
-import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.36';
-import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.36';
-import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.36';
-import { harborPost } from './harbor.js?v=0.9.36';
-import { seasidePost } from './seaside.js?v=0.9.36';
-import { inakaPost } from './inaka.js?v=0.9.36';
-import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.36';
-import { pickApt } from './palette.js?v=0.9.36';
-import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.36';
+import { roadExtras } from './props.js?v=0.9.37';
+import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.37';
+import { GB } from './geo.js?v=0.9.37';
+import { L } from './textures.js?v=0.9.37';
+import { rng, clamp } from './math.js?v=0.9.37';
+import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.37';
+import { districtsPost } from './districts.js?v=0.9.37';
+import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.37';
+import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.37';
+import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.37';
+import { harborPost } from './harbor.js?v=0.9.37';
+import { seasidePost } from './seaside.js?v=0.9.37';
+import { inakaPost } from './inaka.js?v=0.9.37';
+import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.37';
+import { pickApt } from './palette.js?v=0.9.37';
+import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.37';
 
 const TX0 = -2600, TX1 = 2600, TZ0 = -2600, TZ1 = -1000, TS = 10; // 地形グリッド
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };

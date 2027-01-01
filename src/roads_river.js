@@ -1,8 +1,8 @@
 // 水瀬川下流・河口平野の曲線道路網（計画 3.3 / 3.4 / R4・R5）
 // 堤防道（NL1/NL2/SD1/SD2/RM1）は river.js の leveeZ / leveeX から自動算出し、CURVES 末尾へ追記する（既存 id・乱数の種を不変に保つ）
-import { EAST_BRIDGE_X } from './bounds.js?v=0.9.36';
-import { leveeZ, leveeX } from './river.js?v=0.9.36';
-import { addCurves } from './districts.js?v=0.9.36';
+import { EAST_BRIDGE_X } from './bounds.js?v=0.9.37';
+import { leveeZ, leveeX } from './river.js?v=0.9.37';
+import { addCurves } from './districts.js?v=0.9.37';
 
 const BX = EAST_BRIDGE_X; // 2600（東大橋）
 const Z_BR_N = leveeZ(-1, BX); // 445

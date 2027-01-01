@@ -1,10 +1,10 @@
 // 海岸（SHORE(x) に沿った陸地草地・砂浜・海面・防潮堤・防潮林・河口導流堤・南の島影）
 // 計画 3.1 / 3.5 / 3.6 / C1・C5。水面は既存の川の L.WATER / mat 21 の流儀に合わせ y = -1.02（河口 y = -1.05 へ接続）
-import { L } from './textures.js?v=0.9.36';
-import { rng, clamp } from './math.js?v=0.9.36';
-import { SHORE, HARBOR, SHORE_MARGIN } from './bounds.js?v=0.9.36';
-import { riverProfileS, leveeX } from './river.js?v=0.9.36';
-import { coastRoadZ } from './roads_coast.js?v=0.9.36';
+import { L } from './textures.js?v=0.9.37';
+import { rng, clamp } from './math.js?v=0.9.37';
+import { SHORE, HARBOR, SHORE_MARGIN } from './bounds.js?v=0.9.37';
+import { riverProfileS, leveeX } from './river.js?v=0.9.37';
+import { coastRoadZ } from './roads_coast.js?v=0.9.37';
 
 export const SEA_Y = -1.02;
 export const HARBOR_QUAY_Z = 2498;
