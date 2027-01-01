@@ -1,11 +1,11 @@
 // v0.5 新しい地区：学園地区（大学キャンパス・学生街）とニュータウン（曲線道路・袋小路・小学校・公園）、
 // 既存の郊外に旧街道（斜めに抜ける細い道）。道路は格子ではなく曲線のポリラインで、道路網（信号・NPC・ナビ）に接続する
-import { L } from './textures.js?v=0.9.42';
-import { rng, clamp } from './math.js?v=0.9.42';
-import { MODELS, pickModel, pickColor, pickPassenger, pickFit } from './carmodels.js?v=0.9.42';
-import { installDyn, txt } from './props.js?v=0.9.42';
-import { regionAt, regionById } from './bounds.js?v=0.9.42';
-import { PAL_HOUSE, pickWallRoof, pickApt } from './palette.js?v=0.9.42';
+import { L } from './textures.js?v=0.9.43';
+import { rng, clamp } from './math.js?v=0.9.43';
+import { MODELS, pickModel, pickColor, pickPassenger, pickFit } from './carmodels.js?v=0.9.43';
+import { installDyn, txt } from './props.js?v=0.9.43';
+import { regionAt, regionById } from './bounds.js?v=0.9.43';
+import { PAL_HOUSE, pickWallRoof, pickApt } from './palette.js?v=0.9.43';
 
 // 区間の定義（両端は交差点ノード。途中点はなめらかな曲線にする）。axis は信号の位相に使う向き
 export const CURVES = [
@@ -366,8 +366,12 @@ function newtownCore(city, schoolSign) {
   site = { x0: 1070, z0: 1390, x1: 1310, z1: 1650 }; grp = 'ntSchool';
   used.push({ x0: 1070, x1: 1310, z0: 1390, z1: 1650 });
   city.add(1190, 1520, g => { g.d1.flat(1075, 1395, 1305, 1645, 0.02, { c: [0.78, 0.68, 0.52], lay: L.FIELD }, 6); });
-  B(1080, 1560, 1300, 1580, 11, { c: [0.93, 0.92, 0.88], mat: 3, side: { lay: L.OFFICE2, tw: 12, th: 7.2 }, top: { lay: L.ROOF, tw: 8 } }, g => { g.s.box(1180, 11, 1565, 1200, 15, 1575, { c: [0.93, 0.92, 0.88] }); g.s.cyl(1190, 13, 1564.9, 1.2, 0.1, 12, { c: [0.95, 0.95, 0.95], mat: 18 }); });
-  B(1230, 1600, 1300, 1640, 9, { c: [0.75, 0.8, 0.82], side: { lay: L.METAL, tw: 6, th: 9 } }, g => g.s.gable(1230, 1600, 1300, 1640, 9, 3, { c: [0.4, 0.5, 0.6], lay: L.METAL, tw: 3 }));
+  const wing = { x0: 1080, z0: 1560, x1: 1300, z1: 1580 };
+  B(1080, 1560, 1300, 1580, 11, null, g => drawSchool(g.s, wing, 11, 3, -1));
+  B(1230, 1600, 1300, 1640, 9, { c: [0.75, 0.8, 0.82], side: { lay: L.METAL, tw: 6, th: 9 } }, g => {
+    g.s.gable(1230, 1600, 1300, 1640, 9, 3, { c: [0.4, 0.5, 0.6], lay: L.METAL, tw: 3 });
+    gymVents(g.s, { x0: 1230, z0: 1600, x1: 1300, z1: 1640 }, 9);
+  });
   for (const [x0, z0, x1, z1] of [[1075, 1395, 1305, 1396], [1075, 1644, 1305, 1645], [1075, 1395, 1076, 1645], [1304, 1395, 1305, 1645]]) { city.addWall(x0, z0, x1, z1, -1, 1.8); city.add((x0 + x1) / 2, (z0 + z1) / 2, g => g.det.box(x0, 0, z0, x1, 1.8, z1, { c: [0.35, 0.45, 0.4] })); }
   B(1150, 1390, 1152, 1400, 2.6, { c: [0.62, 0.6, 0.55] }, g => { g.s.box(1170, 0, 1390, 1172, 2.6, 1400, { c: [0.62, 0.6, 0.55] }); g.s.panel(1150, 1389.9, 1144, 1389.9, 0.8, 2.4, 0, [0, 0, -1], { c: [1, 1, 1], mat: 16, lay: schoolSign ?? L.SG_SHOP1 }); });
   // 公園
@@ -647,4 +651,85 @@ export function districtCoverage(city, step = 4) {
   }
   const tot = Object.values(cnt).reduce((a, b) => a + b, 0), pct = {}; for (const k in cnt) pct[k] = +(cnt[k] / tot * 100).toFixed(2);
   return { step, samples: tot, pct };
+}
+
+// 長辺を棟とする既存切妻。妻三角の内側に山形のガラリを納める。
+export function gymVents(s, { x0, x1, z0, z1 }, h) {
+  const alongX = x1 - x0 >= z1 - z0;
+  const mid = alongX ? (z0 + z1) / 2 : (x0 + x1) / 2;
+  for (const dir of [-1, 1]) {
+    const end = alongX ? (dir < 0 ? x0 : x1) : (dir < 0 ? z0 : z1);
+    const point = (u, y) => alongX ? [end + dir * 0.04, h + y, mid + u] : [mid + u, h + y, end + dir * 0.04];
+    const n = alongX ? [dir, 0, 0] : [0, 0, dir];
+    s.quadN(point(-2.6, 0.45), point(2.6, 0.45), point(1.3, 1.95), point(-1.3, 1.95),
+      n, { c: [0.38, 0.46, 0.5], lay: L.SHUTTER }, [[0.06, 0.65], [0.94, 0.65], [0.94, 0.18], [0.06, 0.18]]);
+  }
+}
+
+// 校庭側を正面とする東西棟。柱間を教室単位に割り、階段・水回りは独立した開口にする。
+export function drawSchool(s, { x0, x1, z0, z1 }, h, floors, front, sign) {
+  const mid = (x0 + x1) / 2, half = (x1 - x0) / 2, fh = h / floors;
+  const primary = floors === 3, face = front < 0 ? z0 : z1;
+  const paint = { c: [0.96, 0.95, 0.91] }, beam = { c: [0.77, 0.8, 0.81] };
+  const trim = { c: [0.39, 0.47, 0.51] }, glass = { c: [0.19, 0.32, 0.4] };
+  const rooms = Math.round((half - 10) / 8);
+  const bay = (half - 10) / rooms;
+  s.box(x0, 0, z0 + 0.14, x1, h, z1 - 0.14, { ...paint, top: { lay: L.ROOF, tw: 8 } });
+  for (const dir of [front, -front]) {
+    const z = dir < 0 ? z0 : z1, n = [0, 0, dir];
+    const panel = (a, b, lo, hi, off, mat, uv) =>
+      s.panel(mid + a, z, mid + b, z, lo, hi, off, n, mat, uv);
+    for (const side of [-1, 1]) {
+      // 既存の腰窓素材を教室の範囲だけに切る。1教室4連、1階につきUVの1/4。
+      panel(side * 9, side * (half - 1), 0, h, -0.11, { c: [1, 1, 1], mat: 3, lay: L.OFFICE },
+        [[0, floors / 4], [rooms, floors / 4], [rooms, 0], [0, 0]]);
+      if (dir === front) {
+        for (let i = 1; i < rooms; i++) {
+          const u = side * (9 + i * bay);
+          panel(u - 0.34, u + 0.34, 0, h, -0.075, paint);
+        }
+      }
+      for (let k = 0; k < floors; k++) {
+        const y = k * fh;
+        panel(side * 5.3, side * 8.2, y + 2, y + 2.82, -0.09, glass);
+      }
+    }
+    for (let k = 1; k <= floors; k++) {
+      const y = k * fh;
+      panel(-half, half, y - 0.32, y - 0.09, -0.04, beam);
+      panel(-half, half, y - 0.09, y, 0, trim);
+    }
+    if (dir !== front) {
+      panel(-2, 2, 1.6, h - 0.6, -0.07, glass);
+      continue;
+    }
+    // 昇降口の奥壁と袖、庇の軒裏。若葉では庇先を敷地台帳の外壁線に止める。
+    const lip = primary ? 0 : 3;
+    panel(-4.5, 4.5, 3.13, h, -0.025, paint);
+    panel(-3.8, 3.8, 0, 2.85, -0.11, glass);
+    for (const u of [-1.9, 0, 1.9]) panel(u - 0.06, u + 0.06, 0, 2.85, -0.075, beam);
+    const edge = z + dir * lip;
+    s.box(mid - 4.9, 2.85, Math.min(edge, z - dir * 0.14), mid + 4.9, 3.13,
+      Math.max(edge, z - dir * 0.14), { ...trim, bottom: true });
+    for (const u of [-4.1, 4.1]) {
+      panel(u - 0.3, u + 0.3, 0, 2.85, primary ? 0 : 2.7, paint);
+    }
+    const cy = primary ? h + 1.9 : h - 1.65;
+    for (let k = 1; k < floors; k++) {
+      const y = k * fh;
+      panel(-2.1, 2.1, y - 0.45, y + 0.9, 0, glass);
+    }
+    if (sign != null) panel(-3.2, 3.2, 4.85, 6.45, 0, { c: [1, 1, 1], mat: 16, lay: sign });
+    // 八角形の文字盤と長短針
+    const dial = (a, r) => [mid + Math.cos(a) * r, cy + Math.sin(a) * r, z - dir * 0.012];
+    for (let i = 0; i < 8; i++) {
+      s.tri(dial(0, 0), dial(i * dir * Math.PI / 4, 1.05), dial((i + 1) * dir * Math.PI / 4, 1.05), { c: [0.92, 0.69, 0.29] });
+    }
+    panel(-0.07, 0.07, cy, cy + 0.81, 0, glass);
+    panel(-0.57, 0.07, cy - 0.07, cy + 0.07, 0, glass);
+  }
+  const top = primary ? 15 : h + 0.9, back = face - front * 6, wall = face - front * 0.025;
+  s.box(mid - 4.5, h, Math.min(wall, back), mid + 4.5, top, Math.max(wall, back),
+    { ...paint, top: { lay: L.ROOF, tw: 6 } });
+  s.panel(mid - 4.5, face, mid + 4.5, face, top - 0.16, top, 0, [0, 0, front], trim);
 }

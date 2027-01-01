@@ -1,9 +1,9 @@
 // 車両モデル：ミライース（プレイヤー）＋NPC 50車種のパラメトリック・ローポリモデル
 // ※実車の正確な再現ではなく、寸法・シルエットを参考にした簡易モデル（仮モデル）。ロゴ・エンブレムは含まない。
-import { GB, hex } from './geo.js?v=0.9.42';
-import { clamp } from './math.js?v=0.9.42';
-import { L } from './textures.js?v=0.9.42';
-import { KEIG } from './kei_data.js?v=0.9.42';
+import { GB, hex } from './geo.js?v=0.9.43';
+import { clamp } from './math.js?v=0.9.43';
+import { L } from './textures.js?v=0.9.43';
+import { KEIG } from './kei_data.js?v=0.9.43';
 
 
 const C = { // 汎用カラー（実車の市販色を参考にした近似色）
@@ -1807,7 +1807,7 @@ const _glbLoad = {};
 export function ensureCarData(key) {
   if (key === 'kei') return Promise.resolve(GLB_DATA.kei);
   if (_glb3[key]) return Promise.resolve(_glb3[key]);
-  if (!_glbLoad[key]) _glbLoad[key] = fetch(new URL(`./${key}_data.bin?v=0.9.42`, import.meta.url)).then(r => {
+  if (!_glbLoad[key]) _glbLoad[key] = fetch(new URL(`./${key}_data.bin?v=0.9.43`, import.meta.url)).then(r => {
     if (!r.ok) throw new Error('car data ' + r.status);
     return r.arrayBuffer();
   }).then(buf => { const g = parseGlb3(buf); _glb3[key] = g; return g; });

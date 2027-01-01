@@ -1,21 +1,21 @@
 // 架空都市「水瀬市」：道路ネットワーク・信号・街区・建物・駐車場・チャンク管理
 // v0.2：約4km四方（x,z = -2000〜2000）。中心市街地（1km四方）＋郊外・工業団地・ロードサイド・河川・田園・山間部
-import { GB, hex } from './geo.js?v=0.9.42';
-import { L, plateUV, PLATES } from './textures.js?v=0.9.42';
-import { rng, clamp } from './math.js?v=0.9.42';
-import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.42';
-import { CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.42';
-import { registerRiverRoads } from './roads_river.js?v=0.9.42';
-import { registerCoastRoads } from './roads_coast.js?v=0.9.42';
-import { registerInakaRoads } from './roads_inaka.js?v=0.9.42';
-import { inAllowedRects, inEastRiver } from './bounds.js?v=0.9.42';
-import { buildWorld } from './world.js?v=0.9.42';
-import { PAL_WALL, PAL_HOUSE, PAL_ROOF, pickWallRoof, pickApt } from './palette.js?v=0.9.42';
-import { cutParcels, parcelSeed, PARCEL_SALT } from './parcels.js?v=0.9.42';
-import { maxFloors, floorHeight, landmarkAt, officeLayout } from './skyline.js?v=0.9.42';
-import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.42';
-import { installFumikiri } from './fumikiri.js?v=0.9.42';
-import { Footprints } from './footprint.js?v=0.9.42';
+import { GB, hex } from './geo.js?v=0.9.43';
+import { L, plateUV, PLATES } from './textures.js?v=0.9.43';
+import { rng, clamp } from './math.js?v=0.9.43';
+import { buildHull, bakeHull, pickModel, pickColor, MODELS, plateClass, pickPassenger, pickCommercial, isCommercial, pickFit } from './carmodels.js?v=0.9.43';
+import { drawSchool, gymVents, CURVES, curvePts, inNewDistrict } from './districts.js?v=0.9.43';
+import { registerRiverRoads } from './roads_river.js?v=0.9.43';
+import { registerCoastRoads } from './roads_coast.js?v=0.9.43';
+import { registerInakaRoads } from './roads_inaka.js?v=0.9.43';
+import { inAllowedRects, inEastRiver } from './bounds.js?v=0.9.43';
+import { buildWorld } from './world.js?v=0.9.43';
+import { PAL_WALL, PAL_HOUSE, PAL_ROOF, pickWallRoof, pickApt } from './palette.js?v=0.9.43';
+import { cutParcels, parcelSeed, PARCEL_SALT } from './parcels.js?v=0.9.43';
+import { maxFloors, floorHeight, landmarkAt, officeLayout } from './skyline.js?v=0.9.43';
+import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.43';
+import { installFumikiri } from './fumikiri.js?v=0.9.43';
+import { Footprints } from './footprint.js?v=0.9.43';
 
 export const LINES = [-500, -375, -250, -125, 0, 125, 250, 375, 500];
 export const XL = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
@@ -753,15 +753,15 @@ export class City {
     const floors = R() < 0.82 ? 2 : 1, H = floors * 2.8;
     const vacant = R() < 0.05;
     const rr = R(), roofT = rr < 0.14 ? 'flat' : rr < 0.32 ? 'metal' : rr < 0.42 ? 'shed' : 'gable';
-    const wr = pickWallRoof(R, cl ? cl.eraKey : 'shinko', roofT === 'gable' ? 'slope' : roofT, cl), wc = wr.wall, rc = wr.roof; // 壁→対応表から屋根（壁より暗い）
+    pickWallRoof(R, cl ? cl.eraKey : 'shinko', roofT === 'gable' ? 'slope' : roofT, cl); // 旧配色抽選の乱数消費を保存
+    const rc = roofT === 'gable' ? [0.32, 0.33, 0.35] : [0.38, 0.42, 0.45];
     const annex = (bOld.x1 - bOld.x0 > 8.5 && (bOld.z1 - bOld.z0 > 6) && R() < 0.3) ? (R() < 0.5 ? 1 : 0) : -1; // 平面バリエーション：本体＋下屋/離れ（-1なし）
     const bm = annex < 0 ? b : this.frect(f, annex ? u0 : u0 + 3.6, annex ? u1 - 3.6 : u1, w0, w1), ab = annex < 0 ? null : this.frect(f, annex ? u1 - 3.6 : u0, annex ? u1 : u0 + 3.6, w0 + 0.6, w1 - 1.8);
     const carM0 = !vacant && set > 4 && R() < (this.carRate ?? 0.6) ? pickFit(R, 'res', set - 1.0, 2.0) : null, car = !!carM0, carM = carM0, carC = car ? pickColor(carM, R) : null; // 住宅の車庫：乗用車・軽トラ・軽バンだけ、敷地の奥行きに収まる車だけ
-    const dp = f.W(f.F * 0.3, w0 - 0.02), dirIn = f.inv, wallSplit = f.F * 0.5;
+    const dirIn = f.inv, wallSplit = f.F * 0.5;
     const carP = f.W(f.F * 0.5, carM0 ? Math.max(set / 2, carM0.L / 2 + 0.5) : set / 2), carYaw = Math.atan2(dirIn[0], dirIn[1]) + (R() < 0.5 ? Math.PI : 0); // 半数はバック駐車
     const carport = car && R() < 0.35, ac = R() < 0.85, laundry = !vacant && floors === 2 && R() < 0.35, lpg = R() < 0.4, kero = R() < 0.3, bikeN = vacant ? 0 : R() < 0.45 ? 1 + (R() * 2 | 0) : 0;
     const fenceT = R() < 0.6 ? 0 : R() < 0.5 ? 1 : 2; // 0=ブロック塀 1=生垣 2=アルミフェンス
-    const rcM = rc;
     const side2 = f.W(f.F - 0.6, w0 + depth * 0.6), side3 = f.W(0.5, w0 + depth * 0.4), back = f.W(f.F * 0.5, w1 + 0.4);
     const wasDry = this.dry, rh = this.roadHit(b, 0.3), vEnd = !!(end && ((end[0] && u0 < 3.0) || (end[1] && f.F - u1 < 3.0))), veto = depth < 4 || rh || vEnd; if (veto) this.dry = true; // 道路帯にかかる・浅すぎる・角の余裕 3m を確保できない敷地は登録と描画だけ抑止（乱数は引き終え済み）
     if (!this.dry && vacant) this.stats.vacant = (this.stats.vacant || 0) + 1;
@@ -772,13 +772,86 @@ export class City {
     const hasWall = R() < 0.7;
     if (hasWall) { this.addBox(wallA[0], wallA[1], wallB[0], wallB[1], 'w'); this.addBox(wallC[0], wallC[1], wallD[0], wallD[1], 'w'); }
     this.add((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, g => {
-      const wcv = vacant ? wc.map(v => v * 0.8) : wc;
-      if (ab) { g.s.box(ab.x0, 0, ab.z0, ab.x1, 2.7, ab.z1, { c: wcv, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } }); g.s.box(ab.x0 - 0.15, 2.7, ab.z0 - 0.15, ab.x1 + 0.15, 2.95, ab.z1 + 0.15, { c: rc }); }
-      g.s.box(bm.x0, 0, bm.z0, bm.x1, H, bm.z1, { c: wcv, mat: vacant ? 0 : 3, side: { lay: vacant ? L.HOUSE_DARK : L.HOUSE, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
-      if (roofT === 'flat') g.s.box(bm.x0 - 0.2, H, bm.z0 - 0.2, bm.x1 + 0.2, H + 0.3, bm.z1 + 0.2, { c: [0.7, 0.7, 0.68] });
-      else if (roofT === 'metal') g.s.gable(bm.x0, bm.z0, bm.x1, bm.z1, H, 1.5, { c: rcM, lay: L.METAL, tw: 2, gc: wcv });
-      else if (roofT === 'shed') { const lo = f.W(0, w0), hi = f.W(0, w1); const ax = Math.abs(lo[0] - hi[0]) > 0.1; const y0 = H, y1 = H + 1.4; if (ax) { const xa = lo[0], xb = hi[0]; g.s.quadN([xa, y0, bm.z0], [xa, y0, bm.z1], [xb, y1, bm.z1], [xb, y1, bm.z0], [0, 1, 0], { c: rcM, lay: L.METAL }); } else { const za = lo[1], zb = hi[1]; g.s.quadN([bm.x0, y0, za], [bm.x1, y0, za], [bm.x1, y1, zb], [bm.x0, y1, zb], [0, 1, 0], { c: rcM, lay: L.METAL }); } }
-      else g.s.gable(bm.x0, bm.z0, bm.x1, bm.z1, H, 2.0, { c: vacant ? rc.map(v => v * 0.85) : rc, lay: L.KAWARA, tw: 2, gc: wcv });
+      // 道路から見た間口 u、奥行 w。下屋を除く主屋の幅で開口を納める。
+      const left = u0 + (annex === 0 ? 3.6 : 0), right = u1 - (annex === 1 ? 3.6 : 0);
+      const width = right - left, mid = (w0 + w1) / 2, mesh = g.s;
+      const P = (u, w, y) => { const [x, z] = f.W(u, w); return [x, y, z]; };
+      const front = [-dirIn[0], 0, -dirIn[1]], across = [-dirIn[1], 0, dirIn[0]];
+      const wood = [0.44, 0.32, 0.24], light = [1.08, 1.06, 1.01];
+      const siding = (color) => ({ c: color.map(v => v * (vacant ? 0.76 : 1)), lay: L.METAL });
+      const wall = siding(floors === 1 ? wood : light), trim = { c: [0.25, 0.23, 0.21] };
+      // 既存の筋目を横張りに転用。基礎上端だけに一筋を通し、水切りを示す。
+      const shell = (l, r, a, b, h, finish, join = -1) => {
+        const edge = (u, w, v, z, n) => {
+          const len = Math.hypot(v - u, z - w);
+          const strip = (y, top, mat, uv) => mesh.quadN(P(u,w,y), P(v,z,y), P(v,z,top), P(u,w,top), n, mat, uv);
+          strip(0, 0.34, siding([0.75, 0.74, 0.71]), [[0.044,0],[0.044,len],[0.009,len],[0.009,0]]);
+          strip(0.34, h, finish, [[0,0],[0,len/3],[ (h-0.34)/3.6,len/3],[(h-0.34)/3.6,0]]);
+        };
+        edge(l,a,r,a,front);
+        edge(r,b,l,b,front.map(x => -x));
+        if (join !== 0) edge(l,b,l,a,across.map(x => -x));
+        if (join !== 1) edge(r,a,r,b,across);
+      };
+      shell(left, right, w0, w1, H, wall);
+      if (ab) {
+        shell(annex ? right : u0, annex ? u1 : left, w0 + 0.6, w1 - 1.8, 2.7, siding(wood), 1 - annex);
+        mesh.box(ab.x0 - 0.15, 2.7, ab.z0 - 0.15, ab.x1 + 0.15, 2.95, ab.z1 + 0.15, { c: rc });
+      }
+      const flat = roofT === 'flat', shed = roofT === 'shed', metal = roofT === 'metal';
+      const e = shed ? 0 : flat ? 0.2 : 0.4, x = left - e, z = right + e, a = w0 - e, rear = w1 + e;
+      const peak = H + (flat ? 0.3 : shed ? 1.4 : metal ? 1.5 : 2);
+      const roof = { c: rc, lay: metal || shed ? L.METAL : L.KAWARA };
+      const hint = P((left + right) / 2, mid, H + (peak - H) / 3);
+      const face = (p,q,r,mat = roof) => {
+        const uv = t => mat === wall ? [(t[1]-0.34)/3.6, (t[0]+t[2])/3] : [t[0]/2, t[2]/2];
+        mesh.tri(p,q,r,mat,uv(p),uv(q),uv(r),hint);
+      };
+      const A = P(x,a,H), B = P(z,a,H), C = P(z,rear,shed ? peak : H), D = P(x,rear,shed ? peak : H);
+      if (flat) {
+        mesh.box(bm.x0 - e, H, bm.z0 - e, bm.x1 + e, peak, bm.z1 + e, { c: [0.7, 0.7, 0.68] });
+      } else if (shed) {
+        const lowL = P(x,rear,H), lowR = P(z,rear,H);
+        face(A,B,C); face(A,C,D);
+        face(A,D,lowL,wall); face(B,C,lowR,wall);
+        mesh.quadN(lowL,lowR,C,D,front.map(t => -t),wall,
+          [[H,0],[H,width],[peak,width],[peak,0]].map(([y,u]) => [(y-0.34)/3.6,u/3]));
+      } else {
+        // 総二階の勾配屋根は四隅から棟端までの共有辺を隅棟にする。
+        const hip = floors === 2;
+        const inset = hip ? Math.min((z-x)*0.4, (rear-a)/2) : 0;
+        const Lp = P(x+inset,mid,peak), Rp = P(z-inset,mid,peak);
+        face(A,B,Rp); face(A,Rp,Lp); face(D,C,Rp); face(D,Rp,Lp);
+        mesh.quadN(A,B,C,D,[0,-1,0],trim);
+        if (hip) { face(A,D,Lp); face(B,C,Rp); }
+        else {
+          for (const [u,v] of [[left,x], [right,z]]) {
+            face(P(u,a,H),P(u,rear,H),P(u,mid,peak),{ c: wall.c.map(t => t*0.7) });
+            for (const w of [a,rear]) mesh.tri(P(v,w,H), P(v,mid,peak), P(v,mid,peak-0.22), trim, undefined, undefined, undefined, hint);
+          }
+        }
+      }
+      // HOUSE の上半分から引違いの召合せだけを残す。脇窓・高窓は一枚ガラス。
+      const pane = (l,r,y,t,wide,back = false, plane = w0) => {
+        const w = back ? w1 + 0.018 : plane - 0.018, end = wide ? 97 : 60;
+        mesh.quadN(P(l,w,y),P(r,w,y),P(r,w,t),P(l,w,t),back ? front.map(v => -v) : front,
+          { lay: vacant ? L.HOUSE_DARK : L.HOUSE, mat: vacant ? 0 : 3 },
+          [[31,60],[end,60],[end,31],[31,31]].map(([u,v]) => [u/256,v/256]));
+      };
+      // 狭小間口では玄関を下屋へ移し、主屋正面を居間に充てる。
+      const entryOnWing = !!ab && width < 3.5;
+      const entryW = w0 + (entryOnWing ? 0.6 : 0);
+      const door = entryOnWing ? (annex ? right : u0) + 1.4 : left + Math.min(width*0.24, 1.9), jamb = door - 0.64;
+      const living = right - 0.36, start = Math.max(door + 1.12, living - (floors === 1 ? 3.4 : 2.6));
+      pane(door+0.55,door+0.88,0.85,2.27,false,false,entryW);
+      pane(entryOnWing ? left+0.16 : start,living,0.37,2.27,true);
+      pane(left+0.28,left+1.18,1.78,2.26,false,true);
+      if (floors === 2) pane(Math.max(left+0.25,living-1.82),living,3.74,5.02,true);
+      const lip = entryW - Math.max(0.03,e);
+      mesh.quadN(P(door-0.46,entryW-0.012,0.14),P(door+0.46,entryW-0.012,0.14),
+        P(door+0.46,entryW-0.012,2.28),P(door-0.46,entryW-0.012,2.28),front,siding([0.31, 0.21, 0.15]));
+      mesh.quadN(P(jamb,entryW,2.32),P(door+1,entryW,2.32),P(door+1,lip,2.32),P(jamb,lip,2.32),[0,-1,0],trim);
+      mesh.quadN(P(jamb,entryW,0),P(jamb,lip,0),P(jamb,lip,2.32),P(jamb,entryW,2.32),across,trim);
       // 室外機・プロパンガス・灯油タンク・物干し・自転車・カーポート
       if (ac) g.det.cbox(side2[0], 0.35, side2[1], 0.8, 0.6, 0.8, { c: [0.88, 0.88, 0.85] });
       if (lpg) for (const k of [0, 1]) { const p = f.W(0.45, w0 + 1 + k * 0.45); g.det.cyl(p[0] - dirIn[1] * 0.2, 0, p[1] + dirIn[0] * 0.2, 0.19, 1.3, 6, { c: [0.85, 0.85, 0.82] }); }
@@ -786,10 +859,6 @@ export class City {
       if (laundry) { const a = f.W(f.F * 0.5, w0 - 0.7), c2 = f.W(f.F - 2, w0 - 0.7); g.det.quadN([a[0], 3.1, a[1]], [c2[0], 3.1, c2[1]], [c2[0], 3.8, c2[1]], [a[0], 3.8, a[1]], [-dirIn[0], 0, -dirIn[1]], { c: [1, 1, 1], lay: L.LAUNDRY, mat: 17 }); }
       for (let k = 0; k < bikeN; k++) { const p = f.W(f.F * 0.18 + k * 0.6, w0 - 1.2); this.bike(g.det, p[0], p[1], Math.atan2(dirIn[0], dirIn[1]), k + (b.x0 | 0)); }
       if (carport) { const c0 = f.W(f.F * 0.5 - 1.6, 0.6), c1 = f.W(f.F * 0.5 + 1.6, set - 0.2); for (const p of [c0, c1, f.W(f.F * 0.5 - 1.6, set - 0.2), f.W(f.F * 0.5 + 1.6, 0.6)]) g.det.cyl(p[0], 0, p[1], 0.05, 2.3, 4, { c: [0.75, 0.75, 0.72] }); g.det.box(Math.min(c0[0], c1[0]), 2.3, Math.min(c0[1], c1[1]), Math.max(c0[0], c1[0]), 2.38, Math.max(c0[1], c1[1]), { c: [0.6, 0.66, 0.68] }); }
-      // 玄関
-      const n = [-dirIn[0], 0, -dirIn[1]], a = f.W(f.F * 0.3 - 0.5, w0), c = f.W(f.F * 0.3 + 0.5, w0);
-      g.s.panel(a[0], a[1], c[0], c[1], 0, 2.1, 0.03, n, { c: [0.35, 0.25, 0.18] });
-      void dp;
       if (hasWall) { // 塀：ブロック塀／生垣／アルミフェンス
         const fo = fenceT === 0 ? { c: [0.72, 0.72, 0.7] } : fenceT === 1 ? { c: [0.42, 0.6, 0.35], lay: L.TREE } : { c: [0.55, 0.5, 0.42] }, fh = fenceT === 1 ? 1.4 : fenceT === 2 ? 1.0 : 1.2;
         g.s.box(Math.min(wallA[0], wallB[0]), 0, Math.min(wallA[1], wallB[1]), Math.max(wallA[0], wallB[0]), fh, Math.max(wallA[1], wallB[1]), fo);
@@ -828,16 +897,111 @@ export class City {
     }
     return false;
   }
+  // 道路側は居間と階段、反対側は共用廊下。右端の通路で両面を結ぶ。
+  drawApartments(g, f, a, b, front, back, floors, fh, tall) {
+    const H = floors * fh, width = b - a;
+    const core = b - Math.min(width * 0.43, tall ? 3.6 : 4.9);
+    // 奥行のある住棟は広めの間取り。低層は一階段あたり浅い棟で5戸、深い棟で6戸まで。
+    const deep = back-front > 12;
+    const units = Math.min(tall ? Infinity : deep ? 6 : 5, Math.max(1, Math.round((core - a) / (deep ? 6.4 : 5.4))));
+    const bay = (core - a) / units, lip = front - (tall ? 1.25 : 1);
+    const P = (u,w,y) => { const [x,z] = f.W(u,w); return [x,y,z]; };
+    const n = [-f.inv[0],0,-f.inv[1]], rear = [-n[0],0,-n[2]], up = [0,1,0];
+    const side = [n[2],0,-n[0]];
+    const wall = { c: [0.88,0.81,0.69] }, edge = { c: [0.69,0.71,0.72] };
+    const steel = { c: [0.32,0.38,0.41] }, guard = { c: tall ? [0.54,0.64,0.67] : [0.45,0.51,0.52] };
+    const face = (l,r,w,y,t,material,normal = n,uv) =>
+      g.s.quadN(P(l,w,y),P(r,w,y),P(r,w,t),P(l,w,t),normal,material,uv);
+    const deck = (l,r,w,d,y,material) =>
+      g.s.quadN(P(l,w,y),P(r,w,y),P(r,d,y),P(l,d,y),up,material);
+    // HOUSE の上半分。引戸には召合せ、高窓と踊り場には単板部分を使う。
+    const glass = (l,r,w,y,t,wide = false,normal = n) =>
+      face(l,r,w,y,t,{ lay: L.HOUSE, mat: 3 },normal,
+        [[31,60],[wide ? 97 : 60,60],[wide ? 97 : 60,31],[31,31]].map(([x,z]) => [x/256,z/256]));
+    const rect = this.frect(f,a,b,front,back);
+    g.s.box(rect.x0,0,rect.z0,rect.x1,H,rect.z1,{ ...wall, noTop: !tall, top: { lay: L.ROOF, tw: 6 } });
+    if (tall) {
+      // パラペットの外面と天端を一周させ、階段室だけを笠木より高くする。
+      for (const w of [front,back]) {
+        const d = w === front ? 0.24 : -0.24;
+        face(a,b,w,H,H+0.48,wall,d > 0 ? n : rear);
+        face(a+0.24,b-0.24,w+d,H,H+0.48,edge,d > 0 ? rear : n);
+        deck(a,b,w,w+d,H+0.48,steel);
+      }
+      for (const u of [a,b]) {
+        const d = u === a ? 0.24 : -0.24;
+        g.s.quadN(P(u,front,H),P(u,back,H),P(u,back,H+0.48),P(u,front,H+0.48),
+          u === a ? side.map(v => -v) : side,wall);
+        g.s.quadN(P(u+d,front+0.24,H),P(u+d,back-0.24,H),P(u+d,back-0.24,H+0.48),P(u+d,front+0.24,H+0.48),
+          u === a ? side : side.map(v => -v),edge);
+        deck(u,u+d,front+0.24,back-0.24,H+0.48,steel);
+      }
+      const tower = this.frect(f,core,b-0.035,front-0.55,front+Math.min(5,back-front));
+      g.s.box(tower.x0,0,tower.z0,tower.x1,H+2.15,tower.z1,{ c: [0.74,0.68,0.59], top: { lay: L.ROOF, tw: 4 } });
+    } else {
+      const mid = (front+back)/2, rise = Math.min(1.25,(back-front)*0.105);
+      for (const w of [front,back]) {
+        const slope = rise / Math.abs(mid-w), dir = w === front ? n : rear;
+        g.s.quadN(P(a,w,H),P(b,w,H),P(b,mid,H+rise),P(a,mid,H+rise),
+          [dir[0]*slope,1,dir[2]*slope],steel);
+        face(a,b,w + (w === front ? -0.02 : 0.02),H-0.16,H,steel,dir);
+      }
+      for (const u of [a,b]) g.s.tri(P(u,front,H),P(u,back,H),P(u,mid,H+rise),wall,
+        undefined,undefined,undefined,P((a+b)/2,mid,H));
+    }
+    const door = (core+b)/2, half = Math.min(1.15,(b-core)*0.4);
+    glass(door-half,door+half,front-(tall ? 0.58 : 0.03),0.04,2.38,true);
+    // 低層の庇は二階踊り場の先端に取り付ける。
+    const canopy = front-(tall ? 2.15 : 1.25), head = tall ? 2.67 : fh+0.05;
+    deck(core,b,canopy,tall ? front-0.55 : lip,head,steel);
+    face(core,b,canopy,head-0.24,head,{ c: [0.94,0.73,0.41] });
+    for (let k = 0; k < floors; k++) {
+      const y = k*fh;
+      for (let j = 0; j < units; j++) {
+        const u = a+j*bay, center = u+bay*(j%2 ? 0.58 : 0.42);
+        const h = Math.min(1.62,bay*0.32);
+        glass(center-h,center+h,front-0.025,y+0.18,y+2.23,true);
+        glass(u+bay*0.18,u+bay*0.46,back+0.025,y+1.58,y+2.19,false,rear);
+        if (tall) face(u+bay*0.62,u+bay*0.62+Math.min(0.94,bay*0.28),back+0.03,y+0.06,y+2.13,steel,rear);
+        if (k && j) g.det.quadN(P(u,front,y+0.16),P(u,lip,y+0.16),
+          P(u,lip,y+2.2),P(u,front,y+2.2),side,wall);
+        if (k && tall) {
+          const q = f.W(u+bay*(j%2 ? 0.12 : 0.88),front-0.48);
+          g.det.cbox(q[0],y+0.36,q[1],0.68,0.56,0.68,edge);
+        }
+      }
+      if (!k) continue;
+      for (const [w,d,r,normal] of [[lip,front,core,n],[back+0.88,back,b,rear]]) {
+        deck(a,r,w,d,y+0.05,edge);
+        face(a,r,w,y-0.14,y+0.05,edge,normal);
+        face(a,r,w,y+0.05,y+1.1,guard,normal);
+      }
+      if (tall) {
+        glass(door-0.44,door+0.44,front-0.58,y-0.36,y+1.64);
+      } else {
+        // 階ごとに折り返す外階段。斜路の側桁と手すりを踊り場に接続。
+        const landing = Math.min(0.82,(b-core)*0.21);
+        const l = k%2 ? core+landing : b-landing, r = k%2 ? b : core;
+        const stop = r+Math.sign(l-r)*landing;
+        const low = y-fh+0.05, high = y+0.05;
+        g.s.quadN(P(l,front,low),P(l,lip,low),P(stop,lip,high),P(stop,front,high),up,edge);
+        for (const h of [0,0.98]) g.s.quadN(P(l,lip,low+h-0.12),P(stop,lip,high+h-0.12),
+          P(stop,lip,high+h),P(l,lip,low+h),n,steel);
+        deck(stop,r,lip,front,high,edge);
+        face(stop,r,lip,high,high+1.02,guard);
+      }
+    }
+  }
   apartment(pr, side, R, end = null) {
     const f = this.frame(pr, side), D = Math.min(f.D, 22);
-    const w0 = 6, w1 = Math.min(D - 1, 16), [m0, m1] = this.endMargins(f.F, end, 4), e0 = m0 - 1, e1 = m1 - 1; // 端が道路なら余白 1→3m（e0・e1 は増分）
+    const w0 = 6, w1 = Math.min(D - 1, 16), [m0, m1] = this.endMargins(f.F, end, 4);
     const b = this.frect(f, m0, f.F - m1, w0, w1), bOld = this.frect(f, 1, f.F - 1, w0, w1);
     if (bOld.x1 - bOld.x0 < 4 || bOld.z1 - bOld.z0 < 4 || this.railBlock(this.frect(f, 0, f.F, 0, f.D))) return;
     const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
     const fmax = maxFloors(cx, cz, 'apt');
     const floors = Math.min(fmax, 2 + (R() < 0.4 ? 1 : 0)), fh = floorHeight(2.9, R), H = floors * fh;
-    const ap = pickApt(R), c = ap.wall, rc = ap.roof; // 壁・屋根は palette.js から
-    const stairTower = (f.F - 2) >= 10 && R() < 0.5; // 階段室塔（RC風）と外廊下＋外階段（軽量鉄骨風）を出し分け
+    pickApt(R); // 旧配色・階段型の抽選位置を保持
+    if (f.F - 2 >= 10) R();
     const wasDry = this.dry, rhA = this.roadHit(b, 0.3); if (rhA) this.dry = true; // 道路帯にかかるなら登録・描画だけ抑止（抽選は回す）
     this.addBox(b.x0, b.z0, b.x1, b.z1); if (!this.dry) this.stats.buildings++; b.h = H; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'apartment', 'apartment'); }
     const cars = [];
@@ -845,34 +1009,7 @@ export class City {
     const yaw = Math.atan2(f.inv[0], f.inv[1]);
     if (!this.dry) for (const [p, m] of cars) this.addCarBox(p[0], p[1], yaw, m);
     this.add(cx, cz, g => {
-      g.s.box(b.x0, 0, b.z0, b.x1, H, b.z1, { c, mat: 3, side: { lay: L.APT, tw: 13.6, th: fh * 4 }, top: { lay: L.ROOF, tw: 6 } });
-      g.s.box(b.x0 - 0.3, H, b.z0 - 0.3, b.x1 + 0.3, H + 0.35, b.z1 + 0.3, { c: rc });
-      // 道路側のバルコニー帯（各上階：スラブ＋手すり）
-      const balU0 = 1.3 + e0, balU1 = stairTower ? f.F - 3.0 - e1 : f.F - 1.3 - e1, railC = c.map(v => v * 0.76);
-      if (balU1 - balU0 >= 2.5) {
-        const bp = this.frect(f, balU0, balU1, w0 - 1.0, w0), br = this.frect(f, balU0, balU1, w0 - 1.0, w0 - 0.88);
-        for (let k = 1; k < floors; k++) {
-          const y = k * fh;
-          g.s.box(bp.x0, y - 0.1, bp.z0, bp.x1, y + 0.06, bp.z1, { c: [0.84, 0.84, 0.82] });
-          g.det.box(br.x0, y + 0.06, br.z0, br.x1, y + 1.02, br.z1, { c: railC });
-        }
-      }
-      if (stairTower) { // 階段室塔（端に 0.55m 突出・縦長窓＋入口庇）
-        const st = this.frect(f, f.F - 2.8 - e1, f.F - 1.1 - e1, w0 - 0.55, w0 + 0.4);
-        g.s.box(st.x0, 0, st.z0, st.x1, H + 0.55, st.z1, { c: c.map(v => v * 0.86), mat: 3, side: { lay: L.OFFICE2, tw: 3.4, th: fh * 2 }, top: { lay: L.ROOF, tw: 4 } });
-        const en = this.frect(f, f.F - 2.9 - e1, f.F - 1.0 - e1, w0 - 1.25, w0 - 0.55);
-        g.det.box(en.x0, 2.45, en.z0, en.x1, 2.65, en.z1, { c: [0.55, 0.58, 0.6] });
-      } else if (D - w1 >= 0.9) { // 外廊下（背面）＋鉄骨外階段（端）
-        const cp = this.frect(f, 1.2 + e0, f.F - 1.2 - e1, w1, w1 + 0.85), cr = this.frect(f, 1.2 + e0, f.F - 1.2 - e1, w1 + 0.75, w1 + 0.85);
-        const uA = f.F - 1.4 - e1, uB = Math.max(1.4 + e0, f.F - 3.6 - e1);
-        for (let k = 1; k < floors; k++) {
-          const y = k * fh;
-          g.s.box(cp.x0, y - 0.08, cp.z0, cp.x1, y + 0.05, cp.z1, { c: [0.76, 0.76, 0.74] });
-          g.det.box(cr.x0, y + 0.05, cr.z0, cr.x1, y + 1.05, cr.z1, { c: [0.52, 0.55, 0.58] });
-          const p0 = f.W(k % 2 ? uA : uB, w1 + 0.45), p1 = f.W(k % 2 ? uB : uA, w1 + 0.45);
-          g.det.beam([p0[0], (k - 1) * fh, p0[1]], [p1[0], y, p1[1]], 0.25, { c: [0.48, 0.5, 0.54] });
-        }
-      }
+      this.drawApartments(g, f, m0, f.F - m1, w0, w1, floors, fh, false);
       const lr = this.frect(f, 0.5, f.F - 0.5, 0, 5.4);
       g.d1.flat(lr.x0, lr.z0, lr.x1, lr.z1, 0, { c: [0.9, 0.9, 0.9], mat: 7, lay: L.ASPHALT }, 8);
       for (const [p, m, cc] of cars) this.bakeCar(g.det, m, cc, p[0], p[1], yaw);
@@ -894,6 +1031,423 @@ export class City {
     if (!closed && R() < 0.35) { const p = f.W(f.F - 1.4, 1.0); this.addBox(p[0] - 0.5, p[1] - 0.5, p[0] + 0.5, p[1] + 0.5, 'p'); this.stats.vending = (this.stats.vending || 0) + 1; this.add(p[0], p[1], g => this.vending(g, p[0], p[1], Math.atan2(-f.inv[0], -f.inv[1]), (p[0] * 3 + p[1]) & 3)); }
   }
   // 汎用建物（frame座標で配置、正面は道路側）
+  // 駅前専用。道路に沿う x と奥行 z で外周をたどり、開口の折返しも同じ辺で張る。
+  drawStationBuilding(g, f, u0, u1, w0, w1, o, H, tank) {
+    const W = u1 - u0, D = w1 - w0, M = W / 2, h = o.fh0, dept = o.stationUse === 'dept';
+    const point = (x, y, z) => {
+      const [a, b] = f.W(u0 + x, w0 + z);
+      return [a, y, b];
+    };
+    const silver = { c: [0.87, 0.9, 0.92], lay: L.METAL };
+    const stone = { c: [1.36, 1.27, 1.13], lay: L.ROOF }; // 既存の粒状面と横目地
+    const trim = { c: dept ? [0.44, 0.35, 0.26] : [0.34, 0.4, 0.45] };
+    const shade = { c: [0.19, 0.23, 0.26] }, glass = { c: [0.34, 0.49, 0.57] };
+    const ribbon = { c: [0.94, 0.97, 1], mat: 3, lay: L.OFFICE2 };
+    const wall = (x, z, X, Z, low, high, mat) => {
+      const a = point(x, low, z), b = point(X, low, Z), len = Math.hypot(X - x, Z - z);
+      const n = [(a[2] - b[2]) / len, 0, (b[0] - a[0]) / len];
+      const u = mat === ribbon ? Math.max(1, Math.round(len / 1.65)) / 8 : len / 9;
+      const v = mat === ribbon ? o.floors / 4 : (high - low) / 3.2;
+      g.s.quadN(a, b, point(X, high, Z), point(x, high, z), n, mat,
+        mat.mat === 16 ? undefined : [[0, v], [u, v], [u, 0], [0, 0]]);
+    };
+    const front = (x, X, low, high, mat, z = 0) => wall(x, z, X, z, low, high, mat);
+    const slab = (x, X, z, Z, y, mat, ny = 1) => g.s.quadN(point(x, y, z), point(X, y, z),
+      point(X, y, Z), point(x, y, Z), [0, ny, 0], mat);
+    const perimeter = (x, X, z, Z, low, high, mat) => {
+      front(x, X, low, high, mat, z);
+      wall(X, z, X, Z, low, high, mat);
+      wall(X, Z, x, Z, low, high, mat);
+      wall(x, Z, x, z, low, high, mat);
+    };
+    const edge = dept ? stone : silver, core = Math.min(7, W * 0.23);
+    const half = dept ? 6 : 2.4, left = M - half, right = M + half;
+    const reveal = dept ? 0.65 : 0.48, head = h - 0.45;
+    if (dept) {
+      // 売場を囲う石壁。両端の見切りと上部の蛇腹、両角まで回るショーウインドー。
+      perimeter(0, W, 0, D, h, H - 0.6, stone);
+      perimeter(0, W, 0, D, H - 0.6, H, trim);
+      wall(W, D, 0, D, 0, h, stone);
+      for (const side of [-1, 1]) {
+        const x = side < 0 ? 0 : W, a = side < 0 ? 0 : right, b = side < 0 ? left : W;
+        const flank = (z, Z, y, Y, mat) => wall(x, side < 0 ? Z : z, x, side < 0 ? z : Z, y, Y, mat);
+        flank(9, D, 0, h, stone);
+        flank(0, 9, 0, 0.55, trim);
+        flank(0, 9, 0.55, head, glass);
+        flank(0, 9, head, h, trim);
+        front(a, b, 0, 0.55, trim);
+        front(a, b, 0.55, head, glass);
+        for (const t of [0.21, 0.52, 0.83]) {
+          const pier = a + (b - a) * t;
+          front(pier - 0.42, pier + 0.42, 0, head, stone, -0.04);
+          front(pier - 0.045, pier + 0.045, h, H - 0.6, trim, -0.04);
+        }
+      }
+    } else {
+      // 片側コアと外周柱で連窓を切る。奥のサービス帯には窓を回さない。
+      front(0, core, 0, H, silver);
+      front(core, core + 0.32, 0, H, trim);
+      front(core + 0.32, left, 0, head, glass);
+      front(right, W - 0.8, 0, head, glass);
+      front(W - 0.8, W, 0, H, silver);
+      const pier = W * 0.69;
+      front(core + 0.32, pier, h, H, ribbon);
+      front(pier, pier + 0.65, h, H, silver);
+      front(pier + 0.65, W - 0.8, h, H, ribbon);
+      wall(0, D, 0, 0, 0, H, silver);
+      wall(W, 0, W, D, 0, h, trim);
+      wall(W, 0, W, 0.8, h, H, silver);
+      wall(W, 0.8, W, D - 5, h, H, ribbon);
+      wall(W, D - 5, W, D, h, H, silver);
+      wall(W, D, core, D, 0, h, trim);
+      wall(W, D, core, D, h, H, ribbon);
+      wall(core, D, 0, D, 0, H, silver);
+    }
+    // 風除室の袖・天井・敷居と欄間。百貨店は三連の入口、事務所は両開き。
+    front(dept ? 0 : core + 0.32, dept ? W : W - 0.8, head, h, trim);
+    wall(left, 0, left, reveal, 0, head, edge);
+    wall(right, reveal, right, 0, 0, head, edge);
+    slab(left, right, 0, reveal, head, shade, -1);
+    slab(left, right, 0, reveal, 0.025, edge);
+    front(left, right, 0, 2.55, shade, reveal);
+    front(left, right, 2.55, head, glass, reveal);
+    for (const t of (dept ? [-4, -2, 0, 2, 4] : [-1.35, 0, 1.35]))
+      front(M + t - 0.055, M + t + 0.055, 0, 2.55, edge, reveal - 0.04);
+    front(left, right, 2.5, 2.62, edge, reveal - 0.04);
+    if (H > 9) {
+      const span = dept ? 10 : 4;
+      slab(M - span, M + span, -3, 0, head, trim, -1);
+      slab(M - span, M + span, -3, 0, head + 0.24, edge);
+      front(M - span, M + span, head, head + 0.24, edge, -3);
+      wall(M - span, 0, M - span, -3, head, head + 0.24, edge);
+      wall(M + span, -3, M + span, 0, head, head + 0.24, edge);
+    }
+    slab(0, W, 0, D, H, { c: [0.54, 0.56, 0.56] });
+    perimeter(0, W, 0, D, H, H + 0.8, edge);
+    const ad = o.roofSign != null && H > 10, width = Math.min(W * 0.608, 14);
+    if (dept) {
+      // 広告の下を通る石の台輪と背面の支持フィン。
+      perimeter(M - 9, M + 9, 1.55, 2.6, H, H + 1.2, trim);
+      slab(M - 9, M + 9, 1.55, 2.6, H + 1.2, stone);
+      for (const x of [M - 6, M, M + 6]) wall(x, 1.55, x, 2.6, H + 1.2, H + 1 + width / 4, trim);
+    } else {
+      const top = H + (tank ? 3.5 : H > 8 ? 1.65 : 0.8);
+      perimeter(1, core + 2, 2, D * 0.55, H, top, silver);
+      slab(1, core + 2, 2, D * 0.55, top, shade);
+      front(1, core + 2, top - 0.24, top, trim, 1.96);
+      if (ad) front(M - width / 2, M + width / 2, H, H + 1, trim, 1.55);
+    }
+    const sign = lay => ({ c: [1, 1, 1], mat: 16, lay });
+    if (dept) front(left, right, h + 0.25, h + 3.25, sign(o.sign), -0.06);
+    if (ad) front(M - width / 2, M + width / 2, H + 1, H + 1 + width / 4, sign(o.roofSign), 1.5);
+  }
+  // 銀座と区画U専用。通りから見て右が +x、店内が +z。
+  drawStore(s, f, u0, u1, w0, w1, o, H) {
+    const W = u1 - u0, D = w1 - w0, M = W / 2, large = o.supermarket;
+    const point = (x, y, z) => {
+      const [a, b] = f.W(u0 + x, w0 + z);
+      return [a, y, b];
+    };
+    const metal = { c: o.col, lay: L.METAL }, plaster = { c: o.col };
+    const trim = { c: large ? [0.73, 0.76, 0.76] : [0.39, 0.31, 0.25] };
+    const dark = { c: [0.19, 0.21, 0.22] }, glass = { c: [0.28, 0.41, 0.46] };
+    const display = { c: [0.93, 0.93, 0.89], mat: 3, lay: L.SHOP };
+    const sign = { c: [1, 1, 1], mat: 16, lay: o.sign };
+    const wall = (x, z, X, Z, lo, hi, mat, uv) => {
+      const a = point(x, lo, z), b = point(X, lo, Z), len = Math.hypot(X - x, Z - z);
+      const n = [(a[2] - b[2]) / len, 0, (b[0] - a[0]) / len];
+      if (mat === metal) uv = [[0, 1], [len / 10, 1], [len / 10, 0], [0, 0]];
+      s.quadN(a, b, point(X, hi, Z), point(x, hi, z), n, mat, uv);
+    };
+    const front = (x, X, lo, hi, mat, z = 0, uv) => wall(x, z, X, z, lo, hi, mat, uv);
+    const slab = (x, X, z, Z, y, mat, ny = 1) => s.quadN(point(x, y, z), point(X, y, z),
+      point(X, y, Z), point(x, y, Z), [0, ny, 0], mat);
+    const shell = large ? metal : plaster;
+    wall(0, D, 0, 0, 0, H, shell);
+    wall(W, 0, W, D, 0, H, shell);
+    wall(W, D, 0, D, 0, H, shell);
+    slab(0, W, 0, D, H, large ? metal : { c: [0.85, 0.82, 0.76], lay: L.ROOF });
+
+    // 引戸の召し合わせと無目。開口の奥まで床を張り、正面壁は通さない。
+    const l = large ? M - 3.6 : 0.24, r = large ? M + 3.6 : Math.min(3.24, W * 0.48);
+    const depth = large ? 2.5 : 0.52, head = large ? 3.3 : 2.55, mid = (l + r) / 2;
+    wall(l, 0, l, depth, 0, head, trim);
+    wall(r, depth, r, 0, 0, head, trim);
+    slab(l, r, 0, depth, head, dark, -1);
+    slab(l, r, 0, depth, 0.025, { c: [0.57, 0.55, 0.51] });
+    front(l, r, 0, head, glass, depth);
+    front(mid - 0.04, mid + 0.04, 0, head, trim, depth - 0.025);
+    front(l, r, head - 0.44, head - 0.34, dark, depth - 0.05);
+    if (large) {
+      // 保管壁の間に展示窓と風除室。外扉は左右に開いた状態。
+      front(0, l - 6, 0, H, metal);
+      front(r + 6, W, 0, H, metal);
+      front(l - 6, r + 6, head, H, plaster);
+      for (const x of [l - 6, r]) {
+        front(x, x + 6, 0, head, trim);
+        front(x + 0.33, x + 5.67, 0.48, head - 0.15, display, -0.04);
+      }
+      for (const x of [l, r - 1.65]) {
+        front(x, x + 1.65, 0, head, { c: [0.43, 0.59, 0.64] });
+        front(x + 0.78, x + 0.87, 0, head, trim, -0.04);
+      }
+      front(l, r, 2.65, head, dark, -0.08);
+      slab(l, r, -0.9, 0, head, dark, -1);
+      slab(l, r, -0.9, 0, head + 0.21, trim);
+      front(l, r, head, head + 0.21, trim, -0.9);
+      wall(l, 0, l, -0.9, head, head + 0.21, trim);
+      wall(r, -0.9, r, 0, head, head + 0.21, trim);
+      front(l, r, 3.74, 5.54, sign, -0.07);
+      front(0, W, H - 0.32, H + 0.48, trim, -0.05);
+      wall(0, D, 0, -0.05, H, H + 0.48, trim);
+      wall(W, -0.05, W, D, H, H + 0.48, trim);
+      return;
+    }
+
+    // 戸境の柱と腰壁。閉店時も引戸は陳列面から独立。
+    front(0, l, 0, 3.6, trim);
+    front(r, W, 0, 3.6, trim);
+    front(l, r, head, 3.6, trim);
+    front(r + 0.16, W - 0.24, 0.31, head, o.glay === L.SHUTTER ? { lay: L.SHUTTER } : display, -0.035);
+    front(0, W, 3.6, H, plaster);
+    front(l, r, 3.78, 3.78 + (r - l) / 4, sign, -0.07);
+    // HOUSE の一室だけを切り出し、看板の上は欄間分の壁を残す。
+    for (let k = 0; k < o.floors; k++) {
+      const y = 4.72 + k * o.fh, x = k ? l : W * 0.51;
+      front(x, x + Math.min(3.8, W * 0.44), y, y + 1.45, { c: o.col, lay: L.HOUSE, mat: 3 },
+        -0.03, [[0.08, 0.4], [0.42, 0.4], [0.42, 0.08], [0.08, 0.08]]);
+    }
+    slab(0, W, -0.26, 0, H, trim);
+    front(0, W, H - 0.16, H, trim, -0.26);
+    slab(0, W, -0.26, 0, H - 0.16, dark, -1);
+    // 連続庇の下に巻取りケース、傾斜布、前垂れ、三角の袖。
+    const a = 0.2, b = W - a, cloth = { c: o.awning };
+    front(a, b, 3.06, 3.25, trim, -0.19);
+    slab(a, b, -0.19, 0, 3.06, dark, -1);
+    slab(a, b, -0.19, 0, 3.25, trim);
+    const len = Math.hypot(1.24, 0.5);
+    s.quadN(point(a, 3.12, -0.19), point(b, 3.12, -0.19), point(b, 2.62, -1.43), point(a, 2.62, -1.43),
+      [-f.inv[0] * 0.5 / len, 1.24 / len, -f.inv[1] * 0.5 / len], cloth);
+    front(a, b, 2.44, 2.62, cloth, -1.43);
+    for (const x of [a, b]) s.tri(point(x, 3.12, -0.19), point(x, 2.62, -1.43),
+      point(x, 2.62, -0.19), cloth, undefined, undefined, undefined, point(M, 2.8, -0.6));
+  }
+  // 店舗の棚やポスターを含まないガラス部分だけを使い、方立の間隔を室幅に合わせる。
+  civicGlass(s, a, b, y, h, n, bays, c) {
+    const u = bays / 4;
+    s.quadN([a[0], y, a[1]], [b[0], y, b[1]], [b[0], h, b[1]], [a[0], h, a[1]], n,
+      { c, mat: 3, lay: L.SHOP }, [[0, .56], [u, .56], [u, .405], [0, .405]]);
+  }
+  drawHall(s, f, l, r, w, large = false) {
+    const W = r - l, n = [-f.inv[0], 0, -f.inv[1]];
+    const front = (a, b, y, h, bays, tint) => this.civicGlass(s, f.W(a, w - .025), f.W(b, w - .025), y, h, n, bays, tint);
+    const m = large ? l + W / 2 : l + W * .24, e = Math.min(large ? 2.6 : 1.1, W * .17);
+    front(m - e, m + e, .04, large ? 2.8 : 2.42, large ? 4 : 2, [.36, .48, .51]);
+    const room = (a, b) => front(a, b, .65, large ? 3 : 2.65, Math.max(2, Math.round((b - a) / 1.55)), [.59, .77, .79]);
+    room(m + e + W * .08, r - W * .07);
+    if (large) {
+      room(l + W * .07, m - e - W * .08);
+      return; // 宮前は独立柱付きの既存下屋を使用
+    }
+    // 切妻の出300mm内で下屋を片流れにし、木の鼻隠しと袖を付ける。
+    const a = m - e * 1.3, b = m + e * 1.3;
+    const p = (x, y, d) => { const [X, Z] = f.W(x, w - d); return [X, y, Z]; };
+    const wood = { c: [.52, .36, .24] };
+    s.quadN(p(a, 2.8, 0), p(b, 2.8, 0), p(b, 2.7, .3), p(a, 2.7, .3),
+      [n[0] / Math.sqrt(10), 3 / Math.sqrt(10), n[2] / Math.sqrt(10)], { c: [.24, .32, .33] });
+    s.quadN(p(a, 2.7, .3), p(b, 2.7, .3), p(b, 2.5, .3), p(a, 2.5, .3), n, wood);
+    s.quadN(p(a, 2.5, 0), p(b, 2.5, 0), p(b, 2.5, .3), p(a, 2.5, .3), [0, -1, 0], wood);
+    for (const x of [a, b]) s.quadN(p(x, 0, .26), p(x + .11, 0, .26), p(x + .11, 2.5, .26), p(x, 2.5, .26), n, wood);
+  }
+  drawCivic(s, f, l, r, w, back, o, H) {
+    const med = o.civic === 'hospital', m = (l + r) / 2, W = f.W;
+    const n = [-f.inv[0], 0, -f.inv[1]], t = [n[2], 0, -n[0]];
+    const p = (x, y, d) => { const [X, Z] = W(x, d); return [X, y, Z]; };
+    const wall = (a, b, y, h, normal, opt, u = 1, v = 1) =>
+      s.quadN(p(a[0], y, a[1]), p(b[0], y, b[1]), p(b[0], h, b[1]), p(a[0], h, a[1]),
+        normal, opt, [[0, v], [u, v], [u, 0], [0, 0]]);
+    const face = (a, b, y, h, d, opt) => wall([a, d], [b, d], y, h, n, opt, (b - a) / 3, (h - y) / 3);
+    const glass = (a, b, y, h, d, tint) => this.civicGlass(s, W(a, d), W(b, d), y, h, n, Math.round((b - a) / 1.65), tint);
+    const stone = { lay: L.SIDEWALK, c: [1.25, 1.24, 1.2] }, white = { lay: L.SIDEWALK, c: [1.44, 1.53, 1.64] };
+    const trim = { c: med ? [.12, .46, .49] : [.23, .29, .29] }, base = med ? white : stone;
+    const roof = this.frect(f, l, r, w, back);
+    s.flat(roof.x0, roof.z0, roof.x1, roof.z1, H, { lay: L.ROOF, c: o.col }, 8);
+    const bandEdge = { c: o.col };
+    // 屋上外縁の立ち上がり。ヘリポート円周には触れない。
+    for (const k of [-1, 1]) {
+      const x = k < 0 ? l : r, d = k < 0 ? back : w;
+      for (const dir of [-1, 1]) {
+        wall([x, w], [x, back], H, H + .8, t.map(v => k * dir * v), bandEdge);
+        wall([l, d], [r, d], H, H + .8, n.map(v => k * dir * v), bandEdge);
+      }
+    }
+    // 病棟は救急側に設備コア、庁舎は中央に吹抜けと縦動線。窓台を階ごとに共有。
+    const A = med ? l + 12 : m - 8, B = med ? m - 5 : m + 8;
+    const wings = med ? [[A, B], [B + 10, r - 2]] : [[l + 2, A], [B, r - 2]];
+    const core = med ? white : stone;
+    face(l, wings[0][0], 4.5, H, w, core);
+    face(wings[0][1], wings[1][0], 4.5, H, w, core);
+    face(r - 2, r, 4.5, H, w, core);
+    const band = med ? white : { c: [.83, .81, .74] };
+    for (const [a, b] of wings) {
+      let bottom = 4.5;
+      for (let i = 0; i < o.floors; i++) {
+        const y = 4.5 + i * o.fh + (med ? .95 : .78), h = y + (med ? 1.52 : 2.08);
+        face(a, b, bottom, y, w, band);
+        glass(a, b, y, h, w, med ? [.52, .67, .75] : [.35, .53, .59]);
+        bottom = h;
+      }
+      face(a, b, bottom, H, w, band);
+    }
+    // 背面と側面は病室・執務室の区間だけ既存の腰窓材を割り付ける。
+    const rooms = { c: med ? [1, 1, 1] : [.91, .89, .82], lay: L.OFFICE, mat: 3 };
+    wall([l, back], [r, back], 0, 4.5, n.map(x => -x), base, (r - l) / 3, 1.5);
+    wall([l, back], [r, back], 4.5, H, n.map(x => -x), rooms, (r - l) / 18, o.floors / 4);
+    for (const x of [l, r]) {
+      const normal = x === l ? t.map(v => -v) : t, end = med && x === l ? 50 : back - 6;
+      if (med && x === l) {
+        // 救急扉と枠は外壁と同一面に納める。
+        wall([x, w], [x, 54.5], 0, 4.5, normal, base, (54.5 - w) / 3, 1.5);
+        wall([x, 54.5], [x, 61.5], 4, 4.5, normal, base, 7 / 3, .5 / 3);
+        wall([x, 61.5], [x, back], 0, 4.5, normal, base, (back - 61.5) / 3, 1.5);
+      } else wall([x, w], [x, back], 0, 4.5, normal, base, (back - w) / 3, 1.5);
+      wall([x, w], [x, end], 4.5, H, normal, rooms, (end - w) / 18, o.floors / 4);
+      wall([x, end], [x, back], 4.5, H, normal, core, (back - end) / 3, (H - 4.5) / 3);
+    }
+    const edge = med ? 7 : 6;
+    for (const [a, b] of [[l, m - edge], [m + edge, r]]) {
+      face(a, b, 0, .42, w, base);
+      glass(a, b, .42, 3.85, w, [.69, .86, .88]);
+      face(a, b, 3.85, 4.5, w, trim);
+    }
+    glass(m - edge, m + edge, 0, 4.5, w, [.29, .44, .49]);
+    glass(m - 3, m + 3, 0, 2.85, w - .035, [.73, .86, .88]);
+    face(m - 3, m + 3, 2.85, 3.12, w - .04, trim);
+    if (med) {
+      // 側面の救急車寄せにのみ朱色の門型枠。庇・サインと屋上はhospitalPostが担当。
+      const side = t.map(v => -v), red = { c: [.79, .1, .08] };
+      this.civicGlass(s, W(l, 55), W(l, 61), 0, 3.35, side, 4, [.38, .48, .52]);
+      for (const z of [54.5, 61]) wall([l, z], [l, z + .5], 0, 3.35, side, red);
+      wall([l, 54.5], [l, 61.5], 3.35, 4, side, red);
+    } else {
+      const slab = (a, b, d, e, y, dir, opt) =>
+        s.quadN(p(a, y, d), p(b, y, d), p(b, y, e), p(a, y, e), [0, dir, 0], opt);
+      for (const x of [m - 6, m + 5]) {
+        face(x, x + 1, 0, 3.8, w - 3, stone);
+        for (const j of [0, 1]) wall([x + j, w - 3], [x + j, w], 0, 3.8, j ? t : t.map(v => -v), stone, 1, 1.3);
+      }
+      slab(m - 6, m + 6, w - 3, w, 3.8, -1, trim);
+      slab(m - 6, m + 6, w - 3, w, 4.5, 1, stone);
+      face(m - 6, m + 6, 3.8, 4.5, w - 3, stone);
+      for (const k of [-1, 1]) {
+        const x = m + k * 6;
+        wall([x, w - 3], [x, w], 3.8, 4.5, t.map(v => k * v), stone);
+      }
+      glass(m - 4, m + 4, 7.5, H - 1, w - .04, [.42, .59, .62]);
+      const screen = { lay: L.METAL, c: [.66, .69, .66] };
+      for (const k of [-1, 1]) {
+        const x = m + k * 11, d = w + 15 - k * 4;
+        wall([x, w + 11], [x, w + 19], H, H + .9, t.map(v => k * v), screen, 3);
+        wall([m - 11, d], [m + 11, d], H, H + .9, n.map(v => k * v), screen, 8);
+      }
+    }
+  }
+  // 工業団地の主棟。正面を基準に屋根断面を奥へ通し、両妻を閉じる。
+  drawIndustrial(s, f, u0, u1, w0, w1, H, o, b, n) {
+    const dock = o.roof === 'gable', bays = dock ? 8 : 4, width = u1 - u0;
+    const pitch = (width - 6) / bays, mid = (u0 + u1) / 2;
+    const steel = { c: [.24, .32, .38] }, glass = { c: [.32, .56, .65], mat: 3 };
+    const base = dock ? 1.2 : .85;
+    s.box(b.x0, 0, b.z0, b.x1, base, b.z1, { ...steel, noTop: true });
+    s.box(b.x0, base, b.z0, b.x1, H, b.z1, { c: o.col, side: { lay: L.METAL, tw: 6, th: H }, noTop: true });
+    const front = (a, end, lo, hi, off, style) =>
+      s.panel(...f.W(a, w0), ...f.W(end, w0), lo, hi, off, n, style);
+    front(u0, u1, H - .38, H, .055, steel);
+    for (let k = 0; k <= bays; k++) {
+      const u = u0 + 3 + k * pitch;
+      front(u - .24, u + .24, base, H - .38, .035, { c: [.46, .53, .57] });
+      if (!dock && k < bays) {
+        front(u + 2, u + pitch - 2, 7, 8.53, .045, steel);
+        this.civicGlass(s, f.W(u + 2.2, w0 - .09), f.W(u + pitch - 2.2, w0 - .09), 7.17, 8.39, n, 12, [.67, .85, .9]);
+      }
+    }
+    if (dock) {
+      // 待機場寄りの配車事務室だけに連窓を設ける。
+      front(u1 - 10, u1 - 3.8, 7.05, 9.25, .05, steel);
+      this.civicGlass(s, f.W(u1 - 9.8, w0 - .1), f.W(u1 - 4, w0 - .1), 7.25, 9.05, n, 4, [.7, .83, .9]);
+    }
+    front(mid - 3.2, mid + 3.2, o.signY + .25, o.signY + 1.85, .12, { c: [1, 1, 1], mat: 16, lay: o.sign });
+    const point = (u, y, w) => { const [x, z] = f.W(u, w); return [x, y, z]; };
+    const metal = { c: [.61, .67, .71], lay: L.METAL };
+    const slope = (a, y, end, top, style) => {
+      const dx = end - a, dy = top - y, len = Math.hypot(dx, dy);
+      const normal = [f.inv[1] * dy / len, dx / len, -f.inv[0] * dy / len];
+      const repeats = (w1 - w0) / 5;
+      s.quadN(point(a, y, w0), point(a, y, w1), point(end, top, w1), point(end, top, w0),
+        normal, style, [[0, 1], [repeats, 1], [repeats, 0], [0, 0]]);
+    };
+    const count = dock ? 1 : bays * 3, span = width / count;
+    for (let i = 0; i < count; i++) {
+      const a = u0 + i * span, end = a + span, peak = dock ? mid : end - .75;
+      const top = H + (dock ? span * .035 : 3);
+      if (!dock) {
+        // 採光面の妻側見付け。上端を斜面の内側に収める。
+        s.quadN(point(end - 1.15, H, w0 - .04), point(end, H, w0 - .04),
+          point(peak, top, w0 - .04), point(peak - .4, top - .14, w0 - .04), n, steel);
+      }
+      slope(a, H, peak, top, metal);
+      slope(peak, top, end, H, dock ? metal : glass);
+      for (const w of [w0, w1]) {
+        s.tri(point(a, H, w), point(end, H, w), point(peak, top, w),
+          { c: [.64, .71, .75] }, [0, 0], [1, 0], [1, 1], point(peak, H, (w0 + w1) / 2));
+        if (dock) {
+          const outward = w === w0 ? n : n.map(v => -v), edge = w + (w === w0 ? -.08 : .08);
+          for (const u of [a, end]) s.quadN(point(u, H, edge), point(peak, top, edge),
+            point(peak, top - .42, edge), point(u, H - .42, edge), outward, steel);
+        }
+      }
+    }
+  }
+  // 客室の間口を約3.1mで割り切り、階段室の両脇で外壁を折り返す。
+  hotelFloors(g, b, base, H) {
+    const { x0, x1, z0, z1 } = b, lobby = base + 3.6;
+    const tile = { c: [0.91, 0.88, 0.81] }, bronze = { c: [0.38, 0.32, 0.27] };
+    for (const [x, z, dx, dz, len] of [
+      [x0,z1,1,0,x1-x0], [x1,z0,-1,0,x1-x0], [x0,z0,0,1,z1-z0], [x1,z1,0,-1,z1-z0]
+    ]) {
+      const n = [-dz, 0, dx], at = (u, d) => [x + dx*u + dz*d, z + dz*u - dx*d];
+      const face = (a, b, d, y, h, mat, u = 1, v = 1) =>
+        g.panel(...at(a,d), ...at(b,d), y, h, 0, n, mat, [[0,v],[u,v],[u,0],[0,0]]);
+      face(0,len,0,base,lobby-0.38,{ c:[0.93,0.83,0.7], mat:3, lay:L.OFFICE2 },len/16,0.25);
+      face(0,len,0,lobby-0.38,lobby,bronze);
+      const cuts = dx ? [1.2,26,32,len-1.2] : [1.2,13.6,19,len-1.2];
+      // 笠木は外周と内周を一続きにし、隅の重複面を省く。
+      face(0,len,0,H,H+0.8,tile);
+      g.panel(...at(0.25,0.25),...at(len-0.25,0.25),H,H+0.8,0,[dz,0,-dx],tile);
+      const cap = (u,d) => { const [X,Z]=at(u,d); return [X,H+0.8,Z]; };
+      g.quadN(cap(0,0),cap(len,0),cap(len-0.25,0.25),cap(0.25,0.25),[0,1,0],tile);
+      face(0,cuts[0],0,lobby,H,tile);
+      face(cuts.at(-1),len,0,lobby,H,tile);
+      for (let i=0; i<cuts.length-1; i++) {
+        const a=cuts[i], end=cuts[i+1];
+        if (i%2) {
+          face(a,end,0,lobby,H,{ c:[0.56,0.52,0.47] });
+          face(a+0.5,a+1.5,-0.03,lobby,H,{ c:[0.64,0.7,0.74], mat:3, lay:L.OFFICE2 },0.125,3);
+          continue;
+        }
+        const d = i===2 ? 0.85 : 0.42;
+        face(a,end,d,lobby,H,{ c:[1,1,1], mat:3, lay:L.HOTEL },Math.round((end-a)/3.1)/8,3);
+        for (const u of [a,end]) {
+          const sign = u===a ? 1 : -1;
+          g.panel(...at(u,0),...at(u,d),lobby,H,0,[dx*sign,0,dz*sign],tile);
+        }
+        const point = (u,y,r) => { const [X,Z]=at(u,r); return [X,y,Z]; };
+        for (const y of [lobby,H]) g.quadN(point(a,y,0),point(end,y,0),point(end,y,d),point(a,y,d),[0,y===H?-1:1,0],bronze);
+      }
+    }
+    g.flat(x0,z0,x1,z1,H,{ c:[0.76,0.76,0.73], lay:L.ROOF },8);
+  }
+
   building(f, u0, u1, w0, w1, o) {
     const b = this.frect(f, u0, u1, w0, w1), R = o.R;
     if (b.x1 - b.x0 < 2 || b.z1 - b.z0 < 2 || this.railBlock(b)) return null;
@@ -907,8 +1461,71 @@ export class City {
     const signW = Math.hypot(sb[0] - sa[0], sb[1] - sa[1]), signH = Math.min(signW / 4, o.signH || 1.6);
     const sc = f.W((u0 + u1) / 2, w0), tng = [(sb[0] - sa[0]) / signW, (sb[1] - sa[1]) / signW];
     this.add((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, g => {
+      if (o.industrial) return this.drawIndustrial(g.s, f, u0, u1, w0, w1, H, o, b, n);
+      if (o.civic === 'hall') {
+        g.s.box(b.x0, 0, b.z0, b.x1, H, b.z1, { c: o.col });
+        g.s.gable(b.x0, b.z0, b.x1, b.z1, H, o.rise, { c: [.32, .42, .42], lay: L.METAL, tw: 3, gc: o.col }, .3);
+        this.drawHall(g.s, f, u0, u1, w0);
+        return;
+      }
+      if (o.civic) {
+        // 旧庁舎の給水塔抽選も同じ位置で消費。屋上は設備囲いに集約。
+        if (o.civic === 'city') rng((b.x0 * 7 + b.z0 * 3) | 0)();
+        this.drawCivic(g.s, f, u0, u1, w0, w1, o, H);
+        const nameplate = (width, y, offset, lay) => g.s.panel(sc[0] - tng[0] * width / 2, sc[1] - tng[1] * width / 2,
+          sc[0] + tng[0] * width / 2, sc[1] + tng[1] * width / 2, y, y + width / 4, offset, n, { mat: 16, lay });
+        nameplate(signH * 4, o.signY + .25, .06, o.sign);
+        if (o.roofSign != null) nameplate(14, H + 1, -1.5, o.roofSign);
+        return;
+      }
+      if (o.school) {
+        // 屋上設備の抽選は上で従来どおり消費。描画は文教地区だけ差し替える。
+        drawSchool(g.s, b, H, o.floors, n[2], o.sign);
+        return;
+      }
+      if (o.gym) gymVents(g.s, b, H);
+      if (o.stationUse) {
+        const R2 = rng((b.x0 * 7 + b.z0 * 3) | 0);
+        this.drawStationBuilding(g, f, u0, u1, w0, w1, o, H, H > 20 && R2() < 0.5);
+        return;
+      }
+      if (o.awning || o.supermarket) {
+        this.drawStore(g.s, f, u0, u1, w0, w1, o, H);
+        return;
+      }
+      if (fh0 === 0 && (o.lay === L.MANSION || (o.lay === L.APT && o.residential))) {
+        if (o.lay === L.MANSION) {
+          const R2 = rng((b.x0 * 7 + b.z0 * 3) | 0);
+          for (let k = 1; k < o.floors; k++) R2(); // 旧手すり抽選
+        }
+        this.drawApartments(g, f, u0, u1, w0, w1, o.floors, o.fh, o.lay === L.MANSION);
+        return;
+      }
       if (fh0 > 0 && o.glay != null) g.s.box(b.x0, 0, b.z0, b.x1, fh0, b.z1, { c: o.gcol || [1, 1, 1], mat: 3, side: { lay: o.glay, tw: o.gtw || 6, th: fh0 }, noTop: true });
-      g.s.box(b.x0, o.glay != null ? fh0 : 0, b.z0, b.x1, H, b.z1, { c: o.col, mat: 3, side: { lay: o.lay, tw: o.tw, th: o.th }, top: { lay: L.ROOF, tw: 8 } });
+      if (o.porteCochere) this.hotelFloors(g.s, b, fh0, H);
+      else if (o.stationHall) {
+        const { x0, x1, z0, z1 } = b, m = (x0+x1)/2;
+        const metal = { c:[0.73,0.76,0.77] }, dark = { c:[0.21,0.29,0.34] };
+        g.s.box(x0,fh0,z0,x1,H,z1,{ ...metal, top:{ lay:L.ROOF, tw:8 } });
+        const front = (a,b,y,h,d,mat,u=1,v=1) =>
+          g.s.panel(a,z1,b,z1,y,h,d,n,mat,[[0,v],[u,v],[u,0],[0,0]]);
+        const glass = { c:[0.82,0.98,1], mat:3, lay:L.OFFICE2 };
+        for (const [a,end] of [[x0+1,m-15],[m+15,x1-8]]) {
+          front(a,end,6.8,10.4,0.04,glass,(end-a)/16,0.25);
+          front(a,end,6.55,6.8,0.13,dark);
+        }
+        // 改札6列を包む吹抜け。外側は折返し階段の斜桁、東端は昇降路。
+        front(m-14,m+14,0,12.5,0.09,glass,1.75,0.25);
+        for (const x of [m-14,m-7.2,m+7.2,m+14]) g.s.box(x-0.16,0,z1,x+0.16,13.7,z1+0.46,dark);
+        for (const side of [-1,1]) {
+          const a=m+side*7.2, end=m+side*14;
+          g.s.quadN([a,5,z1+0.19],[end,9.6,z1+0.19],[end,10.4,z1+0.19],[a,5.8,z1+0.19],n,metal);
+        }
+        front(m-7.2,m+7.2,0,4.3,0.14,dark);
+        front(m-14,m+14,12.4,13.7,0.49,dark);
+        g.s.box(x1-7,0,z1-5,x1-1,16.1,z1+0.45,dark);
+        front(x1-6,x1-3,0,15.6,0.48,glass,0.25,1);
+      } else g.s.box(b.x0, o.glay != null ? fh0 : 0, b.z0, b.x1, H, b.z1, { c: o.col, mat: 3, side: { lay: o.lay, tw: o.tw, th: o.th }, top: { lay: L.ROOF, tw: 8 } });
       if (o.roof === 'gable') g.s.gable(b.x0, b.z0, b.x1, b.z1, H, o.rise || 2, { c: o.rcol || [0.5, 0.52, 0.55], lay: L.METAL, tw: 3, gc: o.col }, 0.3);
       else if (o.roof === 'saw') {
         const tooth = 8;
@@ -917,9 +1534,19 @@ export class City {
           g.s.quadN([x, H, b.z0], [x, H, b.z1], [x2, H + 3, b.z1], [x2, H + 3, b.z0], [-0.35, 0.94, 0], { c: [0.6, 0.62, 0.64], lay: L.METAL });
           g.s.quadN([x2, H, b.z0], [x2, H, b.z1], [x2, H + 3, b.z1], [x2, H + 3, b.z0], [1, 0, 0], { c: [0.5, 0.65, 0.75], mat: 3, lay: L.OFFICE2 });
         }
-      } else if (H > 6) { // パラペット
+      } else if (H > 6 && !o.porteCochere) { // パラペット
         g.s.box(b.x0, H, b.z0, b.x1, H + 0.8, b.z0 + 0.25, { c: o.col }); g.s.box(b.x0, H, b.z1 - 0.25, b.x1, H + 0.8, b.z1, { c: o.col });
         g.s.box(b.x0, H, b.z0, b.x0 + 0.25, H + 0.8, b.z1, { c: o.col }); g.s.box(b.x1 - 0.25, H, b.z0, b.x1, H + 0.8, b.z1, { c: o.col });
+      }
+      if (o.porteCochere) {
+        // 空調機を囲む開放天端の目隠し。既存機器の外端から離す。
+        const xs = items.map(q=>q[0]), zs = items.map(q=>q[1]);
+        const l=Math.min(...xs)-1.25, r=Math.max(...xs)+1.25, a=Math.min(...zs)-1.25, e=Math.max(...zs)+1.25;
+        for (const sign of [-1,1]) {
+          const screen = { c:[0.58,0.6,0.58], lay:L.METAL };
+          for (const x of [l,r]) g.s.panel(x,a,x,e,H,H+2.5,0,[sign,0,0],screen);
+          for (const z of [a,e]) g.s.panel(l,z,r,z,H,H+2.5,0,[0,0,sign],screen);
+        }
       }
       for (const [x, z, sx, sz, tank] of items) {
         if (tank) { g.s.cyl(x, H, z, 0.9, 0.5, 6, { c: [0.5, 0.5, 0.5] }); g.s.cyl(x, H + 0.5, z, 1.0, 1.6, 8, { c: [0.85, 0.85, 0.82] }); }
@@ -938,28 +1565,9 @@ export class City {
         g.s.quadN([dc[0] - dt[0] * dW / 2, 0, dc[1] - dt[1] * dW / 2], [dc[0] + dt[0] * dW / 2, 0, dc[1] + dt[1] * dW / 2], [dc[0] + dt[0] * dW / 2, 2.6, dc[1] + dt[1] * dW / 2], [dc[0] - dt[0] * dW / 2, 2.6, dc[1] - dt[1] * dW / 2], n, { c: [0.3, 0.36, 0.42], mat: 3, lay: L.SHOP });
         const ca = f.W((u0 + u1) / 2 - dW / 2 - 0.4, w0), cb = f.W((u0 + u1) / 2 + dW / 2 + 0.4, w0 - 1.4); g.s.box(Math.min(ca[0], cb[0]), 2.8, Math.min(ca[1], cb[1]), Math.max(ca[0], cb[0]), 3.0, Math.max(ca[1], cb[1]), { c: [0.4, 0.42, 0.45] });
         if (o.floors > 1) { const cc = (o.col || [0.8, 0.8, 0.8]).map(v => v * 0.82); g.s.box(b.x0 - 0.05, fh0 + o.fh - 0.15, b.z0 - 0.05, b.x1 + 0.05, fh0 + o.fh + 0.05, b.z1 + 0.05, { c: cc }); } }
-      if (o.awning) { // 庇
-        const a = f.W(u0, w0), c2 = f.W(u1, w0 - 1.6);
-        g.s.box(Math.min(a[0], c2[0]), fh0 - 0.1, Math.min(a[1], c2[1]), Math.max(a[0], c2[0]), fh0 + 0.1, Math.max(a[1], c2[1]), { c: o.awning });
-      }
-      // 用途別の外観：マンション＝各階のバルコニー（手すり・室外機）、オフィス＝入口のキャノピーと屋上の看板塔・給水塔
+      // 用途別の外観：オフィス＝入口のキャノピーと屋上の看板塔・給水塔
       const R2 = rng((b.x0 * 7 + b.z0 * 3) | 0);
-      if (o.lay === L.MANSION && o.floors >= 2) {
-        const P = this.frect(f, u0 + 0.8, u1 - 0.8, w0 - 1.25, w0);
-        for (let k = 1; k <= o.floors - (fh0 > 0 ? 0 : 1); k++) {
-          const y = fh0 + (fh0 > 0 ? k - 1 : k) * o.fh;
-          g.s.box(P.x0, y - 0.12, P.z0, P.x1, y + 0.05, P.z1, { c: [0.86, 0.86, 0.84] });
-          const r0 = this.frect(f, u0 + 0.8, u1 - 0.8, w0 - 1.25, w0 - 1.15); g.det.box(r0.x0, y + 0.05, r0.z0, r0.x1, y + 1.05, r0.z1, { c: R2() < 0.5 ? [0.62, 0.7, 0.76] : [0.8, 0.8, 0.78] });
-          // 幅広の住棟では室外機の間に戸境の隔て板を入れる。上下は通気用に空ける。
-          for (let u = u0 + 4.6; u < u1 - 3.6; u += 8.4) {
-            const a = f.W(u, w0 - 0.04), d = f.W(u, w0 - 1.15);
-            g.det.panel(...a, ...d, y + 0.18, y + Math.min(2.2, o.fh - 0.3), 0,
-              [tng[0], 0, tng[1]], { c: [0.84, 0.82, 0.76] });
-          }
-          for (let u = u0 + 2.5; u < u1 - 1.5; u += 4.2) { const q = f.W(u, w0 - 0.6); g.det.cbox(q[0], y + 0.35, q[1], 0.7, 0.55, 0.7, { c: [0.9, 0.9, 0.88] }); }
-        }
-        const en = this.frect(f, (u0 + u1) / 2 - 2.5, (u0 + u1) / 2 + 2.5, w0 - 2.2, w0); g.s.box(en.x0, 2.9, en.z0, en.x1, 3.1, en.z1, { c: [0.5, 0.52, 0.55] }); // 共用玄関の庇
-      } else if ((o.lay === L.OFFICE || o.lay === L.OFFICE2) && H > 9) {
+      if (!o.stationHall && (o.lay === L.OFFICE || o.lay === L.OFFICE2) && H > 9) {
         const en = this.frect(f, (u0 + u1) / 2 - 4, (u0 + u1) / 2 + 4, w0 - 3, w0);
         g.s.box(en.x0, 3.6, en.z0, en.x1, 3.85, en.z1, { c: [0.7, 0.74, 0.78] });
         for (const u of [(u0 + u1) / 2 - 3.6, (u0 + u1) / 2 + 3.6]) { const q = f.W(u, w0 - 2.8); g.det.cyl(q[0], 0, q[1], 0.12, 3.6, 6, { c: [0.75, 0.76, 0.78] }); }
@@ -1112,7 +1720,7 @@ export class City {
   // 集会所（地区の小さな公共施設：掲示板と旗竿）
   hall(pr, side, R, end) {
     const f = this.frame(pr, side), [m0, m1] = this.endMargins(f.F, end, 5); // 端が道路に面するときは角の余裕（S10）
-    const b = this.building(f, m0, f.F - m1, 3, Math.min(f.D - 1, 12), { floors: 1, fh: 3.4, fh0: 0, lay: L.HOUSE, tw: 7, th: 6.8, col: [0.88, 0.86, 0.8], roof: 'gable', rise: 1.6, R, roofItems: false });
+    const b = this.building(f, m0, f.F - m1, 3, Math.min(f.D - 1, 12), { civic: 'hall', floors: 1, fh: 3.4, fh0: 0, col: [0.88, 0.86, 0.8], roof: 'gable', rise: 1.6, R, roofItems: false });
     if (!b) return;
     this.stats.halls = (this.stats.halls || 0) + 1;
     const p = f.W(1.2, 1.5), q = f.W(f.F - 1.5, 1.2);
@@ -1197,7 +1805,7 @@ export class City {
           const fmax = maxFloors((br.x0 + br.x1) / 2, (br.z0 + br.z1) / 2, 'mansion');
           if (fmax <= 0) {
             const ap = pickApt(R), af = Math.min(maxFloors((br.x0 + br.x1) / 2, (br.z0 + br.z1) / 2, 'apt'), 2 + (R() < 0.5 ? 1 : 0));
-            this.building(f, a0, a1, 16, f.D - 3, { floors: af, fh: floorHeight(2.9, R), fh0: 0, lay: L.APT, tw: 13.6, th: 11.6, col: ap.wall, R });
+            this.building(f, a0, a1, 16, f.D - 3, { residential: true, floors: af, fh: floorHeight(2.9, R), fh0: 0, lay: L.APT, tw: 13.6, th: 11.6, col: ap.wall, R });
           } else {
             const lo = Math.max(3, Math.min(5, fmax - 2));
             const floors = lo + (R() * (fmax - lo + 1) | 0);
@@ -1229,7 +1837,7 @@ export class City {
       const scx = (r.x0 + r.x1) / 2, scz = (r.z0 + r.z1) / 2;
       const isMid = s.a0 === 1 && s.a1 === 2;
       if (s.landmark === 'dept') { // 百貨店：駅西隣（x -125..0, z -375..-250）、8F・屋上＆正面に百貨店看板
-        this.building(f, 1.5, f.F - 1.5, 1.0, f.D - 4, { floors: 7, fh: floorHeight(3.6, R), fh0: 4.2, lay: L.OFFICE2, tw: 14, th: 14.4, glay: L.SHOP, col: PAL_WALL[1], gcol: [0.92, 0.9, 0.86], sign: L.SG_DEPT, signH: 3.0, roofSign: L.SG_DEPT, signY: 4.2, R });
+        this.building(f, 1.5, f.F - 1.5, 1.0, f.D - 4, { stationUse: 'dept', floors: 7, fh: floorHeight(3.6, R), fh0: 4.2, lay: L.OFFICE2, tw: 14, th: 14.4, glay: L.SHOP, col: PAL_WALL[1], gcol: [0.92, 0.9, 0.86], sign: L.SG_DEPT, signH: 3.0, roofSign: L.SG_DEPT, signY: 4.2, R });
         continue;
       }
       if (s.landmark === 'hotel') { // ホテル：駅東隣（x 125..250, z -375..-250）、14F（市内最高）・HOTELテクスチャ・車寄せ
@@ -1244,7 +1852,7 @@ export class City {
       const kind = R(), sg = lm && lm.noOtherSigns ? null : signs[R() * signs.length | 0];
       const gsg = lm && lm.noOtherSigns ? null : gsigns[R() * gsigns.length | 0];
       const lay = kind < 0.5 ? L.OFFICE : L.OFFICE2;
-      this.building(f, 1.5, f.F - 1.5, 1.0, f.D - (isMid ? 1 : 6), { floors: Math.max(1, totalF - 1), fh: floorHeight(3.6, R), fh0: 4.0, lay, tw: 14, th: 14.4, glay: L.SHOP, col: PAL_WALL[R() * PAL_WALL.length | 0], gcol: [0.9, 0.9, 0.9], sign: gsg, roofSign: sg, signY: 4.0, R });
+      this.building(f, 1.5, f.F - 1.5, 1.0, f.D - (isMid ? 1 : 6), { stationUse: this.layout ? null : 'office', floors: Math.max(1, totalF - 1), fh: floorHeight(3.6, R), fh0: 4.0, lay, tw: 14, th: 14.4, glay: L.SHOP, col: PAL_WALL[R() * PAL_WALL.length | 0], gcol: [0.9, 0.9, 0.9], sign: gsg, roofSign: sg, signY: 4.0, R });
     }
     // 中央：中庭・植栽
     const r = { x0: B.x0 + cw, x1: B.x0 + 2 * cw, z0: B.z0 + cd, z1: B.z0 + 2 * cd };
@@ -1285,7 +1893,7 @@ export class City {
   genStation(B) {
     const R = B.R, f = this.frame(B, 's');
     // 高架駅舎（1階コンコース）
-    this.building(f, 8, f.F - 8, 34, 52, { floors: 1, fh: 8.4, fh0: 4.2, glay: L.SHOP, gcol: [0.85, 0.92, 1], lay: L.OFFICE2, tw: 16, th: 4.2, col: [0.86, 0.86, 0.84], R, roofItems: false });
+    this.building(f, 8, f.F - 8, 34, 52, { stationHall: true, floors: 1, fh: 8.4, fh0: 4.2, glay: L.SHOP, gcol: [0.85, 0.92, 1], lay: L.OFFICE2, tw: 16, th: 4.2, col: [0.86, 0.86, 0.84], R, roofItems: false });
     // v0.5 駅舎を「駅」と分かる造りに：屋上の大きな駅名看板（夜も光る）、ガラスの正面、出入口の大屋根と柱、改札口、駅前広場の舗装・照明・ベンチ、
     // タクシー／バス乗り場の路面表示、ホームへの跨線橋
     { const sA = f.W(f.F / 2 - 14, 34), sB = f.W(f.F / 2 + 14, 34), n = [-f.inv[0], 0, -f.inv[1]], H = 12.6;
@@ -1295,8 +1903,13 @@ export class City {
       const roadTxt = (s, x, z, yaw, w) => this.add(x, z, g => { g.d2.setXf(x, 0, z, yaw); g.d2.quadN([-w / 2, 0.02, -1.2], [w / 2, 0.02, -1.2], [w / 2, 0.02, 1.2], [-w / 2, 0.02, 1.2], [0, 1, 0], { c: [1, 1, 1], lay: s, mat: 17 }, [[1, 1], [0, 1], [0, 0], [1, 0]]); g.d2.clearXf(); });
       this.add((sA[0] + sB[0]) / 2, (sA[1] + sB[1]) / 2, g => {
         g.s.panel(sA[0], sA[1], sB[0], sB[1], H + 0.4, H + 7.4, 0.1, n, { c: [1, 1, 1], mat: 16, lay: L.SG_STATION }); // 屋上の駅名看板（幅28m）
-        g.s.box(cp.x0, 5.6, cp.z0, cp.x1, 6.0, cp.z1, { c: [0.75, 0.78, 0.82] }); // 出入口の大屋根
-        for (const u of [f.F / 2 - 11, f.F / 2 - 4, f.F / 2 + 4, f.F / 2 + 11]) { const q = f.W(u, 27.6); g.s.cyl(q[0], 0, q[1], 0.3, 5.6, 8, { c: [0.85, 0.86, 0.88] }); }
+        const { x0, x1, z0, z1 } = cp;
+        const top = { c:[0.77,0.81,0.84], lay:L.METAL }, soffit = { c:[0.19,0.25,0.3] };
+        g.s.quadN([x0,6,z0],[x1,6,z0],[x1,5.76,z1],[x0,5.76,z1],[0,1,-0.034],top);
+        g.s.quadN([x0,5.4,z0],[x1,5.4,z0],[x1,5.64,z1],[x0,5.64,z1],[0,-1,0.034],soffit);
+        for (const x of [x0,x1]) g.s.quadN([x,5.4,z0],[x,6,z0],[x,5.76,z1],[x,5.64,z1],[x===x0?-1:1,0,0],top);
+        g.s.panel(x0,z1,x1,z1,5.64,5.76,0,n,top); // 出入口の大屋根
+        for (const u of [f.F / 2 - 11, f.F / 2 - 4, f.F / 2 + 4, f.F / 2 + 11]) { const q = f.W(u, 27.6); g.s.cyl(q[0], 0, q[1], 0.3, 5.64, 8, { c: [0.85, 0.86, 0.88] }); }
         for (const q of gates) { g.det.cbox(q[0], 0.55, q[1], 0.35, 1.1, 1.6, { c: [0.75, 0.78, 0.8] }); g.det.cbox(q[0], 1.12, q[1] + 0.0, 0.3, 0.04, 0.3, { c: [0.2, 0.6, 0.95], mat: 18 }); } // 自動改札機
         const pl = this.frect(f, 8, f.F - 8, 26, 34); g.d1.flat(pl.x0, pl.z0, pl.x1, pl.z1, 0.02, { c: [0.92, 0.88, 0.82], lay: L.SIDEWALK }, 2); // 駅前広場の舗装
         for (const q of seats) g.det.cbox(q[0], 0.45, q[1], 2.0, 0.1, 0.5, { c: [0.6, 0.42, 0.28] });
@@ -1304,7 +1917,7 @@ export class City {
         g.glow.flat(cp.x0 - 6, cp.z0 - 6, cp.x1 + 6, cp.z1 + 6, 0.07, { c: [1, 0.97, 0.9], mat: 5, lay: L.GLOW });
         // 跨線橋（駅舎の屋上の連絡口 → ガラス張りの通路で線路をまたぎ → 各ホームへ階段・エレベーター、南口へ下りる塔）
         { const X0 = 108, X1 = 114, ZN = -433.5, ZS = -455, FY = 14.6, RY = 17.6, glass = { c: [0.85, 0.9, 0.95], mat: 3, side: { lay: L.OFFICE2, tw: 4, th: 3 } };
-          g.s.box(106, 12.6, -437.5, 116, RY + 0.2, -430.5, { c: [0.86, 0.86, 0.84], mat: 3, side: { lay: L.OFFICE2, tw: 5, th: 5.4 } }); // 屋上の連絡口（階段室）
+          g.s.box(106, 12.6, -437.5, 116, RY + 0.2, -430.5, { c: [0.45, 0.5, 0.54], side: { lay: L.METAL, tw: 4, th: 5.4 } }); // 屋上の連絡口（階段室）
           g.s.box(X0, FY - 0.45, ZS, X1, FY, -437.5, { c: [0.7, 0.72, 0.74] }); // 床版
           for (const x of [X0, X1 - 0.12]) g.s.box(x, FY, ZS, x + 0.12, RY, -437.5, glass); // ガラスの側壁
           g.s.box(X0 - 0.4, RY, ZS - 0.4, X1 + 0.4, RY + 0.25, -437.1, { c: [0.55, 0.58, 0.6] }); // 屋根（張り出し）
@@ -1407,7 +2020,7 @@ export class City {
     const R = B.R, f = this.frame(B, side);
     const P = { R, roofItems: true };
     if (t === 'C') { // 市役所
-      this.building(f, 14, f.F - 14, 40, 70, { ...P, floors: 6, fh: 3.8, fh0: 4.5, lay: L.OFFICE2, tw: 16, th: 15.2, glay: L.SHOP, col: [0.82, 0.8, 0.74], sign: L.SG_CITY, signY: 4.6, signH: 2.2 });
+      this.building(f, 14, f.F - 14, 40, 70, { ...P, civic: 'city', floors: 6, fh: 3.8, fh0: 4.5, col: [0.82, 0.8, 0.74], sign: L.SG_CITY, signY: 4.6, signH: 2.2 });
       this.lot(f, 4, f.F - 4, 0, 34, R, { fill: 0.4, bx: B.bx, bz: B.bz, sign: L.PARK_P });
       this.fillParcels(this.frect(f, 0, f.F, 74, f.D), side === 's' ? 'n' : 's', R, { housesOnly: false });
     } else if (t === 'P') { // 郵便局・銀行
@@ -1439,16 +2052,17 @@ export class City {
       });
       this.addBox(fr.x0, fr.z0, fr.x1, fr.z0 + 0.1, 'w'); this.addBox(fr.x0, fr.z1 - 0.1, fr.x1, fr.z1, 'w');
       this.addBox(fr.x0, fr.z0, fr.x0 + 0.1, fr.z1, 'w'); this.addBox(fr.x1 - 0.1, fr.z0, fr.x1, fr.z1, 'w');
-      this.building(f, 6, f.F - 30, 66, 80, { ...P, floors: 4, fh: 3.6, fh0: 0, lay: L.OFFICE2, tw: 16, th: 14.4, col: [0.92, 0.9, 0.84], sign: L.SG_SCHOOL, signY: 10, signH: 2 });
-      this.building(f, f.F - 26, f.F - 4, 64, 90, { ...P, floors: 1, fh: 8, fh0: 0, lay: L.METAL, tw: 6, th: 8, col: [0.8, 0.85, 0.9], roof: 'gable', rise: 3, rcol: [0.35, 0.45, 0.6], roofItems: false });
+      const central = B.t === 'E'; // 郊外と教習用の共用経路は旧仕様
+      this.building(f, 6, f.F - 30, 66, 80, { ...P, school: central, floors: 4, fh: 3.6, fh0: 0, lay: central ? L.WHITE : L.OFFICE2, tw: 16, th: 14.4, col: [0.92, 0.9, 0.84], sign: L.SG_SCHOOL, signY: 10, signH: 2 });
+      this.building(f, f.F - 26, f.F - 4, 64, 90, { ...P, gym: central, floors: 1, fh: 8, fh0: 0, lay: L.METAL, tw: 6, th: 8, col: [0.8, 0.85, 0.9], roof: 'gable', rise: 3, rcol: [0.35, 0.45, 0.6], roofItems: false });
     } else if (t === 'U') { // スーパー＋ドラッグストア
       this.lot(f, 2, 62, 0, 30, R, { fill: 0.3, bx: B.bx, bz: B.bz, sign: L.SG_SUPER, signH: 6, entU: 32 });
-      this.building(f, 4, 60, 31, 62, { ...P, floors: 1, fh: 6, fh0: 0, lay: L.METAL, tw: 6, th: 6, glay: null, col: [0.95, 0.93, 0.88], sign: L.SG_SUPER, signY: 3.6, signH: 2.5 });
+      this.building(f, 4, 60, 31, 62, { ...P, floors: 1, fh: 6, fh0: 0, lay: L.METAL, tw: 6, th: 6, glay: null, col: [0.95, 0.93, 0.88], supermarket: true, sign: L.SG_SUPER, signY: 3.6, signH: 2.5 });
       this.lot(f, 66, f.F - 2, 0, 22, R, { fill: 0.3, sign: L.SG_DRUG, signH: 5 });
       this.building(f, 68, f.F - 4, 23, 42, { ...P, floors: 1, fh: 4.5, fh0: 0, lay: L.SHOP, tw: 6, th: 4.5, col: [0.95, 0.95, 0.95], sign: L.SG_DRUG, signY: 2.9 });
       this.fillParcels(this.frect(f, 0, f.F, 66, f.D), side === 's' ? 'n' : 's', R);
     } else if (t === 'Q') { // 病院
-      this.building(f, 30, f.F - 6, 24, 70, { ...P, roofItems: false, floors: 7, fh: 3.5, fh0: 4.5, lay: L.HOTEL, tw: 14, th: 14, glay: L.SHOP, col: [0.95, 0.95, 0.94], sign: L.SG_HOSP, signY: 4.6, roofSign: L.SG_HOSP, signH: 2.2 });
+      this.building(f, 30, f.F - 6, 24, 70, { ...P, civic: 'hospital', roofItems: false, floors: 7, fh: 3.5, fh0: 4.5, col: [0.95, 0.95, 0.94], sign: L.SG_HOSP, signY: 4.6, roofSign: L.SG_HOSP, signH: 2.2 });
       this.lot(f, 2, f.F - 2, 0, 16, R, { fill: 0.45, bx: B.bx, bz: B.bz, sign: L.PARK_P, entU: 14 });
       this.lot(f, 2, 18, 24, 70, R, { fill: 0.6 });
       this.hospital = { f, H: 4.5 + 7 * 3.5 }; // 玄関の大庇・救急入口・救急車・屋上ヘリポートは districtsPost で追加

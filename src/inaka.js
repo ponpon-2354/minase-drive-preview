@@ -1,14 +1,14 @@
 // 田舎町「宮前」（西：x -3500〜-2000, z 640〜2000）＋河口平野の田園（東：x 2000〜3400, z 1000〜2000）
 // 計画 3.2 / 3.4 / I1〜I6：用水路・路地・集落中心の目印・農家屋敷と木造家並み・田畑・溜池・分校・寺・河口平野
-import { L } from './textures.js?v=0.9.42';
-import { rng } from './math.js?v=0.9.42';
-import { txt } from './props.js?v=0.9.42';
-import { pickWallRoof, clusterPalette } from './palette.js?v=0.9.42';
-import { parcelSeed } from './parcels.js?v=0.9.42';
-import { MODELS, pickColor, pickFit } from './carmodels.js?v=0.9.42';
-import { farmV4, vinyl, tractor, cherry } from './extras.js?v=0.9.42';
-import { leveeX } from './river.js?v=0.9.42';
-import { INAKA_ROAD_NAMES } from './roads_inaka.js?v=0.9.42';
+import { L } from './textures.js?v=0.9.43';
+import { rng } from './math.js?v=0.9.43';
+import { txt } from './props.js?v=0.9.43';
+import { pickWallRoof, clusterPalette } from './palette.js?v=0.9.43';
+import { parcelSeed } from './parcels.js?v=0.9.43';
+import { MODELS, pickColor, pickFit } from './carmodels.js?v=0.9.43';
+import { farmV4, vinyl, tractor, cherry } from './extras.js?v=0.9.43';
+import { leveeX } from './river.js?v=0.9.43';
+import { INAKA_ROAD_NAMES } from './roads_inaka.js?v=0.9.43';
 
 const SALT_INAKA = 0x1A01;
 const SALT_PLAIN = 0x2B09;
@@ -926,7 +926,8 @@ function buildCommunityHall(city, signLay, used) {
     g.d2.flat(gx0 + 4, gz0 + 3, gx0 + 4.15, gz1 - 2, 0.025, { c: [0.94, 0.94, 0.92] });
     g.d2.flat(gx1 - 4.15, gz0 + 3, gx1 - 4, gz1 - 2, 0.025, { c: [0.94, 0.94, 0.92] });
     // 公民館本体（平屋・切妻・玄関庇）
-    g.s.box(bx0, 0, bz0, bx1, 3.8, bz1, { c: [0.91, 0.89, 0.82], mat: 3, side: { lay: L.HOUSE, tw: 7, th: 3.8 } });
+    g.s.box(bx0, 0, bz0, bx1, 3.8, bz1, { c: [0.91, 0.89, 0.82] });
+    city.drawHall(g.s, city.frame({ x0: bx0, x1: bx1, z0: bz0, z1: bz1 }, 'n'), 0, bx1 - bx0, 0, true);
     g.s.gable(bx0, bz0, bx1, bz1, 3.8, 2.4, { c: [0.28, 0.34, 0.38], lay: L.KAWARA, tw: 2, gc: [0.91, 0.89, 0.82] }, 0.7);
     g.s.box(-2676, 2.8, bz0 - 2.2, -2668, 3.05, bz0, { c: [0.50, 0.48, 0.44] });
     for (const px of [-2675.5, -2668.5]) g.det.cyl(px, 0, bz0 - 1.9, 0.10, 2.8, 6, { c: [0.52, 0.50, 0.46] });

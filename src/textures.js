@@ -1,5 +1,5 @@
 // テクスチャ配列（256x256 レイヤー）をCanvasで手続き生成。アルファ = 夜間発光マスク
-import { rng } from './math.js?v=0.9.42';
+import { rng } from './math.js?v=0.9.43';
 export const TS = 256;
 export const L = {};
 const layers = []; // {name, draw(ctx, img)}
@@ -192,9 +192,17 @@ function drawLayer(i, ctx) {
         px(img, x, y + h - 8, w, 8, 196, 188, 175, 0);
       }); noise(img, 6, R); break;
     case 'HOTEL':
-      fill(210, 200, 190, 0);
+      fill(234, 230, 219, 0);
       windows(img, 8, 4, R, (x, y, w, h, lit) => {
-        px(img, x + 6, y + 14, w - 12, h - 30, 60, 72, 88, 1 + lit * 126 | 0);
+        // 隣室と設備壁を共有する鏡像プラン。額縁の見込み、上端の影と水切り。
+        const left = x % 64 === 0, a = x + (left ? 9 : 3);
+        px(img,x,y,w,1,205,201,191,0);
+        px(img,a,y+13,20,34,128,119,106,0);
+        px(img,a+2,y+16,16,29,48,65,79,1 + lit * 126 | 0);
+        px(img,a+2,y+16,16,4,32,42,50,0);
+        px(img,a+(left?13:6),y+16,1,29,108,99,87,0);
+        px(img,a-1,y+46,22,2,249,244,229,0);
+        px(img,a,y+48,20,2,179,171,159,0);
       }); noise(img, 6, R); break;
     case 'HOUSE': // 2窓 x 2階
       fill(240, 240, 240, 0);

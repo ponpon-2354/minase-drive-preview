@@ -1,8 +1,8 @@
 // 海沿い（磯辺・港町・漁港・河口）の曲線道路網（計画 3.5 / C2）
 // 種別 coast の東西海岸道路 CR と、既存 z=2000 終点（-500, 0, 北山通り350, 見晴らし通り620, 1000, もみじ台通り1200, 2000）からの南北接続 S 系を
 // addCurves() で CURVES 末尾（既存道路・川道路の後）へ追記する。既存の直線道路を分割しないため既存道路 id のずれは発生しない。
-import { leveeX } from './river.js?v=0.9.42';
-import { addCurves } from './districts.js?v=0.9.42';
+import { leveeX } from './river.js?v=0.9.43';
+import { addCurves } from './districts.js?v=0.9.43';
 
 const X_RM_2440 = leveeX(2440); // RM1d 南端（3305, 2440）と端点共有で連結
 

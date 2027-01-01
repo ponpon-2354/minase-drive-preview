@@ -2,7 +2,7 @@
 // 本通り W1a/W1b/W1c（宮前街道・kaido）、W2（池上通り・out）、W6（里の外周道・out）を
 // addCurves() で CURVES 末尾（既存道路・川道路・海岸道路の後）へ追記する。
 // 接続は既存の西端ノード（(-2000,1000)・(-2000,1500)・(-2000,2000)）のみを使い、既存直線道路を分割しない。
-import { addCurves } from './districts.js?v=0.9.42';
+import { addCurves } from './districts.js?v=0.9.43';
 
 export const INAKA_ROAD_NAMES = new Set([
   '宮前街道（東）',

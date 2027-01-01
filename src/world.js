@@ -1,21 +1,21 @@
 // 都市の拡張部分（フェーズ4）：山間部（みなせ峠・トンネル）、地形、バイパス高架、河川と橋、
 // 郊外住宅地・工業団地・郊外ロードサイド・田園・河川敷、鉄道
-import { roadExtras } from './props.js?v=0.9.42';
-import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.42';
-import { GB } from './geo.js?v=0.9.42';
-import { L } from './textures.js?v=0.9.42';
-import { rng, clamp } from './math.js?v=0.9.42';
-import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.42';
-import { districtsPost } from './districts.js?v=0.9.42';
-import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.42';
-import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.42';
-import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.42';
-import { harborPost } from './harbor.js?v=0.9.42';
-import { seasidePost } from './seaside.js?v=0.9.42';
-import { inakaPost } from './inaka.js?v=0.9.42';
-import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.42';
-import { pickApt } from './palette.js?v=0.9.42';
-import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.42';
+import { roadExtras } from './props.js?v=0.9.43';
+import { farmV4, townExtras, shadowsAndFar, cherry, cemetery, farmCenter } from './extras.js?v=0.9.43';
+import { GB } from './geo.js?v=0.9.43';
+import { L } from './textures.js?v=0.9.43';
+import { rng, clamp } from './math.js?v=0.9.43';
+import { pickModel, pickColor, MODELS, pickCommercial, pickPassenger, isCommercial, pickFit } from './carmodels.js?v=0.9.43';
+import { districtsPost } from './districts.js?v=0.9.43';
+import { ALLOWED_RECTS, inAllowedRects, inEastRiver, inR0, regionAt, EAST_BRIDGE_X, SHORE, SHORE_MARGIN } from './bounds.js?v=0.9.43';
+import { riverPre, riverPost, riverGroundY } from './river.js?v=0.9.43';
+import { coastPost, coastGroundY, coastIslands } from './coast.js?v=0.9.43';
+import { harborPost } from './harbor.js?v=0.9.43';
+import { seasidePost } from './seaside.js?v=0.9.43';
+import { inakaPost } from './inaka.js?v=0.9.43';
+import { LINES, XL, BYP_X, bypY, mkSpec, polyInfo, WHITE, YEL, PAL_HOUSE, PAL_ROOF, PAL_WALL } from './city.js?v=0.9.43';
+import { pickApt } from './palette.js?v=0.9.43';
+import { suburbInfillLimit, floorHeight } from './skyline.js?v=0.9.43';
 
 const TX0 = -2600, TX1 = 2600, TZ0 = -2600, TZ1 = -1000, TS = 10; // 地形グリッド
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -741,7 +741,42 @@ function shrine(city, r) {
     g.s.panel(cx - 0.6, tz + 0.23, cx + 0.6, tz + 0.23, 4.7, 5.15, 0.01, [0, 0, 1], { c: [1, 1, 1], mat: 16, lay: L.SG_SHRINE });
     // 拝殿
     g.s.box(cx - 5, 0, cz - 6, cx + 5, 3.6, cz + 2, { c: [0.55, 0.38, 0.25] });
-    g.s.gable(cx - 5, cz - 6, cx + 5, cz + 2, 3.6, 3.2, { c: [0.25, 0.3, 0.28], lay: L.KAWARA, tw: 2, gc: [0.55, 0.38, 0.25] }, 1.2);
+    // 平入の切妻。壁上で勾配を緩め、隅の茅負を持ち上げる。
+    const wood = { c: [0.42, 0.22, 0.12] }, cedar = { c: [0.7, 0.43, 0.23] };
+    const roof = { c: [0.29, 0.38, 0.38], lay: L.KAWARA }, mid = cz - 2;
+    for (const side of [-1, 1]) {
+      const p = (x, k, drop = 0) => [cx + x, [6.8, 3.98, 3.68][k] +
+        (k === 2 && Math.abs(x) > 5 ? 0.34 : 0) - drop, mid + side * [0, 4, 5.2][k]];
+      const x = side * 5;
+      g.s.panel(cx+x,mid-4,cx+x,mid+4,3.6,3.98,0,[side,0,0],wood);
+      g.s.tri(p(x,0), [cx+x,3.98,mid-4], [cx+x,3.98,mid+4], wood,
+        [0,0],[0,1],[1,1],[cx,3.6,mid]);
+      g.s.panel(cx-5,mid+side*4,cx+5,mid+side*4,3.59,3.98,0,[0,0,side],wood);
+      for (const k of [0,1]) {
+        const spans = k ? [[-6.2,-5],[-5,5],[5,6.2]] : [[-6.2,6.2]];
+        for (const [a,b] of spans) {
+          const uv = [[a/2,k*2],[b/2,k*2],[b/2,k?2.6:2],[a/2,k?2.6:2]];
+          g.s.quadN(p(a,k),p(b,k),p(b,k+1),p(a,k+1),k?[0,0.97,side*0.24]:[0,0.82,side*0.58],roof,uv);
+          g.s.quadN(p(a,k,0.18),p(b,k,0.18),p(b,k+1,0.18),p(a,k+1,0.18),[0,-0.9,-side*0.43],wood);
+          if (k) g.s.quadN(p(a,2),p(b,2),p(b,2,0.18),p(a,2,0.18),[0,0,side],cedar);
+        }
+      }
+      for (const end of [-6.2,6.2]) for (const k of [0,1])
+        g.s.quadN(p(end,k),p(end,k+1),p(end,k+1,0.18),p(end,k,0.18),[Math.sign(end),0,0],cedar);
+    }
+    const face = (a,b,y,h,d,mat) => g.s.panel(cx+a,cz+2,cx+b,cz+2,y,h,d,[0,0,1],mat);
+    face(-3,3,0.22,3.3,0.025,{ c:[0.16,0.1,0.075] });
+    for (const x of [-3,0,3]) {
+      face(x-0.14,x+0.14,0,3.6,0.24,wood);
+      for (const dir of [-1,1]) g.s.panel(cx+x+dir*0.14,cz+2,cx+x+dir*0.14,cz+2.24,0,3.6,0,[dir,0,0],cedar);
+    }
+    for (const dir of [-1,1]) for (let i=1; i<=4; i++) {
+      const x = dir*i*0.6;
+      face(x-0.05,x+0.05,0.32,3.12,0.13,cedar);
+      g.s.panel(cx+x-dir*0.05,cz+2.03,cx+x-dir*0.05,cz+2.13,0.32,3.12,0,[-dir,0,0],wood);
+    }
+    for (const y of [0.24,1.05,2.86]) face(-3,3,y,y+0.13,0.16,wood);
+    face(-5,5,3.12,3.57,0.26,cedar);
     for (const s of [-1, 1]) { g.s.cbox(cx + s * 2.2, 0.8, cz + 5, 0.5, 1.6, 0.5, { c: [0.7, 0.7, 0.68] }); g.s.cbox(cx + s * 2.2, 1.8, cz + 5, 0.7, 0.5, 0.7, { c: [0.7, 0.7, 0.68] }); }
     for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2; city.tree(g.det, cx + Math.cos(a) * (r.x1 - r.x0) * 0.42, cz + Math.sin(a) * (r.z1 - r.z0) * 0.42, R); }
   });
@@ -775,8 +810,8 @@ function industrial(city, r, R) {
     // 建物（種類別）
     const bw0 = 30, bw1 = Dd - 14, bu0 = 6, bu1 = F * 0.62;
     let bld = null;
-    if (T.k === 'factory') bld = city.building(f, bu0, bu1, bw0, bw1, { R, floors: 1, fh: 9, fh0: 0, lay: L.METAL, tw: 6, th: 9, col: T.col, roof: 'saw', sign, signY: 5, roofItems: false });
-    else if (T.k === 'logi') bld = city.building(f, bu0, bu1 + 8, bw0 + 4, bw1, { R, floors: 1, fh: 12, fh0: 0, lay: L.METAL, tw: 6, th: 12, col: T.col, roof: 'gable', rise: 1.2, sign, signY: 8, roofItems: false });
+    if (T.k === 'factory') bld = city.building(f, bu0, bu1, bw0, bw1, { R, floors: 1, fh: 9, fh0: 0, lay: L.METAL, tw: 6, th: 9, col: T.col, industrial: true, roof: 'saw', sign, signY: 5, roofItems: false });
+    else if (T.k === 'logi') bld = city.building(f, bu0, bu1 + 8, bw0 + 4, bw1, { R, floors: 1, fh: 12, fh0: 0, lay: L.METAL, tw: 6, th: 12, col: T.col, industrial: true, roof: 'gable', rise: 1.2, sign, signY: 8, roofItems: false });
     else if (T.k === 'food') bld = city.building(f, bu0, bu1, bw0, bw1, { R, floors: 2, fh: 5, fh0: 0, lay: L.OFFICE2, tw: 12, th: 10, col: T.col, sign, signY: 7, roofItems: true });
     else bld = city.building(f, bu0, bu1 - 20, bw0, Math.min(bw1, bw0 + 24), { R, floors: 1, fh: 6, fh0: 0, lay: L.METAL, tw: 6, th: 6, col: T.col, roof: 'gable', rise: 1.5, sign, signY: 4.2, roofItems: false });
     if (bld) {
@@ -784,8 +819,25 @@ function industrial(city, r, R) {
       const nSh = T.k === 'logi' ? 8 : T.k === 'garage' ? 3 : 4, uA = bu0 + 3, uB = (T.k === 'logi' ? bu1 + 8 : T.k === 'garage' ? bu1 - 20 : bu1) - 3, sw = (uB - uA) / nSh;
       const front = bw0 + (T.k === 'logi' ? 4 : 0), dock = T.k === 'logi';
       city.add((bld.x0 + bld.x1) / 2, (bld.z0 + bld.z1) / 2, g => {
-        for (let k = 0; k < nSh; k++) { const a = city.frect(f, uA + k * sw + 0.6, uA + (k + 1) * sw - 0.6, front - 0.06, front); g.det.box(a.x0, dock ? 1.2 : 0, a.z0, a.x1, dock ? 5.0 : 4.2, a.z1, { c: [0.72, 0.74, 0.76], lay: L.SHUTTER }); }
-        const can = city.frect(f, uA - 1, uB + 1, front - (dock ? 6 : 3.5), front); g.s.box(can.x0, dock ? 5.6 : 4.6, can.z0, can.x1, dock ? 5.9 : 4.8, can.z1, { c: [0.55, 0.58, 0.62] });
+        const loading = dock || T.k === 'factory';
+        if (loading) {
+          const normal = [-f.inv[0], 0, -f.inv[1]], sill = dock ? 1.2 : 0, head = dock ? 5 : 4.2;
+          const face = (u, half, low, high, off, style) =>
+            g.s.panel(...f.W(u - half, front), ...f.W(u + half, front), low, high, off, normal, style);
+          for (let k = 0; k < nSh; k++) {
+            // 接車中心から左右に開口を取り、暗い三方枠を庇下面まで延ばす。
+            const u = uA + (k + .5) * sw, half = dock ? 1.85 : 3;
+            face(u, half + .32, sill, dock ? 5.6 : 4.6, .08, { c: [.15, .21, .26] });
+            for (const side of [-1, 1]) {
+              const jamb = u + side * (half + .32);
+              g.s.panel(...f.W(jamb, front), ...f.W(jamb, front - .08), sill, dock ? 5.6 : 4.6,
+                0, [-side * f.inv[1], 0, side * f.inv[0]], { c: [.32, .4, .46] });
+            }
+            face(u, half, sill, head, .13, { c: [.52, .68, .76], lay: L.SHUTTER });
+            face(u, half, head + .06, head + .23, .14, { c: [.98, .63, .17] });
+          }
+        } else for (let k = 0; k < nSh; k++) { const a = city.frect(f, uA + k * sw + 0.6, uA + (k + 1) * sw - 0.6, front - 0.06, front); g.det.box(a.x0, dock ? 1.2 : 0, a.z0, a.x1, dock ? 5.0 : 4.2, a.z1, { c: [0.72, 0.74, 0.76], lay: L.SHUTTER }); }
+        const can = city.frect(f, uA - 1, uB + 1, front - (dock ? 6 : 3.5), front); g.s.box(can.x0, dock ? 5.6 : 4.6, can.z0, can.x1, dock ? 5.9 : 4.8, can.z1, loading ? { c: [.84, .87, .88], bottom: true } : { c: [0.55, 0.58, 0.62] });
         if (dock) { const dk = city.frect(f, uA - 1, uB + 1, front - 2.5, front); g.s.box(dk.x0, 0, dk.z0, dk.x1, 1.2, dk.z1, { c: [0.6, 0.6, 0.58] }); }
         // 大きな荷捌き庇は開口間の柱位置から吊る。中央の社名看板を避ける。
         if (dock || T.k === 'factory') for (let k = 0; k <= nSh; k++) {

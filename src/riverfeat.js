@@ -1,9 +1,9 @@
 // 水瀬川下流の景観・施設（R3：みなせ中州・河川敷少年野球場・下流堤防の桜並木・水瀬展望台・水門）
 // 設計書：CITY_EXPANSION_PLAN.md 3.3
-import { L } from './textures.js?v=0.9.42';
-import { rng } from './math.js?v=0.9.42';
-import { EAST_BRIDGE_X } from './bounds.js?v=0.9.42';
-import { cherry } from './extras.js?v=0.9.42';
+import { L } from './textures.js?v=0.9.43';
+import { rng } from './math.js?v=0.9.43';
+import { EAST_BRIDGE_X } from './bounds.js?v=0.9.43';
+import { cherry } from './extras.js?v=0.9.43';
 
 // 低い柳の木（中州用）
 function willow(gb, x, y, z, R) {
