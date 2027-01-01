@@ -230,7 +230,7 @@ export function districtsPost(city) {
   for (const e of byName('大学前通り')) for (const sg of [1, -1]) frontage(city, e, sg, 40, e.len - 30, 14, housePick, used);
   st.newtownHouses = nh;
   // ---- 旧街道：沿道の古い家並み（瓦屋根・板塀） ----
-  for (const e of byName('旧水瀬街道')) for (const sg of [1, -1]) frontage(city, e, sg, 15, e.len - 15, 0.6, (R) => ({ w: 10, d: 11, shrink: true, build: (x, z, yaw, k = 1) => place(city, x, z, yaw, 10 * k, 11, g => oldHouse(g, R)) }), used);
+  for (const e of byName('旧水瀬街道')) for (const sg of [1, -1]) frontage(city, e, sg, 15, e.len - 15, 0.6, (R) => ({ w: 10, d: 13, shrink: true, build: (x, z, yaw, k = 1) => place(city, x + Math.sin(yaw) * 2, z + Math.cos(yaw) * 2, yaw, 10 * k, 11, g => oldHouse(g, R)) }), used);
   // v0.5.2 まだ家並みのない曲線道路（寮前通り・桜ヶ丘通り・南町通りなど）にも沿道の住宅・アパートを並べる
   for (const e of edges) if ((e.sp.kind === 'gak' || e.sp.kind === 'nt') && !['大学前通り', '学園通り', '学園北通り'].includes(e.seg.name) && !e._front) for (const sg of [1, -1]) { e._front = 1; frontage(city, e, sg, 12, e.len - 12, 0.6, e.sp.kind === 'gak' ? aptPick : housePick, used); }
   // v0.5.2 空き地をなくす：生活道路で区切った街区を、道路に面した住宅・アパート・駐車場などで埋める
@@ -302,7 +302,7 @@ function newMansion(g, R) { // 新しい分譲マンション（バルコニー�
   g.det.cyl(6, H, 12, 1.2, 2.4, 8, { c: [0.85, 0.85, 0.82] }); // 給水タンク
   return {};
 }
-function oldHouse(g, R) { // 旧街道の古い家（瓦屋根・板塀・格子戸）
+function oldHouse(g, R) { // 旧街道の古い家（瓦屋根・板塀・格子戸）。奥行き取り 1.0→3.0 は呼び出し側で place の原点を 2m 奥へずらして実現（v0.9.37 S6、台帳の矩形も実寸のまま）
   const { wall: wc, roof: rc } = pickWallRoof(R, 'wa', 'slope');
   g.s.box(-4.5, 0, 1.0, 4.5, 3.0, 9, { c: wc, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 } });
   g.s.gable(-4.5, 1.0, 4.5, 9, 3.0, 2.2, { c: rc, lay: L.KAWARA, tw: 2, gc: wc }, 0.7);
