@@ -37,10 +37,13 @@ select,input[type=range]{width:100%;font:inherit;font-size:16px;min-height:36px;
 .chip{width:52px;height:52px;border-radius:50%;border:3px solid rgba(255,255,255,.3);padding:0}
 .chip.on{border-color:var(--amb);box-shadow:0 0 0 3px rgba(255,182,58,.3)}
 .carbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}
+.cartabs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0 2px}
+.cartab{padding:7px 12px;border-radius:999px;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:inherit;font-weight:700;font-size:13px}
+.cartab.on{border-color:var(--amb);background:rgba(255,182,58,.18)}
 .carbtn{padding:10px 14px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:inherit;font-weight:700;font-size:14px}
 .carbtn.on{border-color:var(--amb);box-shadow:0 0 0 3px rgba(255,182,58,.3)}
 #select{align-items:flex-end}
-#select .panel{text-align:center;margin-bottom:4px;padding:10px 14px}#select h2{font-size:16px;margin-bottom:4px}#select .chip{width:44px;height:44px}#select .chips{margin:6px 0}
+#select .panel{text-align:center;margin-bottom:4px;padding:10px 14px;max-height:60%}#select h2{font-size:16px;margin-bottom:4px}#select .chip{width:44px;height:44px}#select .chips{margin:6px 0}
 .drv{display:flex;gap:6px;align-items:center;justify-content:center;margin:4px 0}.drv select{width:auto;min-height:32px}.drv label{font-size:13px;opacity:.85}
 .cname{font-weight:700;font-size:16px;min-height:1.5em}
 .btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
@@ -221,18 +224,19 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
     <button id="mSettings">SETTINGS</button>
     <button id="mHow">HOW TO PLAY</button>
   </div>
-  <div class="note">開発版 v0.9.38（市街地の建物配置を全市で作り直し：建物の道路へのはみ出しと建物同士の重なりを全数検査で解消、道路に面していない建物は街区の内側に路地を通して解消、交差点の角の余裕と建物のセットバックも改善／プレイヤー車を32台へ刷新：ミライースに加え、軽・コンパクト・セダンの実物GLB変換モデル31台を追加（プリウス／ハイゼットカーゴと入替）。車種データは選択時に読み込むため初回だけ少し時間がかかります／市街地散策は約8km×約6km：西に田舎町「宮前」、東に水瀬川下流・東大橋と河口平野、南に漁港と海沿いの町（磯辺・港町）／長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
+  <div class="note">開発版 v0.9.39（プレイヤー車を58台へ拡充：ミニバン・SUV・ワゴン・商用バン・トラック等の実物GLB変換モデル26台を追加し、車種選択をカテゴリタブ化。車種データは新バイナリ形式で軽量化し、選択時に読み込むため初回だけ少し時間がかかります／市街地の建物配置を全市で作り直し：建物の道路へのはみ出しと建物同士の重なりを全数検査で解消、道路に面していない建物は街区の内側に路地を通して解消、交差点の角の余裕と建物のセットバックも改善／プレイヤー車を32台へ刷新：ミライースに加え、軽・コンパクト・セダンの実物GLB変換モデル31台を追加（プリウス／ハイゼットカーゴと入替）。車種データは選択時に読み込むため初回だけ少し時間がかかります／市街地散策は約8km×約6km：西に田舎町「宮前」、東に水瀬川下流・東大橋と河口平野、南に漁港と海沿いの町（磯辺・港町）／長距離ドライブ：400km・四季4コース＋首都高41km）／ 横画面推奨</div>
 </div>
 
 <div id="select" class="scr">
   <div class="panel">
     <h2 id="selTitle">VEHICLE SELECT　トヨタ プリウス</h2>
+    <div class="cartabs" id="carTabs"></div>
     <div class="carbtns" id="carBtns"></div>
     <div class="chips" id="chips"></div>
     <div class="cname" id="cname"></div>
     <div class="drv"><label>運転者</label><select id="dAge"><option value="0">青年</option><option value="1">壮年</option><option value="2">老人</option></select><select id="dSex"><option value="0">男性</option><option value="1">女性</option></select><select id="dOut"><option value="0">普段着</option><option value="1">カジュアル</option><option value="2">スーツ</option></select></div>
     <div class="btns"><button id="selBack">もどる</button><button id="selOk" class="pri">この色で決定</button></div>
-    <div class="small">※車種は32台から選べます（いずれも実物GLB変換モデル・実車ロゴなし。車種データは選択時に読み込むため、初回だけ少し時間がかかります）。運転者は18通りから選べます</div>
+    <div class="small">※車種は58台から選べます（いずれも実物GLB変換モデル・実車ロゴなし。車種データは選択時に読み込むため、初回だけ少し時間がかかります）。運転者は18通りから選べます</div>
   </div>
 </div>
 
@@ -338,6 +342,6 @@ body.pc #khud{top:max(10px,env(safe-area-inset-top))}
   <div class="tops"><div class="tb" id="tCam">視点</div><div class="tb" id="tLight">ライト</div><div class="tb" id="tAcc">ACC</div><div class="tb" id="tHorn">ホーン</div><div class="tb" id="tBgm">BGM</div><div class="tb" id="tMap">地図</div><div class="tb" id="tMenu">II</div></div>
 </div>
 
-<script type="module" src="src/main.js?v=0.9.38"></script>
+<script type="module" src="src/main.js?v=0.9.39"></script>
 </body>
 </html>

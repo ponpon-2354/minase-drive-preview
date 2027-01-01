@@ -1,33 +1,33 @@
 // 水瀬市ドライブ：メインループ・カメラ・時間/天候・UI・入力
-import { Renderer } from './renderer.js?v=0.9.38';
-import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.38';
-import { GB } from './geo.js?v=0.9.38';
-import { M4, clamp, lerp, rng } from './math.js?v=0.9.38';
-import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.38';
-import { Player, SmartAssist } from './player.js?v=0.9.38';
-import { Traffic } from './traffic.js?v=0.9.38';
-import { Sound, Music, TRACKS } from './audio.js?v=0.9.38';
-import { saveGame, loadGame, clearSave } from './save.js?v=0.9.38';
-import { L, plateUV, renderLayer } from './textures.js?v=0.9.38';
-import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.38';
-import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.38';
-import { districtCoverage } from './districts.js?v=0.9.38';
-import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.38';
-import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.38';
-import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.38';
-import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.38';
-import { Cutscene } from './cutscene.js?v=0.9.38';
-import { LDSetup, renderClear } from './ld_ui.js?v=0.9.38';
-import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.38';
-import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.38';
-import { LDMusic } from './ld_music.js?v=0.9.38';
-import { ambienceSeason } from './ld_world.js?v=0.9.38';
-import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.38';
-import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.38';
-import { KyoshuUI } from './kyoshu_ui.js?v=0.9.38';
-import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.38';
-import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.38';
-import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.38';
+import { Renderer } from './renderer.js?v=0.9.39';
+import { City, auditGround, auditLaneBlock } from './city.js?v=0.9.39';
+import { GB } from './geo.js?v=0.9.39';
+import { M4, clamp, lerp, rng } from './math.js?v=0.9.39';
+import { buildPlayerCar, MIRA, MIRA_COLORS, MODELS, VARIATIONS, buildHull, buildMiraNPC, tractorDef, buildTrailer, PLAYER_CARS, selectPlayerCar, currentPlayerCar, ensureCarData } from './carmodels.js?v=0.9.39';
+import { Player, SmartAssist } from './player.js?v=0.9.39';
+import { Traffic } from './traffic.js?v=0.9.39';
+import { Sound, Music, TRACKS } from './audio.js?v=0.9.39';
+import { saveGame, loadGame, clearSave } from './save.js?v=0.9.39';
+import { L, plateUV, renderLayer } from './textures.js?v=0.9.39';
+import { SAVE_RANGE, MINIMAP } from './bounds.js?v=0.9.39';
+import { installNav, LABELS as MAP_LABELS } from './nav.js?v=0.9.39';
+import { districtCoverage } from './districts.js?v=0.9.39';
+import { buildPerson, buildDriver, buildBike, buildMoto, Peds, AGES, SEXES, OUTFITS, buildHands, buildStanding } from './people.js?v=0.9.39';
+import { BIKE_M, MOTO_M } from './traffic.js?v=0.9.39';
+import { LongDrive, START_MIN, hhmm, dur, fatigueStage } from './longdrive.js?v=0.9.39';
+import { skytreeGeometry, skytreeMatrix } from './shuto_skytree.js?v=0.9.39';
+import { Cutscene } from './cutscene.js?v=0.9.39';
+import { LDSetup, renderClear } from './ld_ui.js?v=0.9.39';
+import { buildChar, buildPassengersInCar, driverChar, SEASON_NAMES, setSeatPos } from './passengers.js?v=0.9.39';
+import { saveLD, clearLD, loadLD, getClears, addKyoshuResult, loadLDPrefs, saveLDPrefs } from './save.js?v=0.9.39';
+import { LDMusic } from './ld_music.js?v=0.9.39';
+import { ambienceSeason } from './ld_world.js?v=0.9.39';
+import { KYOSHU_LAYOUT } from './kyoshu_layout.js?v=0.9.39';
+import { KyoshuJudge } from './kyoshu_judge.js?v=0.9.39';
+import { KyoshuUI } from './kyoshu_ui.js?v=0.9.39';
+import { fumikiriState, buildFumikiriGeo, carCenterZ, carVisible, FK } from './fumikiri.js?v=0.9.39';
+import { initPlateauAppearance, setPlateauDirtyFocus } from './plateau_appearance.js?v=0.9.39';
+import { KyoshuJudgeLD, KYOSHU_LD_COURSE, kyoshuLdPose, kyoshuLdUiLayout } from './kyoshu_judge_ld.js?v=0.9.39';
 // v0.7.0 長距離ドライブ：LD（進行中のドライブ）、cut（再生中のムービー）、ldSetup（設定画面）
 let kyThrough = null;
 let ky2Backup = null, ky2HasBackup = false, ky2SaveDone = true;
@@ -103,7 +103,7 @@ function npcLazyStart() {
   const ids = MODELS.map(m => m.id).sort((a, b) => (MODELS[b].w || 0) - (MODELS[a].w || 0) || a - b);
   npcLazy.q = [[0, 0], ...ids.filter(id => id !== 0).map(id => [id, 1]), ...ids.filter(id => id !== 0).map(id => [id, 0])]; // ミライースNPC → 全車種 LOD1 → 全車種 LOD0
   try {
-    const w = new Worker(new URL('./npcworker.js?v=0.9.38', import.meta.url), { type: 'module' });
+    const w = new Worker(new URL('./npcworker.js?v=0.9.39', import.meta.url), { type: 'module' });
     w.onmessage = e => { const { id, lod, f, ms, err } = e.data; npcLazy.busy = false; npcLazy.cur = null;
       if (f) { npcPut(id, lod, f); npcLazy.bg++; npcLazy.bgMs += ms; } else { npcLazy.err = err || 'no data'; npcLazy.dead = true; } npcPump(); };
     w.onerror = e => { npcLazy.err = (e && e.message) || 'worker error'; npcLazy.dead = true; npcLazy.busy = false; if (npcLazy.cur) npcLazy.q.unshift(npcLazy.cur); npcLazy.cur = null; if (e && e.preventDefault) e.preventDefault(); };
@@ -428,14 +428,23 @@ function initUI() {
   $('pTitle').onclick = async () => { await doSave(true); if (KY && KY.ld) await restoreKy2Save(); if (LD || KY) { location.reload(); return; } $('mContinue').hidden = false; state = 'title'; show('title'); setHud(false); };
   $('err').addEventListener('pointerdown', () => { if (state !== 'load') { $('err').textContent = ''; errN = 0; } });
   // 車種ボタン（修正133・v0.9.35：3台から選べる）
-  $('carBtns').innerHTML = PLAYER_CARS.map((d, i) => `<button class="carbtn" data-i="${i}">${d.maker} ${d.name}</button>`).join('');
+  $('carTabs').onclick = e => { const b = e.target.closest('.cartab'); if (b) { selCat = b.dataset.c; renderCarBtns(); } };
   $('carBtns').onclick = e => { const b = e.target.closest('.carbtn'); if (b) applyPlayerCar(+b.dataset.i); };
+  renderCarBtns();
   // 色チップ
   $('chips').innerHTML = MIRA_COLORS.map((c, i) => `<button class="chip" data-i="${i}" style="background:${c.hex}" aria-label="${c.name}"></button>`).join('');
   $('chips').onclick = e => { const b = e.target.closest('.chip'); if (b) { color = +b.dataset.i; markChips(); } };
   for (const [id, k] of [['dAge', 'age'], ['dSex', 'sex'], ['dOut', 'outfit']]) $(id).onchange = () => { driver[k] = +$(id).value; rebuildDriver(); $('cname').textContent = MIRA_COLORS[color].name + '　運転者：' + AGES[driver.age] + '・' + SEXES[driver.sex] + '・' + OUTFITS[driver.outfit]; };
 }
-function markChips() { document.querySelectorAll('.chip').forEach((b, i) => b.classList.toggle('on', i === color)); document.querySelectorAll('.carbtn').forEach((b, i) => b.classList.toggle('on', i === currentPlayerCar)); const h = $('selTitle'); if (h) h.textContent = 'VEHICLE SELECT　' + PLAYER_CARS[currentPlayerCar].maker + ' ' + PLAYER_CARS[currentPlayerCar].name; $('cname').textContent = MIRA_COLORS[color].name + '　運転者：' + AGES[driver.age] + '・' + SEXES[driver.sex] + '・' + OUTFITS[driver.outfit]; $('dAge').value = driver.age; $('dSex').value = driver.sex; $('dOut').value = driver.outfit; }
+function markChips() { document.querySelectorAll('.chip').forEach((b, i) => b.classList.toggle('on', i === color)); document.querySelectorAll('.carbtn').forEach(b => b.classList.toggle('on', +b.dataset.i === currentPlayerCar)); const h = $('selTitle'); if (h) h.textContent = 'VEHICLE SELECT　' + PLAYER_CARS[currentPlayerCar].maker + ' ' + PLAYER_CARS[currentPlayerCar].name; $('cname').textContent = MIRA_COLORS[color].name + '　運転者：' + AGES[driver.age] + '・' + SEXES[driver.sex] + '・' + OUTFITS[driver.outfit]; $('dAge').value = driver.age; $('dSex').value = driver.sex; $('dOut').value = driver.outfit; }
+// 車種選択のカテゴリタブ（v0.9.39：58台をカテゴリで絞り込む）
+const CAR_CATS = [['kei', '軽'], ['sh', '軽スーパーハイト'], ['cmp', 'コンパクト'], ['sed', 'セダン'], ['wag', 'ワゴン'], ['mv', 'ミニバン'], ['suv', 'SUV'], ['van', 'バン'], ['trk', 'トラック']];
+let selCat = 'kei';
+function renderCarBtns() {
+  $('carTabs').innerHTML = CAR_CATS.filter(([c]) => PLAYER_CARS.some(d => (d.cat || 'kei') === c)).map(([c, n]) => `<button class="cartab${c === selCat ? ' on' : ''}" data-c="${c}">${n}</button>`).join('');
+  $('carBtns').innerHTML = PLAYER_CARS.map((d, i) => ({ d, i })).filter(({ d }) => (d.cat || 'kei') === selCat).map(({ d, i }) => `<button class="carbtn" data-i="${i}">${d.maker} ${d.name}</button>`).join('');
+  markChips();
+}
 // 修正133（v0.9.35）：プレイヤー車の車種切り替え。メッシュ・内装・運転者・座席・物理寸法をまとめて差し替える
 let _carSeq = 0;
 async function applyPlayerCar(i) {
@@ -455,7 +464,7 @@ async function applyPlayerCar(i) {
   try { localStorage.setItem('minase-drive-car', String(i)); } catch (e) { /* storage unavailable */ }
   markChips();
 }
-function openSelect(from) { prevState = from; state = 'select'; show('select'); setHud(false); markChips(); }
+function openSelect(from) { prevState = from; state = 'select'; show('select'); setHud(false); selCat = PLAYER_CARS[currentPlayerCar].cat || 'kei'; renderCarBtns(); }
 function closeSelect() { if (prevState === 'pause') { state = 'pause'; show('pause'); } else { state = 'title'; show('title'); } }
 function openSettings(from) {
   prevState = from; show('settings');
@@ -1130,16 +1139,18 @@ function drawWorld(env, planes, pM, lightsOn) {
 function renderSelect(dt, aspect) {
   selYaw += dt * 0.5;
   const pM = M4.trs(0, 0, 0, selYaw, 0, 0);
-  const view = M4.lookAt([4.4, 1.8, 4.4], [0, aspect < 1 ? -0.9 : -0.2, 0], [0, 1, 0]), proj = M4.persp(aspect < 1 ? 1.0 : 0.7, aspect, 0.1, 200);
+  const camD = Math.max(6.3, car.def.p.L * 1.35 + 2.2), camH = 1.8 + (camD - 6.3) * 0.26, camPos = [camD * 0.7071, camH, camD * 0.7071];
+  const view = M4.lookAt(camPos, [0, aspect < 1 ? -0.9 : -0.2, 0], [0, 1, 0]), proj = M4.persp(aspect < 1 ? 1.0 : 0.7, aspect, 0.1, 300);
+  proj[9] = -0.40; // v0.9.39：下部パネル（高さ60%）に隠れないようプレビューを上へ寄せる
   const vp = M4.mul(proj, view);
-  R.frame({ vp, fog: [0.08, 0.085, 0.1], sun: norm([0.4, 0.8, 0.5]), sunC: [1, 0.97, 0.92], amb: [0.42, 0.44, 0.5], cam: [4.4, 1.8, 4.4], fogN: 30, fogF: 120, night: 0, wet: 0, hOn: 0, hP: [0, 0, 0], hD: [0, 0, 1] });
+  R.frame({ vp, fog: [0.08, 0.085, 0.1], sun: norm([0.4, 0.8, 0.5]), sunC: [1, 0.97, 0.92], amb: [0.42, 0.44, 0.5], cam: camPos, fogN: 60, fogF: 280, night: 0, wet: 0, hOn: 0, hP: [0, 0, 0], hD: [0, 0, 1] });
   R.draw(meshes.studio);
   const def = car.def, tint = MIRA_COLORS[color].rgb;
   R.draw(car.body, pM, tint, [0.6, 0, 0, 0]);
   for (const [wx, wz] of def.wheelPos) R.draw(wx < 0 ? car.wheelR : car.wheel, M4.mul(pM, M4.trs(wx, def.p.r, wz, 0, 0, 0)));
   R.draw(car.interior, pM); R.draw(car.driver, pM);
   { const sp = def.steerPos; R.draw(car.hands, M4.mul(pM, M4.trs(sp[0], sp[1], sp[2], 0, 0.42, 0))); }
-  R.draw(car.stand, M4.trs(1.9, 0, -0.6, 0.55)); // 車の横に立つ運転者（全身プレビュー）
+  R.draw(car.stand, M4.trs(def.p.W / 2 + 1.15, 0, -0.6, 0.55)); // 車の横に立つ運転者（全身プレビュー）
   R.blend('alpha'); R.alpha(0.4); R.draw(car.glass, pM); R.alpha(1); R.blend(null);
 }
 
@@ -1188,12 +1199,12 @@ function buildLDPreview(cfg) {
 }
 function renderLDSet(dt, aspect) {
   selYaw += dt * 0.35;
-  const pM = M4.trs(0, 0, 0, selYaw, 0, 0), eye = [5.2, 2.0, 5.0], port = aspect < 1;
+  const pM = M4.trs(0, 0, 0, selYaw, 0, 0), ck = Math.min(3.8, Math.max(1, car.def.p.L / 4.4)), eye = [5.2 * ck, 2.0 * ck, 5.0 * ck], port = aspect < 1;
   const view = M4.lookAt(eye, [0.6, 0.5, 0], [0, 1, 0]), proj = M4.persp(port ? 1.05 : 0.72, aspect, 0.1, 200);
   if (port) proj[9] = -0.38; else proj[8] = 0.36; // 設定パネルに隠れない位置に寄せる
   const vp = M4.mul(proj, view), sea = ambienceSeason(ldPv ? ldPv.season : 'spring');
   const fog = { spring: [0.2, 0.16, 0.18], summer: [0.1, 0.16, 0.22], autumn: [0.2, 0.13, 0.08], winter: [0.17, 0.19, 0.24] }[sea];
-  R.frame({ vp, fog, sun: norm([0.4, 0.8, 0.5]), sunC: [1, 0.97, 0.92], amb: [0.45, 0.46, 0.52], cam: eye, fogN: 30, fogF: 120, night: 0, wet: 0, hOn: 0, hP: [0, 0, 0], hD: [0, 0, 1] });
+  R.frame({ vp, fog, sun: norm([0.4, 0.8, 0.5]), sunC: [1, 0.97, 0.92], amb: [0.45, 0.46, 0.52], cam: eye, fogN: 30 * ck, fogF: 120 * ck, night: 0, wet: 0, hOn: 0, hP: [0, 0, 0], hD: [0, 0, 1] });
   R.draw(meshes.studio);
   const def = car.def, tint = MIRA_COLORS[color].rgb;
   R.draw(car.body, pM, tint, [0.6, 0, 0, 0]);
