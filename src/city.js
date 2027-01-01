@@ -15,6 +15,7 @@ import { cutParcels, parcelSeed, PARCEL_SALT } from './parcels.js?v=0.9.36';
 import { maxFloors, floorHeight, landmarkAt, officeLayout } from './skyline.js?v=0.9.36';
 import { installProps, midCrosswalks, layoutSigns, layoutRoadPaint } from './props.js?v=0.9.36';
 import { installFumikiri } from './fumikiri.js?v=0.9.36';
+import { Footprints } from './footprint.js?v=0.9.36';
 
 export const LINES = [-500, -375, -250, -125, 0, 125, 250, 375, 500];
 export const XL = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
@@ -93,6 +94,7 @@ export class City {
     const layout = this.layout = opts.layout || null;
     this.nodes = []; this.nmap = new Map(); this.edges = []; this.emap = new Map(); this.lots = []; this.aabbs = []; this.hash = new Map(); this.walls = []; this.whash = new Map();
     this.chunks = []; this.sigHeads = []; this.mm = { blds: [], lots: [], lanes: [], polys: [], water: [], green: [] };
+    this.footprints = new Footprints(); this.dry = false; // 配置台帳／dry=true の間は addBox・add・mm.blds 登録を無効化
     this.stats = { buildings: 0, houses: 0, parked: 0, lotsAI: 0 };
     this.surfaces = []; this.tunnels = []; this.loops = []; this.driveways = []; this.dhash = new Map();
     for (let cz = 0; cz < NCZ; cz++) for (let cx = 0; cx < NCX; cx++) this.chunks.push({ cx, cz, x: CX0 + cx * CH + CH / 2, z: CZ0 + cz * CH + CH / 2, cmds: [], m: null });
@@ -117,7 +119,11 @@ export class City {
     const cx = Math.max(0, Math.min(NCX - 1, Math.floor((x - CX0) / CH))), cz = Math.max(0, Math.min(NCZ - 1, Math.floor((z - CZ0) / CH)));
     return this.chunks[cz * NCX + cx];
   }
-  add(x, z, fn) { this.chunkAt(x, z).cmds.push(fn); }
+  add(x, z, fn) { if (this.dry) return; this.chunkAt(x, z).cmds.push(fn); }
+  // 台帳への登録（軸平行の建物：yaw=0）。呼び出し側が `if (!this.dry) { this.mm.blds.push(b); this.regBld(...) }` の形で使う
+  regBld(b, gen, kind) {
+    this.footprints.add({ cx: (b.x0 + b.x1) / 2, cz: (b.z0 + b.z1) / 2, hw: (b.x1 - b.x0) / 2, hd: (b.z1 - b.z0) / 2, yaw: 0 }, { gen, kind });
+  }
   // 少しずつ組み立てる版：締め切り時刻（ms）まで生成し、終わったら GPU へ転送して true を返す
   buildChunkStep(ch, R, deadline) {
     if (ch.m) return true;
@@ -155,6 +161,7 @@ export class City {
   // ---------- 衝突 ----------
   addBox(x0, z0, x1, z1, kind = 'b', y0 = -50, y1 = 1000) {
     const b = { x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1), kind, y0, y1 };
+    if (this.dry) return b;
     this.aabbs.push(b);
     for (let gx = Math.floor(b.x0 / 25); gx <= Math.floor(b.x1 / 25); gx++) for (let gz = Math.floor(b.z0 / 25); gz <= Math.floor(b.z1 / 25); gz++) {
       const k = gx * 10007 + gz; let a = this.hash.get(k); if (!a) this.hash.set(k, a = []); a.push(b);
@@ -674,7 +681,7 @@ export class City {
     for (const q of resv) {
       const col = PAL_WALL[Math.floor(R2() * PAL_WALL.length)], cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, h = q.h;
       this.addBox(q.x0, q.z0, q.x1, q.z1);
-      this.mm.blds.push({ x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1, h });
+      if (!this.dry) { const rb = { x0: q.x0, z0: q.z0, x1: q.x1, z1: q.z1, h }; this.mm.blds.push(rb); this.regBld(rb, 'genKyoshuBlocks', 'resv'); }
       this.add(cx, cz, g => {
         g.s.box(q.x0, 0, q.z0, q.x1, h, q.z1, { c: col, mat: 3, side: { lay: L.APT, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
         g.s.box(q.x0 - 0.2, h, q.z0 - 0.2, q.x1 + 0.2, h + 0.3, q.z1 + 0.2, { c: [0.7, 0.7, 0.68], mat: 3, top: { lay: L.ROOF, tw: 6 } });
@@ -737,7 +744,7 @@ export class City {
     const side2 = f.W(f.F - 0.6, w0 + depth * 0.6), side3 = f.W(0.5, w0 + depth * 0.4), back = f.W(f.F * 0.5, w1 + 0.4);
     this.addBox(b.x0, b.z0, b.x1, b.z1);
     if (car) { this.addCarBox(carP[0], carP[1], carYaw, carM); this.addDriveway(this.frect(f, f.F * 0.5 - 1.8, f.F * 0.5 + 1.8, -4.3, 0.2)); }
-    this.stats.houses++; b.h = H + 1.5; this.mm.blds.push(b);
+    this.stats.houses++; b.h = H + 1.5; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'house', 'house'); }
     const wallA = f.W(0.2, 0.25), wallB = f.W(wallSplit - 1.8, 0.4), wallC = f.W(wallSplit + 1.8, 0.25), wallD = f.W(f.F - 0.2, 0.4);
     const hasWall = R() < 0.7;
     if (hasWall) { this.addBox(wallA[0], wallA[1], wallB[0], wallB[1], 'w'); this.addBox(wallC[0], wallC[1], wallD[0], wallD[1], 'w'); }
@@ -782,7 +789,7 @@ export class City {
     const floors = Math.min(fmax, 2 + (R() < 0.4 ? 1 : 0)), fh = floorHeight(2.9, R), H = floors * fh;
     const ap = pickApt(R), c = ap.wall, rc = ap.roof; // 壁・屋根は palette.js から
     const stairTower = (f.F - 2) >= 10 && R() < 0.5; // 階段室塔（RC風）と外廊下＋外階段（軽量鉄骨風）を出し分け
-    this.addBox(b.x0, b.z0, b.x1, b.z1); this.stats.buildings++; b.h = H; this.mm.blds.push(b);
+    this.addBox(b.x0, b.z0, b.x1, b.z1); this.stats.buildings++; b.h = H; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'apartment', 'apartment'); }
     const cars = [];
     for (let k = 0; k < Math.floor((f.F - 2) / 2.6); k++) if (R() < 0.6) { const m = pickFit(R, 'res', 4.7, 2.2); if (m) cars.push([f.W(1.5 + k * 2.6, 0.6 + m.L / 2), m, pickColor(m, R)]); } // アパートの駐車場：乗用車・軽だけ
     const yaw = Math.atan2(f.inv[0], f.inv[1]);
@@ -839,7 +846,7 @@ export class City {
     const b = this.frect(f, u0, u1, w0, w1), R = o.R;
     if (b.x1 - b.x0 < 2 || b.z1 - b.z0 < 2 || this.railBlock(b)) return null;
     const fh0 = o.fh0 ?? o.fh, H = fh0 + o.floors * o.fh;
-    this.addBox(b.x0, b.z0, b.x1, b.z1); this.stats.buildings++; b.h = H; this.mm.blds.push(b);
+    this.addBox(b.x0, b.z0, b.x1, b.z1); this.stats.buildings++; b.h = H; if (!this.dry) { this.mm.blds.push(b); this.regBld(b, 'building', 'building'); }
     const n = [-f.inv[0], 0, -f.inv[1]];
     const items = [];
     if (o.roofItems !== false && H > 8) for (let k = 0; k < 3 + (R() * 4 | 0); k++) items.push([b.x0 + 1.5 + R() * (b.x1 - b.x0 - 3), b.z0 + 1.5 + R() * (b.z1 - b.z0 - 3), 0.8 + R() * 1.5, 0.6 + R() * 1.2, R() < 0.25]);
