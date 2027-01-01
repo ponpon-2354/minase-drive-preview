@@ -1451,10 +1451,10 @@ export class City {
   genOfficeBack(f, R, w0) {
     const n = 3, pw = f.F / n;
     for (let k = 0; k < n; k++) {
-      const br = this.frect(f, k * pw + 2, (k + 1) * pw - 2, w0, f.D - 2);
+      const br = this.frect(f, k * pw + 2, (k + 1) * pw - 2, w0, f.D - 6);
       const fmax = maxFloors((br.x0 + br.x1) / 2, (br.z0 + br.z1) / 2, 'office');
       const floors = Math.min(fmax, 3 + (R() * 5 | 0));
-      this.building(f, k * pw + 2, (k + 1) * pw - 2, w0, f.D - 2, { R, floors, fh: floorHeight(3.6, R), fh0: 0, lay: R() < 0.5 ? L.OFFICE : L.APT, tw: 14, th: 14.4, col: PAL_WALL[R() * PAL_WALL.length | 0] });
+      this.building(f, k * pw + 2, (k + 1) * pw - 2, w0, f.D - 6, { R, floors, fh: floorHeight(3.6, R), fh0: 0, lay: R() < 0.5 ? L.OFFICE : L.APT, tw: 14, th: 14.4, col: PAL_WALL[R() * PAL_WALL.length | 0] });
     }
   }
   // ---------- 郊外・河川・山・鉄道 ----------
