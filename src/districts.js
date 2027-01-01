@@ -106,8 +106,13 @@ function newHouse(g, R, city, opt = {}) {
   if (R() < 0.5) city.tree(g.det, w / 2 + 1.5, z0 + d + 0.6, R);
   return { w: w + 2.4, d: z0 + d + 2 };
 }
-function place(city, x, z, yaw, w, d, fn, kind = 'b') { // 回転した建物の当たり判定（AABB）と描画登録
+// v0.9.37 棄却された建物の描画関数に渡す「何でも吸収する」ダミー（遅延実行と乱数 R の消費順を保つため）
+const STUB_G = new Proxy(function () { }, { get: (t, k) => typeof k === 'symbol' ? undefined : STUB_G, apply: () => STUB_G, set: () => true });
+function place(city, x, z, yaw, w, d, fn, kind = 'b') { // 回転した建物の当たり判定（AABB）と描画登録。配置台帳で重なる場合は棄却して false
   const c = Math.cos(yaw), s = Math.sin(yaw), cx = x + s * d / 2, cz = z + c * d / 2, bb = aabb(cx, cz, yaw, w, d);
+  const fp = { cx, cz, hw: w / 2, hd: d / 2, yaw: -yaw };
+  if (city.footprints.hit(fp).length) { city.add(cx, cz, () => fn(STUB_G)); return false; }
+  city.footprints.add(fp, { gen: 'place', kind, site: { x0: bb.x0, z0: bb.z0, x1: bb.x1, z1: bb.z1 } });
   // v0.6 斜めの建物は外接AABB1個だと角が曲線道路にはみ出して「見えない壁」になるため、外周を約3m角のセルに分けて当たり判定を置く
   const ax = Math.abs(Math.sin(2 * yaw)) < 0.02;
   if (ax) city.addBox(bb.x0 + 0.6, bb.z0 + 0.6, bb.x1 - 0.6, bb.z1 - 0.6, kind);
@@ -118,20 +123,33 @@ function place(city, x, z, yaw, w, d, fn, kind = 'b') { // 回転した建物の
       const sh = (Math.min(X1 - X0, Z1 - Z0) - Math.min(u1 - u0, v1 - v0)) * 0.25; city.addBox(X0 + sh, Z0 + sh, X1 - sh, Z1 - sh, kind); } }
   city.mm.blds.push({ ...bb, h: 7 });
   city.add(cx, cz, g => { for (const k of ['s', 'det', 'd1', 'd2', 'glow']) g[k].setXf(x, 0, z, yaw); fn(g); for (const k of ['s', 'det', 'd1', 'd2', 'glow']) g[k].clearXf(); });
+  return true;
 }
 // 道路沿いに並べる（曲線道路の両側）。fn(R) は {w,d,build} を返す
 function frontage(city, e, side, s0, s1, setback, pick, used) {
   const R = rng(e.id * 131 + (side > 0 ? 7 : 3));
   for (let s = s0; s < s1;) {
     const it = pick(R, s); if (!it) { s += 8; continue; }
-    const sm = s + it.w / 2; if (sm > s1) break;
-    const o = side * (e.sp.ext + 1.6 + setback), p = city.edgePt(e, sm, o), hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
-    // 道路と反対向きに奥行きをとる。ほかの道路の帯・既存の建物と重なる場合は飛ばす
-    const back = [p[0] + Math.sin(yaw) * it.d, p[2] + Math.cos(yaw) * it.d], mid = [(p[0] + back[0]) / 2, (p[2] + back[1]) / 2];
-    const clear = [p, [back[0], 0, back[1]], [mid[0], 0, mid[1]]].every(q => corridorDist(city, q[0], q[2]) > 0.3 && city.allowed(q[0], q[2]) && Math.abs(q[0]) < 1990 && q[2] < 1990 && !straightHit(city, q[0], q[2]) && !used.some(u => q[0] > u.x0 && q[0] < u.x1 && q[2] > u.z0 && q[2] < u.z1)) && !(it.avoid && it.avoid(p));
-    // v0.6 敷地全体（2m間隔のサンプル）が生活道路・直線道路にかからないこと（前・中・奥の3点だけだと斜めの敷地の角が車線をふさいでいた）
-    const ok2 = clear && footClear(city, p[0], p[2], yaw, it.w, it.d);
-    if (ok2) { const fr = aabb((p[0] + back[0]) / 2, (p[2] + back[1]) / 2, yaw, it.w, it.d); used.push(fr); it.build(p[0], p[2], yaw); }
+    if (s + it.w / 2 > s1) break;
+    // 位置 ss・幅の倍率 k で置けるか：3点検査＋敷地サンプル検査（従来）と配置台帳との重なり
+    const ev = (ss, k) => {
+      const sm = ss + it.w / 2, o = side * (e.sp.ext + 1.6 + setback), p = city.edgePt(e, sm, o), hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
+      // 道路と反対向きに奥行きをとる。ほかの道路の帯・既存の建物と重なる場合は飛ばす
+      const back = [p[0] + Math.sin(yaw) * it.d, p[2] + Math.cos(yaw) * it.d], mid = [(p[0] + back[0]) / 2, (p[2] + back[1]) / 2];
+      const clear = [p, [back[0], 0, back[1]], [mid[0], 0, mid[1]]].every(q => corridorDist(city, q[0], q[2]) > 0.3 && city.allowed(q[0], q[2]) && Math.abs(q[0]) < 1990 && q[2] < 1990 && !straightHit(city, q[0], q[2]) && !used.some(u => q[0] > u.x0 && q[0] < u.x1 && q[2] > u.z0 && q[2] < u.z1)) && !(it.avoid && it.avoid(p));
+      // v0.6 敷地全体（2m間隔のサンプル）が生活道路・直線道路にかからないこと（前・中・奥の3点だけだと斜めの敷地の角が車線をふさいでいた）
+      const ok = clear && footClear(city, p[0], p[2], yaw, it.w * k, it.d);
+      const hit = ok && city.footprints.hit({ cx: mid[0], cz: mid[1], hw: it.w * k / 2, hd: it.d / 2, yaw: -yaw }).length > 0;
+      return { ok, hit, p, yaw, mid, k, ss };
+    };
+    let r = ev(s, 1);
+    if (r.ok && r.hit) { // v0.9.37 建物同士の重なり：①前へずらす（2m×3回）②住宅は幅を 0.92→0.85 倍に縮める ③だめなら place が棄却（描画は stub）
+      let f = null;
+      for (let i = 1; i <= 3 && !f; i++) { const q = ev(s + 2 * i, 1); if (q.ok && !q.hit && s + 2 * i + it.w / 2 <= s1) f = q; }
+      if (!f && it.shrink) for (const k of [0.92, 0.85]) { for (let i = 0; i <= 3 && !f; i++) { const q = ev(s + 2 * i, k); if (q.ok && !q.hit && s + 2 * i + it.w / 2 <= s1) f = q; } if (f) break; }
+      if (f) r = f; // 次のスロットは元の s から数える（ずらした分を後続へ波及させない）
+    }
+    if (r.ok) { const fr = aabb(r.mid[0], r.mid[1], r.yaw, it.w * r.k, it.d); if (it.build(r.p[0], r.p[2], r.yaw, r.k) !== false) used.push(fr); }
     s += it.w + 1.5;
   }
 }
@@ -196,23 +214,23 @@ export function districtsPost(city) {
   // 学生向けの店（学園通りの南側と大学前通り）
   const shopTypes = ['CONBINI3', 'TEISHOKU', 'BOOKS2', 'KARAOKE', 'FURUGI', 'CAFE', 'RAMEN', 'IZAKAYA', 'BAKERY', 'CLEANING', 'BEAUTY'];
   let shopK = 0;
-  const shopPick = (R) => { const k = shopTypes[shopK % shopTypes.length]; return { w: k === 'CONBINI3' ? 20 : 9 + R() * 3, d: k === 'CONBINI3' ? 26 : 12, build: (x, z, yaw) => { shopK++; studentShop(city, x, z, yaw, k, R); } }; };
+  const shopPick = (R) => { const k = shopTypes[shopK % shopTypes.length]; return { w: k === 'CONBINI3' ? 20 : 9 + R() * 3, d: k === 'CONBINI3' ? 26 : 12, build: (x, z, yaw) => { shopK++; return studentShop(city, x, z, yaw, k, R); } }; };
   for (const e of byName('大学前通り')) { frontage(city, e, 1, 12, e.len - 14, 0.4, shopPick, used); frontage(city, e, -1, 12, e.len - 14, 0.4, shopPick, used); }
   st.studentShops = shopK;
   // 南側・北側の住宅とアパート
-  const aptPick = (R) => R() < 0.45 ? { w: 16, d: 13, build: (x, z, yaw) => place(city, x, z, yaw, 16, 13, g => oneRoom(g, R)) } : { w: 11, d: 16, build: (x, z, yaw) => place(city, x, z, yaw, 11, 16, g => newHouse(g, R, city)) };
+  const aptPick = (R) => R() < 0.45 ? { w: 16, d: 13, build: (x, z, yaw) => place(city, x, z, yaw, 16, 13, g => oneRoom(g, R)) } : { w: 11, d: 16, shrink: true, build: (x, z, yaw, k = 1) => place(city, x, z, yaw, 11 * k, 16, g => newHouse(g, R, city)) };
   for (const e of byName('学園通り')) frontage(city, e, -1, 12, e.len - 12, 0.4, (R, s) => (e.from === city.nodeAt(0, 1280)?.id && s < 380) || shopK < 14 ? shopPick(R) : aptPick(R), used);
   for (const e of byName('学園北通り')) frontage(city, e, 1, 15, e.len - 15, 0.5, aptPick, used);
   for (const e of byName('学園通り')) frontage(city, e, 1, 14, e.len - 14, 0.5, (R, s) => (s < 60 ? null : aptPick(R)), used);
   // ---- ニュータウン ----
-  const housePick = (R) => { const big = R() < 0.12; return big ? { w: 20, d: 22, build: (x, z, yaw) => place(city, x, z, yaw, 20, 22, g => newMansion(g, R)) } : { w: 11.5, d: 17, build: (x, z, yaw) => { place(city, x, z, yaw, 11.5, 17, g => { newHouse(g, R, city); }); const m = R() < 0.6 ? pickFit(R, 'res', 4.5, 2.0) : null; if (m) { const c = pickColor(m, R), ox = x + Math.sin(yaw) * 2.6, oz = z + Math.cos(yaw) * 2.6; city.addCarBox(ox, oz, yaw, m); city.add(ox, oz, g => city.bakeCar(g.det, m, c, ox, oz, yaw + (R() < 0.5 ? Math.PI : 0))); } } }; };
+  const housePick = (R) => { const big = R() < 0.12; return big ? { w: 20, d: 22, build: (x, z, yaw) => place(city, x, z, yaw, 20, 22, g => newMansion(g, R)) } : { w: 11.5, d: 17, shrink: true, build: (x, z, yaw, k = 1) => { const ok = place(city, x, z, yaw, 11.5 * k, 17, g => { newHouse(g, R, city); }); const m = R() < 0.6 ? pickFit(R, 'res', 4.5, 2.0) : null; if (m) { const c = pickColor(m, R), ox = x + Math.sin(yaw) * 2.6, oz = z + Math.cos(yaw) * 2.6; if (ok) { city.addCarBox(ox, oz, yaw, m); city.add(ox, oz, g => city.bakeCar(g.det, m, c, ox, oz, yaw + (R() < 0.5 ? Math.PI : 0))); } else city.add(ox, oz, () => { R(); }); } return ok; } }; };
   let nh = 0;
   for (const e of edges) if (['nt', 'ntc'].includes(e.sp.kind)) for (const sg of [1, -1]) { const n0 = used.length; frontage(city, e, sg, 10, e.len - (e.seg.dead ? 2 : 12), 0.6, housePick, used); nh += used.length - n0; }
   // 学園地区の南端（川沿いの住宅地との間）にも住宅
   for (const e of byName('大学前通り')) for (const sg of [1, -1]) frontage(city, e, sg, 40, e.len - 30, 14, housePick, used);
   st.newtownHouses = nh;
   // ---- 旧街道：沿道の古い家並み（瓦屋根・板塀） ----
-  for (const e of byName('旧水瀬街道')) for (const sg of [1, -1]) frontage(city, e, sg, 15, e.len - 15, 0.6, (R) => ({ w: 10, d: 11, build: (x, z, yaw) => place(city, x, z, yaw, 10, 11, g => oldHouse(g, R)) }), used);
+  for (const e of byName('旧水瀬街道')) for (const sg of [1, -1]) frontage(city, e, sg, 15, e.len - 15, 0.6, (R) => ({ w: 10, d: 11, shrink: true, build: (x, z, yaw, k = 1) => place(city, x, z, yaw, 10 * k, 11, g => oldHouse(g, R)) }), used);
   // v0.5.2 まだ家並みのない曲線道路（寮前通り・桜ヶ丘通り・南町通りなど）にも沿道の住宅・アパートを並べる
   for (const e of edges) if ((e.sp.kind === 'gak' || e.sp.kind === 'nt') && !['大学前通り', '学園通り', '学園北通り'].includes(e.seg.name) && !e._front) for (const sg of [1, -1]) { e._front = 1; frontage(city, e, sg, 12, e.len - 12, 0.6, e.sp.kind === 'gak' ? aptPick : housePick, used); }
   // v0.5.2 空き地をなくす：生活道路で区切った街区を、道路に面した住宅・アパート・駐車場などで埋める
@@ -291,7 +309,7 @@ function oldHouse(g, R) { // 旧街道の古い家（瓦屋根・板塀・格子
 function studentShop(city, x, z, yaw, k, R) {
   const conv = k.startsWith('CONBINI'), lay = L['SG_' + k] ?? L.SG_SHOP1;
   if (conv) {
-    place(city, x, z, yaw, 20, 26, g => {
+    const ok = place(city, x, z, yaw, 20, 26, g => {
       g.d1.flat(-10, 0, 10, 12, 0.02, { c: [0.95, 0.95, 0.95], mat: 7, lay: L.ASPHALT }, 6);
       for (let i = 0; i < 4; i++) g.d2.flat(-8 + i * 4.2, 3, -7.9 + i * 4.2, 9, 0.03, { c: [0.95, 0.95, 0.93] });
       g.s.box(-9, 0, 12, 9, 4.2, 25, { c: [0.95, 0.95, 0.94], mat: 3, side: { lay: L.SHOP, tw: 6, th: 4.2 }, top: { lay: L.ROOF, tw: 6 } });
@@ -301,13 +319,14 @@ function studentShop(city, x, z, yaw, k, R) {
       city.nobori(g.det, -9.5, 11, 0); city.nobori(g.det, 9.5, 11, 0);
       g.det.cbox(7, 0.5, 11.4, 1.4, 1.0, 0.6, { c: [0.3, 0.35, 0.4] }); // ゴミ箱
     });
+    if (!ok) { for (let i = 0; i < 4; i++) if (R() < 0.65) { const m = pickFit(R, 'pass', 4.95), lx = -6 + i * 4.2, lz = 6, cx = x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, cz = z - Math.sin(yaw) * lx + Math.cos(yaw) * lz; city.add(cx, cz, () => { pickColor(m, R); }); } return false; } // 棄却：登録はせず乱数だけ消費
     city.stats.conbini = (city.stats.conbini || 0) + 1;
     const c = [x + Math.sin(yaw) * 6, z + Math.cos(yaw) * 6]; (city.pois = city.pois || []).push({ t: 'conv', x: c[0], z: c[1], name: 'ことりマート' });
     for (let i = 0; i < 4; i++) if (R() < 0.65) { const m = pickFit(R, 'pass', 4.95), lx = -6 + i * 4.2, lz = 6, cx = x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, cz = z - Math.sin(yaw) * lx + Math.cos(yaw) * lz, b = i === 0 ? null : i % 3; city.addCarBox(cx, cz, yaw, m, b); city.add(cx, cz, g => city.bakeCar(b == null ? g.det : g['nc' + b], m, pickColor(m, R), cx, cz, yaw + Math.PI)); } // 24時間営業：1台は夜も残る
-    return;
+    return true;
   }
   const w = 9, h = 3.2 + (R() < 0.5 ? 2.8 : 0), wc = PAL_HOUSE[R() * PAL_HOUSE.length | 0];
-  place(city, x, z, yaw, w + 1, 12, g => {
+  if (!place(city, x, z, yaw, w + 1, 12, g => {
     g.s.box(-w / 2, 0, 1.5, w / 2, h, 12, { c: wc, mat: 3, side: { lay: L.HOUSE, tw: 7, th: 5.6 }, top: { lay: L.ROOF, tw: 6 } });
     g.s.box(-w / 2 + 0.5, 0, 1.45, w / 2 - 0.5, 2.6, 1.5, { c: [1, 1, 1], mat: 3, lay: L.SHOP }); // ショーウィンドウ
     g.s.panel(w / 2 - 0.3, 1.38, -w / 2 + 0.3, 1.38, 2.75, 3.15, 0, [0, 0, -1], { c: [1, 1, 1], mat: 16, lay });
@@ -315,10 +334,11 @@ function studentShop(city, x, z, yaw, k, R) {
     if (/RAMEN|TEISHOKU|IZAKAYA/.test(k)) for (let i = 0; i < 4; i++) g.det.quadN([-1.6 + i * 0.8, 1.9, 1.3], [-0.85 + i * 0.8, 1.9, 1.3], [-0.85 + i * 0.8, 2.6, 1.3], [-1.6 + i * 0.8, 2.6, 1.3], [0, 0, -1], { c: k === 'IZAKAYA' ? [0.6, 0.12, 0.1] : [0.15, 0.2, 0.35] }); // 暖簾
     g.det.box(w / 2 - 1.6, 0, 0.4, w / 2 - 0.8, 1.1, 0.5, { c: [0.15, 0.15, 0.15] }); // メニュー看板
     g.det.box(w / 2 - 1.55, 0.3, 0.38, w / 2 - 0.85, 1.0, 0.39, { c: [0.95, 0.92, 0.8] });
-  });
+   })) return false;
   const food = /RAMEN|TEISHOKU|IZAKAYA|CAFE|BAKERY/.test(k);
   (city.pois = city.pois || []).push({ t: food ? 'food' : 'shop', x: x + Math.sin(yaw) * 6, z: z + Math.cos(yaw) * 6, name: { TEISHOKU: '定食 まるや', BOOKS2: '書店', KARAOKE: 'カラオケ ポップ', FURUGI: '古着屋 ふるる', CAFE: 'カフェ こもれび', RAMEN: 'ラーメン 龍門', IZAKAYA: '居酒屋 ほたる', BAKERY: 'ベーカリー 麦の穂', CLEANING: 'クリーニング', BEAUTY: 'ヘアサロン' }[k] || '店' });
   city.stats.restaurants = (city.stats.restaurants || 0) + (food ? 1 : 0);
+  return true;
 }
 // ニュータウンの中心：小学校・公園（遊具・噴水）・スーパーとクリニックモール・マンション
 function newtownCore(city, schoolSign) {
