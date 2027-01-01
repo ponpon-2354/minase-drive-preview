@@ -87,6 +87,11 @@ function footOk(city, x, z, yaw, w, d, used, corrs) {
   return true;
 }
 
+// v0.9.37 S5 配置台帳：回転建物の実矩形（placeRot の yaw は台帳の yaw と符号が逆）
+const fpRect = (x, z, yaw, w, d) => ({ cx: x + Math.sin(yaw) * d * 0.5, cz: z + Math.cos(yaw) * d * 0.5, hw: w / 2, hd: d / 2, yaw: -yaw });
+function fpHit(city, x, z, yaw, w, d) { return city.footprints.hit(fpRect(x, z, yaw, w, d)).length > 0; }
+fpHit.rej = 0;
+
 // 回転した建物の配置と当たり判定登録（districts.js の place と同流儀）
 function placeRot(city, x, z, yaw, w, d, h, fn, kind = 'b') {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -110,6 +115,7 @@ function placeRot(city, x, z, yaw, w, d, h, fn, kind = 'b') {
     }
   }
   city.mm.blds.push({ ...bb, h });
+  city.footprints.add(fpRect(x, z, yaw, w, d), { gen: 'seaside', kind, site: { ...bb } });
   city.add(cx, cz, g => {
     for (const k of ['s', 'det', 'd1', 'd2', 'glow']) g[k].setXf(x, 0, z, yaw);
     fn(g);
@@ -176,6 +182,7 @@ function coastalApt(g, R) {
 function buildMinshuku(city, x, z, yaw, signLay, name, R, used, corrs) {
   const w = 12.5, d = 14.5;
   if (!footOk(city, x, z, yaw, w, d, used, corrs)) return false;
+  if (fpHit(city, x, z, yaw, w, d)) { fpHit.rej++; return false; }
   const fmax = maxFloors(x, z, 'minshuku');
   const fl = Math.min(fmax, R() < 0.45 ? 3 : 2);
   const fh = floorHeight(2.9, R), H = fl * fh;
@@ -209,6 +216,7 @@ function buildMinshuku(city, x, z, yaw, signLay, name, R, used, corrs) {
 function buildSeasideShop(city, x, z, yaw, signLay, name, isDiner, R, used, corrs) {
   const w = 11.0, d = 13.0;
   if (!footOk(city, x, z, yaw, w, d, used, corrs)) return false;
+  if (fpHit(city, x, z, yaw, w, d)) { fpHit.rej++; return false; }
   const H = 3.2 + (R() < 0.65 ? 2.8 : 0);
   const wr = pickWallRoof(R, 'coast', 'metal');
   const bb = placeRot(city, x, z, yaw, w, d, H + 1.6, g => {
@@ -460,7 +468,7 @@ function buildSeasideHouses(city, used, corrs) {
       // 港町以東（x > 2180）は防潮林・河口平野の田園に譲る
       if (p[0] > 2180 || p[0] < -505) { s += w + 1.8; continue; }
       const hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-      if (footOk(city, p[0], p[2], yaw, w, d, used, corrs)) {
+      if (footOk(city, p[0], p[2], yaw, w, d, used, corrs) && !(fpHit(city, p[0], p[2], yaw, w, d) && ++fpHit.rej)) {
         const seed = (R() * 1e6) | 0;
         const localShowa = isShowa, localCl = cl;
         const bb = placeRot(city, p[0], p[2], yaw, w, d, isApt ? 6.5 : 6.0, g => {
@@ -530,7 +538,7 @@ function buildSeasideHouses(city, used, corrs) {
         clLeft--;
         const w = isShowa ? (8.6 + R() * 2.0) : (10.0 + R() * 1.8), d = 12.0;
         const px = x + w * 0.5, pz = ln.z + sgn * 3.0;
-        if (footOk(city, px, pz, yaw, w, d, used, corrs)) {
+        if (footOk(city, px, pz, yaw, w, d, used, corrs) && !(fpHit(city, px, pz, yaw, w, d) && ++fpHit.rej)) {
           const seed = (R() * 1e6) | 0, localShowa = isShowa, localCl = cl;
           const bb = placeRot(city, px, pz, yaw, w, d, 6.0, g => coastalHouse(g, rng(seed), city, localCl, localShowa));
           used.push(bb);
@@ -540,7 +548,7 @@ function buildSeasideHouses(city, used, corrs) {
       }
     }
   }
-  city.stats.seasideHouses = count;
+  city.stats.seasideHouses = count; city.stats.seasideFpRej = fpHit.rej;
 }
 
 export function seasidePost(city) {

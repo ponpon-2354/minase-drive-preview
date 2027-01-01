@@ -89,6 +89,11 @@ function straightHit(city, x, z) {
   return false;
 }
 
+// v0.9.37 S5 配置台帳：回転建物の実矩形（placeRot の yaw は台帳の yaw と符号が逆）
+const fpRect = (x, z, yaw, w, d) => ({ cx: x + Math.sin(yaw) * d * 0.5, cz: z + Math.cos(yaw) * d * 0.5, hw: w / 2, hd: d / 2, yaw: -yaw });
+const fpRej = { n: 0 };
+const fpHit = (city, x, z, yaw, w, d) => city.footprints.hit(fpRect(x, z, yaw, w, d)).length > 0 && ++fpRej.n > 0;
+
 // 回転した建物の配置と当たり判定登録（districts.js / seaside.js と同流儀）
 function placeRot(city, x, z, yaw, w, d, h, fn, kind = 'b', boxInset = 0.6) {
   const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -115,6 +120,7 @@ function placeRot(city, x, z, yaw, w, d, h, fn, kind = 'b', boxInset = 0.6) {
     }
   }
   if (h > 0) city.mm.blds.push({ ...bb, h });
+  city.footprints.add(fpRect(x, z, yaw, w, d), { gen: 'inaka', kind: kind || 'b', site: { ...bb } });
   city.add(cx, cz, g => {
     for (const k of ['s', 'det', 'd1', 'd2', 'glow']) g[k].setXf(x, 0, z, yaw);
     fn(g);
@@ -309,7 +315,7 @@ function buildInakaHouses(city, used, corrs) {
         if (sm > s1) break;
         const p = city.edgePt(e, sm, side * (e.sp.ext + 1.8));
         const hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
-        if (!sparse && inakaFootOk(city, p[0], p[2], yaw, gw, gd, used, corrs)) {
+        if (!sparse && inakaFootOk(city, p[0], p[2], yaw, gw, gd, used, corrs) && !fpHit(city, p[0], p[2], yaw, gw, gd)) {
           villageGardenGap(city, p[0], p[2], yaw, gw, gd, R, used);
           gaps++;
         }
@@ -330,7 +336,7 @@ function buildInakaHouses(city, used, corrs) {
       if (sparse && p[2] > 1580) { s += w + 12; continue; }
       const hd = city.headAt(e, sm), yaw = hd + (side > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
 
-      if (inakaFootOk(city, p[0], p[2], yaw, w, d, used, corrs)) {
+      if (inakaFootOk(city, p[0], p[2], yaw, w, d, used, corrs) && !fpHit(city, p[0], p[2], yaw, w, d)) {
         const seed = (R() * 1e6) | 0;
         const localCl = isWa ? clWa : clShowa;
         const bb = placeRot(city, p[0], p[2], yaw, w, d, isCompound ? 7.0 : 6.2, g => {
@@ -387,7 +393,7 @@ function buildInakaHouses(city, used, corrs) {
   }
   city.stats.inakaHouses = houses;
   city.stats.inakaCompounds = compounds;
-  city.stats.inakaGaps = gaps;
+  city.stats.inakaGaps = gaps; city.stats.inakaFpRej = fpRej.n;
 }
 
 // ============ I5：宮前分校・長福寺と墓地 ============
@@ -700,7 +706,7 @@ function buildEstuaryPlain(city, signs, allUsed) {
   for (const [px, pz, pyaw] of plainSpots) {
     const w = 18, d = 22;
     const bb = aabbRot(px + Math.sin(pyaw) * d * 0.5, pz + Math.cos(pyaw) * d * 0.5, pyaw, w, d);
-    if (bb.x1 > leveeX(pz) - 22 || rectHitList(bb, used, 2) || rectHitsRoad(city, corrs, bb.x0, bb.z0, bb.x1, bb.z1, 3.0)) continue;
+    if (bb.x1 > leveeX(pz) - 22 || rectHitList(bb, used, 2) || rectHitsRoad(city, corrs, bb.x0, bb.z0, bb.x1, bb.z1, 3.0) || fpHit(city, px, pz, pyaw, w, d)) continue;
     const seed = (R() * 1e6) | 0;
     const placed = placeRot(city, px, pz, pyaw, w, d, 6.2, g => {
       const Rh = rng(seed);
